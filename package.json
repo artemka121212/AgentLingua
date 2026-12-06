@@ -1,0 +1,24 @@
+{
+  "name": "tra-translator",
+  "version": "1.0.0",
+  "license": "MIT",
+  "private": false,
+  "type": "module",
+  "description": "AgentLingua (TRA Translator): Bidirectional native-language <-> 100% English proxy, provider/CLI manager & token economics suite for AI coding agents.",
+  "homepage": "https://github.com/artemka121212/AgentLingua",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/artemka121212/AgentLingua.git"
+  },
+  "bin": {
+    "tra": "./src/cli.mjs"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test",
+    "check": "node --check src/server.mjs && node --check src/dashboard.mjs && node --check src/bridge.mjs && node --check src/agy-hook.mjs && node --check src/mcp-server.mjs && node --check src/cli.mjs && node --check src/core/lib.mjs && node --check src/core/pricing.mjs && node --check src/core/economics.mjs && node --check src/core/antigravity-direct.mjs && node --check src/core/providers.mjs && node --check src/core/translator.mjs && node --check src/core/antigravity.mjs && node --check ui/renderer.js"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

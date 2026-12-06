@@ -1,0 +1,16 @@
+.local/
+node_modules/
+*.log
+*.pid
+*.bak
+*.dpapi
+.env
+.env.*
+antigravity-auth.json
+bridge-token.json
+gateway.json
+token-economics.json
+SYNC_FEEDBACK_*.md
+PC2_SETUP_AND_SYNC_GUIDE.md
+.DS_Store
+Thumbs.db

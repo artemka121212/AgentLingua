@@ -1,0 +1,100 @@
+# AgentLingua (`TRA Translator v1.0.0`)
+
+**Bidirectional Native Language ↔ `100% English Context` Proxy, Provider/CLI Wizard, Price/Quality Model Recommender, and Token Economics Suite for AI Coding Agents.**
+
+AgentLingua keeps frontier coding models thinking, calling tools, and caching conversation prefixes in pure **English** (cutting Cyrillic/non-Latin dialogue BPE tokens by **~1.4x–2.5x** while keeping prompt cache hit rates high), while translating prompts, interactive questions, and optionally responses seamlessly via **Google AI (`gemini-3.1-flash-lite`)**, **Native PC CLIs**, or any connected API provider.
+
+---
+
+## Key Capabilities
+
+### 1. Six Supported Clients (`127.0.0.1:24131`)
+| Client | Integration Method | Input (`Native → EN`) | Output (`EN → Native`) | Neutrality / Fail-Closed Guard |
+| :--- | :--- | :--- | :--- | :--- |
+| **Google Antigravity** (IDE, 2.0, `agy`) | Stealth lifecycle plugin + Sidecar UI (`tra_dashboard`) | `PreInvocation` (`[ENGLISH PROMPT SUMMARY]` inject) + `PreToolUse` (`ask_question`) | `native` (Direct RU/native reply in chat, EN thinking/tools) or `translate` (Sidecar Live Chat mirror) | Dynamic `AGENTS.md` / `GEMINI.md` sync |
+| **OpenAI ChatGPT / Codex** (Desktop & CLI `0.167+`) | `openai_base_url = http://127.0.0.1:24131/v1` | Rewrites `/v1/responses` + 1:1 EN history restore | Rewrites SSE streams & JSON replies + `426 Upgrade Required` WebSocket SSE fallback | Fail-closed `502` guard |
+| **Grok CLI / xAI** | `cli_chat_proxy_base_url` → `/grok/v1` | Translates `Responses` (string & array `input`) | Rewrites `/grok/v1/models` + SSE/JSON replies | Fail-closed `502` guard |
+| **Anthropic Claude Code** | `ANTHROPIC_BASE_URL` → `/anthropic` | Translates `/v1/messages` + `AskUserQuestion` | Preserves thinking `signature`, streams native SSE/JSON | Fail-closed `502` guard |
+| **Kimi Code** | `base_url` → `/upstream/<host>/...` | Translates `/v1/chat/completions` | Streams translated `delta.content` while keeping `reasoning_content` EN | Fail-closed `502` guard |
+| **OpenCode** | `provider.*.options.baseURL` → `/upstream/...` | Translates OpenAI-compatible payloads | Rewrites SSE/JSON replies | Fail-closed `502` guard |
+
+---
+
+### 2. Provider Setup Wizard & Price/Quality Model Recommender
+- **Cloud API Presets (`🌐 Облачные API` / `Cloud APIs`):**
+  - **Google AI Studio (`google_ai`):** Direct Gemini API `/v1beta` (`x-goog-api-key`, `systemInstruction`, `temperature: 0`, `thinkingConfig` control, automatic `reasoning.effort` stripping for non-thinking Flash-Lite models, `/v1beta/models?pageSize=100` catalog discovery).
+  - **OpenAI (`responses`)**, **Anthropic (`anthropic`)**, **OpenRouter**, **DeepSeek**, **xAI**, **Groq**, and **Custom OpenAI-Compatible** endpoints.
+- **Native PC CLIs & Local Servers (`🖥 Нативные CLI и локальные серверы`):**
+  - Auto-scans installed binaries (`gemini`, `claude`, `codex`, `lms`, `ollama`) and probes local ports (`LM Studio :1234`, `Ollama :11434`, `OmniRoute :20128`, `Antigravity Direct OAuth`).
+  - `native_cli` mode pipes translation prompts via `stdin` with proxy env vars stripped and `TRA_DISABLE_HOOK=1` to prevent recursive loopback calls.
+- **Smart Price/Quality Recommender (`🏆 Test & Pick Best`):**
+  - Scores eligible models using 2026 tariffs + translation-fitness weights (preferring `gemini-3.1-flash-lite`, `gpt-6-luna`, `claude-haiku-5-5`, etc. over expensive flagship reasoning models).
+  - Runs live translation probes with latency measurement (`ms`) and verbatim code/identifier preservation checks, disqualifying offline models and letting you apply the winner in one click.
+
+---
+
+### 3. Control Panel UI & Token Economics (`formulaVersion: 2`)
+- **Trilingual Web & Sidecar UI (`English / Русский / 中文`):** Zero-cache static delivery (`Cache-Control: no-store`), `uiBuildHash` auto-reload inside Electron sidecar WebView, collision-free `--tra-*` CSS variables.
+- **Dedicated Cost & Quota Analytics:**
+  - **Translator Spend Widget:** Exact token usage, cost, average per translation, and share of a \$10/mo quota (`recordTranslatorCall`).
+  - **Token Spend Breakdown:** Uncached Input, Cached Read, Cache Write, Model Output, and Translator overhead for the selected period (`Today`, `Week`, `Month`, `All Time`).
+  - **Accurate 2026 Tariffs & Accounting:** `lastUsagePlannerStep` deduplication (no repeated `PLANNER_RESPONSE` double-counting), `toolsTokens` factored into non-translated context, CSV/JSON export, and 5,000-turn retention.
+- **Reliability & Security:**
+  - API keys encrypted on disk with **Windows DPAPI** (`Credential.ps1`) or AES-256-GCM on POSIX (`0600`).
+  - `pruneTranslatorState` bounds state growth, `atomicWrite` includes Windows `EPERM`/`EBUSY` fallback, and `isAutonomousOrcaDispatch` protects `VERDICT:` / `DECISION:` / `Blocked:` lines for autonomous worker flows.
+
+---
+
+## Project Structure
+
+| Path | Role |
+| :--- | :--- |
+| `src/server.mjs`, `src/bridge.mjs` | Loopback HTTP proxy (`127.0.0.1:24131`), `/api/bridge/action`, WebSocket `426` fast-reject, multi-protocol translation & `502` guard |
+| `src/dashboard.mjs`, `Credential.ps1` | Dashboard controller, `/api/action`, `uiBuildHash`, DPAPI/POSIX key codec, preset onboarding & `recommendModels` |
+| `src/core/providers.mjs` | Cloud API & Native CLI preset catalog, PC scanner (`detectLocalProviders`), price/quality ranking engine (`recommendBestModels`) |
+| `src/core/translator.mjs` | 35+ language detector, `__CT_<hex>_<id>__` masking, native `google_ai` (`/v1beta`), `native_cli` runner, `pruneTranslatorState`, Orca dispatch guard |
+| `src/core/antigravity.mjs`, `src/agy-hook.mjs` | Antigravity plugin installer, `tra_dashboard` sidecar with inline fresh CSS, `/api/live-chat` & transcript hooks |
+| `src/core/antigravity-direct.mjs` | Isolated Google Cloud Code PKCE OAuth + SSE client |
+| `src/core/economics.mjs`, `src/core/pricing.mjs` | Honest Token Economics v2 engine, `recordTranslatorCall`, and 2026 model pricing table |
+| `src/core/protocol.mjs`, `src/core/lib.mjs` | Protocol converters (`responses` / `chat` / `anthropic`), `normalizeURL`, `atomicWrite`, reversible config patch/strip helpers |
+| `src/mcp-server.mjs`, `src/cli.mjs` | Optional MCP server (`--with-mcp`), CLI daemon lifecycle & per-client installers |
+| `ui/index.html`, `ui/renderer.js`, `ui/style.css` | Trilingual Web & Sidecar UI (Live Chat Mirror, Translator, Token Economics, Provider Setup Wizard, Models) |
+| `test/*.test.mjs`, `scripts/live-neutrality-audit.mjs` | Automated Node test suite (**21 tests**) + live neutrality probe |
+
+---
+
+## Quick Start
+
+**Prerequisite:** **Node.js 24+** (`node -v` — zero external `npm` dependencies required).
+
+```powershell
+# 1. Start the control panel (http://127.0.0.1:24131/)
+node src/cli.mjs panel
+
+# 2. Install across Antigravity (stealth mode + sidecar) or all 6 clients + Windows startup
+node src/cli.mjs install-antigravity
+# OR:
+node src/cli.mjs install-all
+
+# 3. Run syntax checks and all 21 automated tests
+npm run check
+npm test
+```
+
+1. Open **Providers & Best Model** (`⚙ Настроить провайдеры`) in the panel.
+2. Pick **Google AI Studio (`google_ai`)**, **Native PC CLI** (`gemini` / `claude` / `codex`), or another API preset and enter your key (stored encrypted locally via DPAPI).
+3. Click **`🏆 Test & Pick Best (Price/Quality)`** to benchmark candidates and apply the optimal model (e.g., `gemini-3.1-flash-lite`).
+
+---
+
+## Documentation & Rollback
+
+- **[AGENT_SETUP.md](AGENT_SETUP.md)** — Agent bootstrap & migration guide.
+- **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** — Multi-client stealth proxy, `__CT_...__` protection, Sidecar Live Chat, and Token Economics formulas.
+- **[docs/ANTIGRAVITY_WITHOUT_OMNIROUTE.md](docs/ANTIGRAVITY_WITHOUT_OMNIROUTE.md)** — Running directly without OmniRoute.
+- **[docs/ANTIGRAVITY_AND_CHATGPT.md](docs/ANTIGRAVITY_AND_CHATGPT.md)** — Combining Antigravity IDE and Codex / CLI clients via `:24131`.
+- **Full Windows Rollback:** `.\Rollback.cmd` or `node src/cli.mjs uninstall-all`.
+
+## License
+
+Released under the [MIT License](LICENSE).

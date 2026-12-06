@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "enabled": true,
+  "translateInput": true,
+  "antigravityOutputMode": "native",
+  "connectionId": "antigravity-direct",
+  "model": "gemini-3.5-flash-lite",
+  "effort": "",
+  "autoLanguage": true,
+  "targetLanguage": "ru",
+  "instructions": "",
+  "showIndicators": false,
+  "timeoutMs": 120000
+}

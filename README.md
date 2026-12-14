@@ -11,7 +11,7 @@ AgentLingua keeps frontier coding models thinking, calling tools, and caching co
 ### 1. Six Supported Clients (`127.0.0.1:24131`)
 | Client | Integration Method | Input (`Native → EN`) | Output (`EN → Native`) | Neutrality / Fail-Closed Guard |
 | :--- | :--- | :--- | :--- | :--- |
-| **Google Antigravity** (IDE, 2.0, `agy`) | Stealth lifecycle plugin + Sidecar UI (`tra_dashboard`) | `PreInvocation` (`[ENGLISH PROMPT SUMMARY]` inject) + `PreToolUse` (`ask_question`) | `native` (Direct RU/native reply in chat, EN thinking/tools) or `translate` (Sidecar Live Chat mirror) | Dynamic `AGENTS.md` / `GEMINI.md` sync |
+| **Google Antigravity** (IDE, 2.0, `agy`) | **Native CDP (`cdp_native`, default)** via `DevToolsActivePort` + `Runtime.addBinding`, or Hooks + Sidecar (`tra_dashboard`) | Renderer intercepts `sendUserCascadeMessage` (`Native → EN`) & restores user bubble to native text | Translates `plannerResponse`, `notifyUser`, `askQuestion` in-place in the native chat UI (`EN → Native`) | `NativeHistoryIndex` 1:1 EN restore, `TranslatorCircuitBreaker`, & dynamic `AGENTS.md` / `GEMINI.md` |
 | **OpenAI ChatGPT / Codex** (Desktop & CLI `0.167+`) | `openai_base_url = http://127.0.0.1:24131/v1` | Rewrites `/v1/responses` + 1:1 EN history restore | Rewrites SSE streams & JSON replies + `426 Upgrade Required` WebSocket SSE fallback | Fail-closed `502` guard |
 | **Grok CLI / xAI** | `cli_chat_proxy_base_url` → `/grok/v1` | Translates `Responses` (string & array `input`) | Rewrites `/grok/v1/models` + SSE/JSON replies | Fail-closed `502` guard |
 | **Anthropic Claude Code** | `ANTHROPIC_BASE_URL` → `/anthropic` | Translates `/v1/messages` + `AskUserQuestion` | Preserves thinking `signature`, streams native SSE/JSON | Fail-closed `502` guard |
@@ -33,7 +33,15 @@ AgentLingua keeps frontier coding models thinking, calling tools, and caching co
 
 ---
 
-### 3. Control Panel UI & Token Economics (`formulaVersion: 2`)
+### 3. Potential Economic Impact
+- **1.4x–2.5x Dialogue Token Compression:** Non-Latin / Cyrillic prose consumes roughly **1.4x–2.5x** more BPE tokens (`o200k_base` / `cl100k_base`) than equivalent English. Keeping the model's context 100% English cuts dialogue input/output tokens proportionally.
+- **90%–95% Prompt Cache Discounts Preserved:** Prior assistant turns are restored **1:1** to their exact cached English text (`NativeHistoryIndex` / `translator-state.json`), preventing bilingual prefix invalidation so cached reads stay at **5%–10%** of uncached input rates (e.g., `$0.10/1M` vs `$2.00/1M` on `gpt-6.2-sol`, `$0.40/1M` vs `$8.00/1M` on `gpt-6.2-astra`, `$0.15/1M` vs `$3.00/1M` on `gemini-4-neon`, `$0.20/1M` vs `$4.00/1M` on `claude-opus-5-5`).
+- **10x–40x Cost Asymmetry:** Offloading translation to `gemini-3.1-flash-lite` (`$0.25/1M` in, `$1.50/1M` out) or `gemini-3.5-flash-lite` (`$0.30/1M` in, `$2.50/1M` out) with `effort: "none"` costs **10x–40x less** per token than frontier coding models (`$10–$50/1M` out).
+- **Honest Accounting (`formulaVersion: 2`):** Net savings (`Cost_virtual - Cost_actual`) are computed strictly on translatable dialogue tokens—never inflating numbers with English system prompts, tool schemas, or codebase outputs.
+
+---
+
+### 4. Control Panel UI & Token Economics (`formulaVersion: 2`)
 - **Trilingual Web & Sidecar UI (`English / Русский / 中文`):** Zero-cache static delivery (`Cache-Control: no-store`), `uiBuildHash` auto-reload inside Electron sidecar WebView, collision-free `--tra-*` CSS variables.
 - **Dedicated Cost & Quota Analytics:**
   - **Translator Spend Widget:** Exact token usage, cost, average per translation, and share of a \$10/mo quota (`recordTranslatorCall`).
@@ -53,13 +61,14 @@ AgentLingua keeps frontier coding models thinking, calling tools, and caching co
 | `src/dashboard.mjs`, `Credential.ps1` | Dashboard controller, `/api/action`, `uiBuildHash`, DPAPI/POSIX key codec, preset onboarding & `recommendModels` |
 | `src/core/providers.mjs` | Cloud API & Native CLI preset catalog, PC scanner (`detectLocalProviders`), price/quality ranking engine (`recommendBestModels`) |
 | `src/core/translator.mjs` | 35+ language detector, `__CT_<hex>_<id>__` masking, native `google_ai` (`/v1beta`), `native_cli` runner, `pruneTranslatorState`, Orca dispatch guard |
-| `src/core/antigravity.mjs`, `src/agy-hook.mjs` | Antigravity plugin installer, `tra_dashboard` sidecar with inline fresh CSS, `/api/live-chat` & transcript hooks |
+| `src/native/*` | Native CDP (`cdp_native`) bridge: `DevToolsActivePort` discovery, `Runtime.addBinding` IPC, in-place renderer adapter, `NativeHistoryIndex`, priority queue & circuit breaker |
+| `src/core/antigravity.mjs`, `src/agy-hook.mjs` | Antigravity plugin installer, `SessionStart` daemon/CDP reconcile, `tra_dashboard` sidecar & transcript hooks |
 | `src/core/antigravity-direct.mjs` | Isolated Google Cloud Code PKCE OAuth + SSE client |
 | `src/core/economics.mjs`, `src/core/pricing.mjs` | Honest Token Economics v2 engine, `recordTranslatorCall`, and 2026 model pricing table |
 | `src/core/protocol.mjs`, `src/core/lib.mjs` | Protocol converters (`responses` / `chat` / `anthropic`), `normalizeURL`, `atomicWrite`, reversible config patch/strip helpers |
 | `src/mcp-server.mjs`, `src/cli.mjs` | Optional MCP server (`--with-mcp`), CLI daemon lifecycle & per-client installers |
 | `ui/index.html`, `ui/renderer.js`, `ui/style.css` | Trilingual Web & Sidecar UI (Live Chat Mirror, Translator, Token Economics, Provider Setup Wizard, Models) |
-| `test/*.test.mjs`, `scripts/live-neutrality-audit.mjs` | Automated Node test suite (**21 tests**) + live neutrality probe |
+| `test/*.test.mjs`, `scripts/live-neutrality-audit.mjs` | Automated Node test suite (**24 tests**) + live neutrality probe |
 
 ---
 
@@ -76,7 +85,7 @@ node src/cli.mjs install-antigravity
 # OR:
 node src/cli.mjs install-all
 
-# 3. Run syntax checks and all 21 automated tests
+# 3. Run syntax checks and all 24 automated tests
 npm run check
 npm test
 ```

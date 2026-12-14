@@ -16,7 +16,7 @@
   "scripts": {
     "start": "node src/server.mjs",
     "test": "node --test",
-    "check": "node --check src/server.mjs && node --check src/dashboard.mjs && node --check src/bridge.mjs && node --check src/agy-hook.mjs && node --check src/mcp-server.mjs && node --check src/cli.mjs && node --check src/core/lib.mjs && node --check src/core/pricing.mjs && node --check src/core/economics.mjs && node --check src/core/antigravity-direct.mjs && node --check src/core/providers.mjs && node --check src/core/translator.mjs && node --check src/core/antigravity.mjs && node --check ui/renderer.js"
+    "check": "node --check src/server.mjs && node --check src/dashboard.mjs && node --check src/bridge.mjs && node --check src/agy-hook.mjs && node --check src/mcp-server.mjs && node --check src/cli.mjs && node --check src/core/lib.mjs && node --check src/core/pricing.mjs && node --check src/core/economics.mjs && node --check src/core/antigravity-direct.mjs && node --check src/core/providers.mjs && node --check src/core/translator.mjs && node --check src/core/antigravity.mjs && node --check src/native/wire-codec.mjs && node --check src/native/compatibility.mjs && node --check src/native/cdp.mjs && node --check src/native/push-channel.mjs && node --check src/native/bootstrap.mjs && node --check src/native/attach.mjs && node --check src/native/native-engine.mjs && node --check src/native/index.mjs && node --check src/native/adapter.js && node --check src/native/footers.js && node --check ui/renderer.js"
   },
   "engines": {
     "node": ">=24"

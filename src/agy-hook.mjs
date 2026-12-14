@@ -113,12 +113,18 @@ async function run() {
 
   if (eventName === 'SessionStart') {
     await ensureBridgeServerStarted(dataDir);
+    const settingsOnStart = readTranslatorSettings(dataDir);
+    if (settingsOnStart.antigravityOutputMode === 'cdp_native' && settingsOnStart.antigravityAutoAttach !== false) {
+      await callBridgeAction(dataDir, 'nativeReconcile', { startup: true }, 4000).catch(() => {});
+    }
     process.stdout.write('{}\n');
     return;
   }
 
   const settings = readTranslatorSettings(dataDir);
-  if (!settings.enabled) {
+  // Zero-leak anti-conflict guard: in cdp_native mode, translation happens outside LLM context via CDP,
+  // so PreInvocation/PreToolUse/PostInvocation hooks must NEVER inject context or rewrite tool calls.
+  if (!settings.enabled || settings.antigravityOutputMode === 'cdp_native') {
     if (eventName === 'PreToolUse') {
       process.stdout.write(JSON.stringify({ decision: 'allow' }) + '\n');
     } else {

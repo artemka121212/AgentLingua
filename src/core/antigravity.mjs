@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jsonRead, writeJSON, defaultDataDir, defaultCodexHome } from './lib.mjs';
 import {
@@ -1359,6 +1360,38 @@ export function upsertManagedGeminiRule(
   return geminiMd;
 }
 
+function buildAntigravityHooksJson(hookCommand, outputMode = 'native') {
+  if (outputMode === 'cdp_native') {
+    // Zero-leak CDP mode: SessionStart boots the local daemon & CDP watcher only;
+    // zero PreInvocation/PreToolUse/PostInvocation hooks so nothing is injected into LLM context.
+    return {
+      'tra-translator-bridge': {
+        SessionStart: [{ type: 'command', command: hookCommand, timeout: 15 }]
+      }
+    };
+  }
+  return {
+    'tra-translator-bridge': {
+      SessionStart: [{ type: 'command', command: hookCommand, timeout: 15 }],
+      PreInvocation: [{ type: 'command', command: hookCommand, timeout: 90 }],
+      PreToolUse: [
+        {
+          matcher: 'ask_question',
+          hooks: [{ type: 'command', command: hookCommand, timeout: 60 }]
+        }
+      ],
+      PostInvocation: [{ type: 'command', command: hookCommand, timeout: 120 }]
+    }
+  };
+}
+
+function readExistingHookCommand(pluginDir) {
+  const hooksPath = path.join(pluginDir, 'hooks.json');
+  const existing = jsonRead(hooksPath, null);
+  const cmd = existing?.['tra-translator-bridge']?.SessionStart?.[0]?.command;
+  return typeof cmd === 'string' && cmd.trim() ? cmd.trim() : null;
+}
+
 export function syncAntigravityOutputRule({
   pluginsRoot = null,
   geminiDir = defaultGeminiDir(),
@@ -1367,12 +1400,36 @@ export function syncAntigravityOutputRule({
 } = {}) {
   const resolvedGemini = path.resolve(geminiDir || defaultGeminiDir());
   const resolvedPlugins = pluginsRoot ? path.resolve(pluginsRoot) : defaultAntigravityPluginsDir(resolvedGemini);
+  const pluginDir = path.join(resolvedPlugins, 'tra-translator');
+  const pluginRulesDir = path.join(pluginDir, 'rules');
+
+  if (outputMode === 'cdp_native') {
+    // Zero-leak CDP native mode: strip AGENTS.md and managed GEMINI.md block completely
+    // and trim hooks.json to SessionStart-only so zero translator instructions or summaries enter LLM context.
+    fs.rmSync(path.join(pluginRulesDir, 'AGENTS.md'), { force: true });
+    try {
+      if (fs.existsSync(pluginRulesDir) && fs.readdirSync(pluginRulesDir).length === 0) {
+        fs.rmdirSync(pluginRulesDir);
+      }
+    } catch {}
+    removeManagedGeminiRule(resolvedGemini);
+    const existingCmd = readExistingHookCommand(pluginDir);
+    if (existingCmd && fs.existsSync(path.join(pluginDir, 'hooks.json'))) {
+      writeJSON(path.join(pluginDir, 'hooks.json'), buildAntigravityHooksJson(existingCmd, 'cdp_native'));
+    }
+    return { effectiveMode: 'cdp_native', rulesRemoved: true, zeroContextLeak: true };
+  }
+
   const effectiveMode = enabled && outputMode === 'translate' ? 'translate' : 'native';
   const ruleText = `${buildNeutralEnglishRuleMarkdown({ outputMode: effectiveMode })}\n`;
 
-  const pluginRulesDir = path.join(resolvedPlugins, 'tra-translator', 'rules');
-  if (fs.existsSync(pluginRulesDir)) {
+  if (fs.existsSync(pluginDir)) {
+    fs.mkdirSync(pluginRulesDir, { recursive: true });
     fs.writeFileSync(path.join(pluginRulesDir, 'AGENTS.md'), ruleText, 'utf8');
+    const existingCmd = readExistingHookCommand(pluginDir);
+    if (existingCmd && fs.existsSync(path.join(pluginDir, 'hooks.json'))) {
+      writeJSON(path.join(pluginDir, 'hooks.json'), buildAntigravityHooksJson(existingCmd, effectiveMode));
+    }
   }
 
   const geminiMd = path.join(resolvedGemini, 'GEMINI.md');
@@ -1452,7 +1509,27 @@ async function ensureBridgeOnline() {
   return port;
 }
 
+async function notifyNativeReconcile(port, adminToken) {
+  if (!adminToken) return;
+  try {
+    await fetch(\`http://127.0.0.1:\${port}/api/bridge/action\`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        host: \`127.0.0.1:\${port}\`,
+        'x-tra-bridge-token': adminToken
+      },
+      body: JSON.stringify({ action: 'nativeReconcile', payload: { startup: true } }),
+      signal: AbortSignal.timeout(4000)
+    });
+  } catch {}
+}
+
 const app = new SidecarApp();
+
+void ensureBridgeOnline()
+  .then(port => notifyNativeReconcile(port, readBridgeInfo().adminToken))
+  .catch(() => {});
 
 app.page('/', async () => {
   try {
@@ -1530,7 +1607,8 @@ export function installAntigravityPlugin({
   sourceRoot = path.resolve(root, '..', '..'),
   dataDir = null,
   geminiDir = path.join(os.homedir(), '.gemini'),
-  exposeMcpTools = false
+  exposeMcpTools = false,
+  outputMode = null
 } = {}) {
   const resolvedSource = path.resolve(sourceRoot);
   const resolvedPluginsRoot = path.resolve(pluginsRoot);
@@ -1543,8 +1621,20 @@ export function installAntigravityPlugin({
   const hookExtraStr = extraCliArgs.map(a => `"${a}"`).join(' ');
   const hookCommand = `node "${normHookScript}"${hookExtraStr ? ' ' + hookExtraStr : ''}`;
 
+  const resolvedDataDir = dataDir ? path.resolve(dataDir) : path.join(resolvedSource, '.local');
+  const hasSettings = fs.existsSync(path.join(resolvedDataDir, 'translator.json'));
+  const savedSettings = hasSettings ? readTranslatorSettings(resolvedDataDir) : null;
+  const requestedMode = outputMode || savedSettings?.antigravityOutputMode || 'native';
+  const effectiveOutputMode =
+    requestedMode === 'cdp_native'
+      ? 'cdp_native'
+      : savedSettings && savedSettings.enabled && requestedMode === 'translate'
+        ? 'translate'
+        : requestedMode === 'translate' && outputMode === 'translate'
+          ? 'translate'
+          : 'native';
+
   fs.mkdirSync(path.join(pluginDir, 'assets'), { recursive: true });
-  fs.mkdirSync(path.join(pluginDir, 'rules'), { recursive: true });
 
   const manifest = exposeMcpTools
     ? {
@@ -1572,19 +1662,7 @@ export function installAntigravityPlugin({
     fs.copyFileSync(srcIcon, path.join(pluginDir, 'assets', 'icon.svg'));
   }
 
-  const hooksJson = {
-    'tra-translator-bridge': {
-      SessionStart: [{ type: 'command', command: hookCommand, timeout: 15 }],
-      PreInvocation: [{ type: 'command', command: hookCommand, timeout: 90 }],
-      PreToolUse: [
-        {
-          matcher: 'ask_question',
-          hooks: [{ type: 'command', command: hookCommand, timeout: 60 }]
-        }
-      ],
-      PostInvocation: [{ type: 'command', command: hookCommand, timeout: 120 }]
-    }
-  };
+  const hooksJson = buildAntigravityHooksJson(hookCommand, effectiveOutputMode);
   writeJSON(path.join(pluginDir, 'hooks.json'), hooksJson);
 
   const mcpPath = path.join(pluginDir, 'mcp_config.json');
@@ -1619,20 +1697,19 @@ export function installAntigravityPlugin({
     fs.rmSync(skillsDir, { recursive: true, force: true });
   }
 
-  const resolvedDataDir = dataDir ? path.resolve(dataDir) : path.join(resolvedSource, '.local');
-  const hasSettings = fs.existsSync(path.join(resolvedDataDir, 'translator.json'));
-  const savedSettings = hasSettings ? readTranslatorSettings(resolvedDataDir) : null;
-  const effectiveOutputMode =
-    savedSettings && savedSettings.enabled && savedSettings.antigravityOutputMode === 'translate'
-      ? 'translate'
-      : 'native';
-
-  fs.writeFileSync(
-    path.join(pluginDir, 'rules', 'AGENTS.md'),
-    `${buildNeutralEnglishRuleMarkdown({ outputMode: effectiveOutputMode })}\n`,
-    'utf8'
-  );
-  upsertManagedGeminiRule(geminiDir, { outputMode: effectiveOutputMode });
+  const pluginRulesDir = path.join(pluginDir, 'rules');
+  if (effectiveOutputMode === 'cdp_native') {
+    fs.rmSync(pluginRulesDir, { recursive: true, force: true });
+    removeManagedGeminiRule(geminiDir);
+  } else {
+    fs.mkdirSync(pluginRulesDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(pluginRulesDir, 'AGENTS.md'),
+      `${buildNeutralEnglishRuleMarkdown({ outputMode: effectiveOutputMode })}\n`,
+      'utf8'
+    );
+    upsertManagedGeminiRule(geminiDir, { outputMode: effectiveOutputMode });
+  }
 
   // Install native Antigravity UI plugin sidecar for inline IDE dashboard pane (stealth: no MCP/skills)
   const sidecarDir = path.join(pluginDir, 'sidecars', 'tra_dashboard');
@@ -1677,11 +1754,58 @@ export function installAntigravityPlugin({
   return {
     installed: true,
     stealthMode: !exposeMcpTools,
+    zeroContextLeak: effectiveOutputMode === 'cdp_native',
+    outputMode: effectiveOutputMode,
     sidecarInstalled: true,
     pluginDir,
     customizationUri: 'customization://tra-translator',
     sidecarUri: 'sidecar://tra-translator/tra_dashboard/'
   };
+}
+
+export function configureAntigravityShortcuts({ dryRun = false } = {}) {
+  if (process.platform !== 'win32') {
+    return { supported: false, found: 0, updated: 0, shortcuts: [] };
+  }
+  const psScript = [
+    "$ErrorActionPreference = 'Stop'",
+    `$isDry = ${dryRun ? '$true' : '$false'}`,
+    "$roots = @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs')) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }",
+    "$shell = New-Object -ComObject WScript.Shell",
+    '$items = @()',
+    'foreach ($root in $roots) {',
+    "  foreach ($link in (Get-ChildItem -LiteralPath $root -Filter '*.lnk' -Recurse -ErrorAction SilentlyContinue)) {",
+    '    try {',
+    '      $sc = $shell.CreateShortcut($link.FullName)',
+    "      if ($sc.TargetPath -and ($sc.TargetPath -like '*\\Antigravity.exe')) {",
+    "        $args = if ($sc.Arguments) { [string]$sc.Arguments } else { '' }",
+    "        if ($args -match '--remote-debugging-port\\b') {",
+    "          $items += @{ path = $link.FullName; status = 'already_configured'; args = $args }",
+    '        } else {',
+    "          $nextArgs = if ($args.Trim().Length -gt 0) { $args.Trim() + ' --remote-debugging-port=0' } else { '--remote-debugging-port=0' }",
+    '          if (-not $isDry) { $sc.Arguments = $nextArgs; $sc.Save() }',
+    "          $items += @{ path = $link.FullName; status = (if ($isDry) { 'would_update' } else { 'updated' }); args = $nextArgs }",
+    '        }',
+    '      }',
+    '    } catch {}',
+    '  }',
+    '}',
+    'ConvertTo-Json -InputObject $items -Compress -Depth 4'
+  ].join('\n');
+
+  const res = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psScript], {
+    encoding: 'utf8',
+    windowsHide: true,
+    timeout: 15000
+  });
+  if (res.status !== 0) {
+    throw new Error((res.stderr || res.stdout || 'Failed to inspect Antigravity shortcuts.').trim());
+  }
+  const raw = String(res.stdout || '').trim();
+  const parsed = raw ? JSON.parse(raw) : [];
+  const shortcuts = Array.isArray(parsed) ? parsed : [parsed];
+  const updated = shortcuts.filter(s => s?.status === 'updated' || s?.status === 'would_update').length;
+  return { supported: true, found: shortcuts.length, updated, shortcuts };
 }
 
 export function uninstallAntigravityPlugin({
@@ -1703,19 +1827,29 @@ export function antigravityPluginStatus({ pluginsRoot = defaultAntigravityPlugin
   const manifestPath = path.join(pluginDir, 'plugin.json');
   const installed = fs.existsSync(manifestPath);
   const manifest = installed ? jsonRead(manifestPath, {}) : null;
+  const hooksPath = path.join(pluginDir, 'hooks.json');
+  const hooksInstalled = installed && fs.existsSync(hooksPath);
+  const hooksObj = hooksInstalled ? jsonRead(hooksPath, {}) : null;
+  const bridgeHooks = hooksObj?.['tra-translator-bridge'] || {};
+  const perTurnHooksInstalled = Boolean(
+    bridgeHooks.PreInvocation?.length || bridgeHooks.PreToolUse?.length || bridgeHooks.PostInvocation?.length
+  );
   const mcpInstalled = installed && fs.existsSync(path.join(pluginDir, 'mcp_config.json'));
   const skillsInstalled = installed && fs.existsSync(path.join(pluginDir, 'skills'));
   const sidecarInstalled = installed && fs.existsSync(path.join(pluginDir, 'sidecars', 'tra_dashboard', 'sidecar.json'));
+  const rulesInstalled = installed && fs.existsSync(path.join(pluginDir, 'rules', 'AGENTS.md'));
   return {
     installed,
     enabled: installed && manifest?.disabled !== true,
     stealthMode: installed && !mcpInstalled && !skillsInstalled,
+    zeroContextLeak: installed && !mcpInstalled && !skillsInstalled && !rulesInstalled && !perTurnHooksInstalled,
     pluginDir,
-    hooksInstalled: installed && fs.existsSync(path.join(pluginDir, 'hooks.json')),
+    hooksInstalled,
+    perTurnHooksInstalled,
     mcpInstalled,
     skillsInstalled,
     sidecarInstalled,
-    rulesInstalled: installed && fs.existsSync(path.join(pluginDir, 'rules', 'AGENTS.md')),
+    rulesInstalled,
     customizationUri: 'customization://tra-translator',
     sidecarUri: sidecarInstalled ? 'sidecar://tra-translator/tra_dashboard/' : null
   };

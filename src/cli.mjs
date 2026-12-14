@@ -26,8 +26,10 @@ import {
   installAntigravityPlugin,
   uninstallAntigravityPlugin,
   antigravityPluginStatus,
+  configureAntigravityShortcuts,
   syncAntigravityOutputRule
 } from './core/antigravity.mjs';
+import { NativeAttachment } from './native/index.mjs';
 import { authorizeAntigravityOAuth, readAntigravityAuth } from './core/antigravity-direct.mjs';
 import { createTranslatorBridge, defaultBridgeDataDir, DEFAULT_BRIDGE_PORT } from './bridge.mjs';
 
@@ -67,9 +69,13 @@ Usage:
   node src/cli.mjs on | off                 Enable or disable translation
   node src/cli.mjs install-all              Install across Antigravity, Codex, Grok, Claude, Kimi, OpenCode & Autostart
   node src/cli.mjs uninstall-all            Remove proxy/hooks from all clients and restore backups
-  node src/cli.mjs install-antigravity      Install standalone tra-translator plugin (Stealth Mode by default)
-     [--with-mcp]
+  node src/cli.mjs install-antigravity      Install standalone tra-translator plugin
+     [--mode cdp_native|translate|native] [--configure-shortcuts] [--with-mcp]
   node src/cli.mjs uninstall-antigravity    Remove tra-translator plugin from Antigravity
+  node src/cli.mjs native-inspect           Check Antigravity Desktop CDP compatibility (read-only)
+  node src/cli.mjs native-attach            Attach zero-leak CDP translator to running Antigravity windows
+  node src/cli.mjs native-detach            Detach CDP translator from Antigravity windows
+  node src/cli.mjs configure-shortcuts      Add --remote-debugging-port=0 to Windows Antigravity shortcuts
   node src/cli.mjs install-codex            Configure ~/.codex/config.toml -> :${DEFAULT_BRIDGE_PORT}/v1
   node src/cli.mjs uninstall-codex          Restore ~/.codex/config.toml
   node src/cli.mjs install-grok             Configure ~/.grok/config.toml -> :${DEFAULT_BRIDGE_PORT}/grok/v1
@@ -376,15 +382,66 @@ async function main() {
 
   if (cmd === 'install-antigravity') {
     createTranslatorBridge({ bridgeDir: dataDir, codexHome });
+    const requestedMode =
+      flags.mode === 'cdp_native' || flags.mode === 'translate' || flags.mode === 'native'
+        ? String(flags.mode)
+        : null;
+    if (requestedMode) {
+      saveTranslatorSettings(dataDir, { antigravityOutputMode: requestedMode });
+    }
     const res = installAntigravityPlugin({
       pluginsRoot: path.join(geminiDir, 'config', 'plugins'),
       sourceRoot: traRoot,
       dataDir,
       geminiDir,
-      exposeMcpTools: Boolean(flags['with-mcp'])
+      exposeMcpTools: Boolean(flags['with-mcp']),
+      outputMode: requestedMode
     });
-    console.log(`Installed Antigravity plugin (stealth=${res.stealthMode}) at: ${res.pluginDir}`);
+    let shortcutsRes = null;
+    if (flags['configure-shortcuts']) {
+      shortcutsRes = configureAntigravityShortcuts({ dryRun: Boolean(flags['dry-run']) });
+    }
+    console.log(
+      `Installed Antigravity plugin (stealth=${res.stealthMode}, mode=${res.outputMode}, zeroContextLeak=${res.zeroContextLeak}) at: ${res.pluginDir}`
+    );
     console.log(`URI: ${res.customizationUri}`);
+    if (shortcutsRes) {
+      console.log(`Shortcuts matched: ${shortcutsRes.found}; updated: ${shortcutsRes.updated}`);
+    }
+    return;
+  }
+
+  if (cmd === 'configure-shortcuts') {
+    const res = configureAntigravityShortcuts({ dryRun: Boolean(flags['dry-run']) });
+    console.log(JSON.stringify(res, null, 2));
+    return;
+  }
+
+  if (cmd === 'native-inspect') {
+    const att = new NativeAttachment(async () => null);
+    const reports = await att.inspect();
+    console.log(JSON.stringify(reports, null, 2));
+    return;
+  }
+
+  if (cmd === 'native-attach' || cmd === 'native-detach') {
+    const daemon = await ensureDaemonStarted({ port, dataDir });
+    const gw = jsonRead(path.join(dataDir, 'gateway.json'), null);
+    const token = gw?.adminToken || jsonRead(path.join(dataDir, 'bridge-token.json'), null)?.adminToken || '';
+    const action = cmd === 'native-attach' ? 'nativeAttach' : 'nativeDetach';
+    const res = await fetch(`${daemon.url}/api/bridge/action`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        host: `127.0.0.1:${port}`,
+        'x-tra-bridge-token': token
+      },
+      body: JSON.stringify({ action, payload: {} }),
+      signal: AbortSignal.timeout(30000)
+    });
+    const body = await res.json();
+    if (!body?.ok) throw new Error(body?.error || `${action} failed`);
+    console.log(JSON.stringify(body.value, null, 2));
     return;
   }
 
@@ -607,9 +664,11 @@ async function main() {
     const autostartPath = startupCmdPath();
 
     let daemonOnline = false;
+    let liveHealth = null;
     try {
       const r = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(1000) });
       daemonOnline = r.ok;
+      if (r.ok) liveHealth = await r.json();
     } catch {}
 
     console.log(
@@ -619,11 +678,14 @@ async function main() {
           daemon: { port, online: daemonOnline, dashboardUrl: `http://127.0.0.1:${port}/` },
           translator: {
             enabled: settings.enabled,
+            antigravityOutputMode: settings.antigravityOutputMode,
+            antigravityAutoAttach: settings.antigravityAutoAttach,
             mode: settings.connectionId || 'antigravity-direct',
             model: settings.model || 'gemini-3.5-flash-lite',
             targetLanguage: settings.targetLanguage,
             showIndicators: settings.showIndicators
           },
+          antigravityNativeCdp: liveHealth?.nativeCdp || null,
           antigravityDirectAuth: {
             authenticated: Boolean(auth?.refreshToken || auth?.accessToken),
             email: auth?.email || null,

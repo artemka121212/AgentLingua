@@ -17,7 +17,7 @@ function parseArgs(argv) {
 }
 
 const { port, dataDir } = parseArgs(process.argv.slice(2));
-const bridge = createTranslatorBridge({ bridgeDir: dataDir });
+const bridge = createTranslatorBridge({ bridgeDir: dataDir, enableNativeAutoWatch: true });
 
 const server = http.createServer(async (req, res) => {
   const hostHeader = String(req.headers.host || '');

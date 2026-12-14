@@ -57,6 +57,7 @@
         <div class="live-chat-toolbar">
           <span id="live-chat-status-pill" class="route-pill">Loading…</span>
           <select id="live-chat-output-mode" aria-label="Antigravity Reply Mode">
+            <option value="cdp_native" data-i18n="chat.modeCdpNative">🚀 Zero-Leak Нативный чат (CDP · 0% в контекст · прямо в окне)</option>
             <option value="native" data-i18n="chat.modeNative">📝 Прямой RU в основном чате (Мысли EN · Ответ RU)</option>
             <option value="translate" data-i18n="chat.modeTranslate">⚡ 100% EN → RU в боковой панели (Flash-Lite · Экономия x1.9)</option>
           </select>
@@ -97,6 +98,10 @@
               <span data-i18n="dash.showIndicatorsToggle">Show translation confirmation indicator in chat (🌐 User → EN &amp; Reply EN → Your language)</span>
               <input id="translator-show-indicators" class="switch" type="checkbox" checked>
             </label>
+            <label class="agent-toggle wide-toggle">
+              <span data-i18n="dash.autoAttachToggle">Auto-attach to Antigravity Desktop windows via CDP (Zero-Leak inline chat translation)</span>
+              <input id="translator-auto-attach" class="switch" type="checkbox" checked>
+            </label>
           </div>
 
           <div class="translator-grid">
@@ -114,6 +119,7 @@
               </label>
               <label><span data-i18n="dash.agyOutputModeLabel">Antigravity Reply Mode (Output Token Savings)</span>
                 <select id="antigravity-output-mode" aria-label="Antigravity Reply Mode" data-i18n-aria-label="dash.agyOutputModeLabel">
+                  <option value="cdp_native" data-i18n="chat.modeCdpNative">🚀 Zero-Leak Нативный чат (CDP · 0% в контекст · прямо в окне)</option>
                   <option value="native" data-i18n="chat.modeNative">📝 Прямой RU в основном чате (Мысли EN · Ответ RU)</option>
                   <option value="translate" data-i18n="chat.modeTranslate">⚡ 100% EN → RU в боковой панели (Flash-Lite · Экономия x1.9)</option>
                 </select>
@@ -147,13 +153,19 @@
           </div>
           <div class="stat-list">
             <div class="stat-row"><span data-i18n="dash.statTranslator">Translator (ON/OFF):</span><strong id="stat-translator">—</strong></div>
+            <div class="stat-row"><span data-i18n="dash.statNativeCdp">Antigravity Native Chat (CDP Zero-Leak):</span><strong id="stat-native-cdp">—</strong></div>
             <div class="stat-row"><span data-i18n="dash.statIntercept">Connected Clients / Bridge:</span><strong id="stat-intercept">—</strong></div>
             <div class="stat-row"><span data-i18n="dash.statGateway">Local Translator Gateway:</span><strong id="stat-gateway-port">—</strong></div>
             <div class="stat-row"><span data-i18n="dash.statTranslated">Translated Messages (User / Agent):</span><strong id="stat-translated-counts">—</strong></div>
             <div class="stat-row"><span data-i18n="dash.statEconomics">Token &amp; Budget Savings (BPE + Cache):</span><strong id="stat-economics-summary">—</strong></div>
           </div>
           <div class="button-row" style="margin-top:16px;">
-            <button id="dash-install-plugin" class="primary" data-i18n="dash.btnInstall">Enable Codex CLI Interception</button>
+            <button id="dash-native-attach" class="primary" data-i18n="dash.btnNativeAttach">🔌 Attach Antigravity Chat (CDP)</button>
+            <button id="dash-native-detach" class="secondary" data-i18n="dash.btnNativeDetach">⏹ Detach CDP</button>
+            <button id="dash-native-inspect" class="secondary" data-i18n="dash.btnNativeInspect">🔍 Check CDP</button>
+          </div>
+          <div class="button-row" style="margin-top:10px;">
+            <button id="dash-install-plugin" class="secondary" data-i18n="dash.btnInstall">Enable Codex CLI Interception</button>
             <button id="dash-disable-plugin" class="secondary" data-i18n="dash.btnDirect">Disable Codex Interception (Direct)</button>
             <button id="dash-open-economics" class="secondary" data-i18n="dash.btnOpenEcon">📊 Open Token Economics Dashboard</button>
           </div>

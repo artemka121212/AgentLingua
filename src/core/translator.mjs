@@ -54,6 +54,7 @@ function defaultTranslatorSettings() {
     enabled: false,
     translateInput: true,
     antigravityOutputMode: 'native',
+    antigravityAutoAttach: true,
     connectionId: null,
     model: '',
     effort: '',
@@ -65,6 +66,11 @@ function defaultTranslatorSettings() {
   };
 }
 
+function normalizeAntigravityOutputMode(val) {
+  if (val === 'cdp_native' || val === 'translate' || val === 'native') return val;
+  return 'native';
+}
+
 export function readTranslatorSettings(dataDir) {
   const saved = jsonRead(path.join(dataDir, 'translator.json'), {});
   return {
@@ -72,7 +78,8 @@ export function readTranslatorSettings(dataDir) {
     ...saved,
     enabled: saved?.enabled === true,
     translateInput: saved?.translateInput !== false,
-    antigravityOutputMode: saved?.antigravityOutputMode === 'translate' ? 'translate' : 'native',
+    antigravityOutputMode: normalizeAntigravityOutputMode(saved?.antigravityOutputMode),
+    antigravityAutoAttach: saved?.antigravityAutoAttach !== false,
     autoLanguage: saved?.autoLanguage !== false,
     targetLanguage: typeof saved?.targetLanguage === 'string' && saved.targetLanguage ? saved.targetLanguage : 'ru',
     instructions: typeof saved?.instructions === 'string' ? saved.instructions : '',
@@ -86,9 +93,10 @@ export function saveTranslatorSettings(dataDir, patch = {}) {
   const next = { ...current };
   if (typeof patch.enabled === 'boolean') next.enabled = patch.enabled;
   if (typeof patch.translateInput === 'boolean') next.translateInput = patch.translateInput;
-  if (patch.antigravityOutputMode === 'native' || patch.antigravityOutputMode === 'translate') {
+  if (patch.antigravityOutputMode === 'cdp_native' || patch.antigravityOutputMode === 'native' || patch.antigravityOutputMode === 'translate') {
     next.antigravityOutputMode = patch.antigravityOutputMode;
   }
+  if (typeof patch.antigravityAutoAttach === 'boolean') next.antigravityAutoAttach = patch.antigravityAutoAttach;
   if (patch.connectionId !== undefined) next.connectionId = patch.connectionId || null;
   if (typeof patch.model === 'string') next.model = patch.model.trim();
   if (typeof patch.effort === 'string') next.effort = patch.effort.trim();

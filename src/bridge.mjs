@@ -31,6 +31,7 @@ import {
 import { TokenEconomicsEngine, countTokens } from './core/economics.mjs';
 import { executeAntigravityGatewayAction, syncAntigravityOutputRule, defaultGeminiDir } from './core/antigravity.mjs';
 import { readAntigravityAuth, stripAntigravityPrefix } from './core/antigravity-direct.mjs';
+import { NativeCdpBridge } from './native/index.mjs';
 import { createDashboardController } from './dashboard.mjs';
 
 const srcDir = path.dirname(fileURLToPath(import.meta.url));
@@ -119,7 +120,9 @@ export function createTranslatorBridge({
   autoSyncPricing = undefined,
   pricingSyncIntervalMs = undefined,
   pricingUrl = undefined,
-  keyCodec = null
+  keyCodec = null,
+  enableNativeAutoWatch = false,
+  nativeAttachmentOptions = {}
 } = {}) {
   const dataDir = path.resolve(bridgeDir);
   const resolvedCodexHome = path.resolve(codexHome);
@@ -159,12 +162,22 @@ export function createTranslatorBridge({
   });
 
   const economics = new TokenEconomicsEngine({ dataDir, codexHome: resolvedCodexHome });
+  const nativeCdp = new NativeCdpBridge({
+    dataDir,
+    resolveRoute: settings => resolveTranslatorRoute(settings),
+    economics,
+    fetchImpl,
+    attachmentOptions: nativeAttachmentOptions,
+    autoWatch: Boolean(enableNativeAutoWatch)
+  });
+
   const dashboard = createDashboardController({
     dataDir,
     codexHome: resolvedCodexHome,
     traRoot,
     adminToken,
     economics,
+    nativeBridge: nativeCdp,
     fetchImpl,
     antigravityDirectModels: ANTIGRAVITY_DIRECT_MODELS,
     defaultPort: DEFAULT_BRIDGE_PORT,
@@ -375,12 +388,19 @@ export function createTranslatorBridge({
       });
     }
 
+    if (action === 'nativeStatus') return nativeCdp.getStatus();
+    if (action === 'nativeInspect') return await nativeCdp.inspect();
+    if (action === 'nativeAttach') return await nativeCdp.attach();
+    if (action === 'nativeDetach') return await nativeCdp.detach({ manual: payload?.manual !== false });
+    if (action === 'nativeReconcile') return await nativeCdp.reconcile({ startup: Boolean(payload?.startup) });
+
     if (action === 'status') {
       const settings = readTranslatorSettings(dataDir);
       const state = readTranslatorState(dataDir);
       const auth = readAntigravityAuth(dataDir);
       return {
         enabled: settings.enabled,
+        antigravityOutputMode: settings.antigravityOutputMode,
         connectionId: settings.connectionId || 'antigravity-direct',
         model: settings.model || 'gemini-3.5-flash-lite',
         targetLanguage: settings.targetLanguage,
@@ -389,6 +409,7 @@ export function createTranslatorBridge({
         antigravityEmail: auth?.email || null,
         antigravityProjectId: auth?.projectId || null,
         availableModels: ANTIGRAVITY_DIRECT_MODELS,
+        nativeCdp: nativeCdp.getStatus(),
         stats: state.stats || { userTranslatedCount: 0, agentTranslatedCount: 0 },
         status: state.status || { state: 'idle' }
       };
@@ -410,6 +431,10 @@ export function createTranslatorBridge({
           outputMode: saved.antigravityOutputMode || 'native'
         });
       }
+      nativeCdp.pushSettings();
+      if (saved.enabled && saved.antigravityOutputMode === 'cdp_native' && saved.antigravityAutoAttach !== false) {
+        void nativeCdp.reconcile({ startup: false }).catch(() => undefined);
+      }
       return saved;
     }
 
@@ -421,6 +446,10 @@ export function createTranslatorBridge({
           enabled: saved.enabled,
           outputMode: saved.antigravityOutputMode || 'native'
         });
+      }
+      nativeCdp.pushSettings();
+      if (saved.enabled && saved.antigravityOutputMode === 'cdp_native' && saved.antigravityAutoAttach !== false) {
+        void nativeCdp.reconcile({ startup: false }).catch(() => undefined);
       }
       return saved;
     }
@@ -466,10 +495,12 @@ export function createTranslatorBridge({
           app: 'tra-translator',
           pid: process.pid,
           mode: settings.connectionId || 'antigravity-direct',
+          antigravityOutputMode: settings.antigravityOutputMode || 'native',
           translatorEnabled: Boolean(settings.enabled),
           activeModel: settings.model || 'gemini-3.5-flash-lite',
           targetLanguage: settings.targetLanguage || 'ru',
           antigravityDirectAuth: Boolean(auth?.refreshToken || auth?.accessToken),
+          nativeCdp: nativeCdp.getStatus(),
           stats: state.stats || { userTranslatedCount: 0, agentTranslatedCount: 0 }
         })
       );
@@ -925,10 +956,14 @@ export function createTranslatorBridge({
   return {
     dataDir,
     getAdminToken: () => adminToken,
+    nativeCdp,
     dispatchAction,
     dispatchDashboardAction: dashboard.dispatch,
     getSnapshot: dashboard.getSnapshot,
     handleHttpRequest,
-    close: dashboard.close
+    close: () => {
+      nativeCdp.close();
+      dashboard.close();
+    }
   };
 }

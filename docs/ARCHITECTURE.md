@@ -39,18 +39,15 @@ Before sending text to the translator model, `protect()` (`src/core/translator.m
 - **Anthropic Claude Code (`/anthropic/v1/messages`):** Preserves thinking blocks + cryptographic `signature` deltas, translates `text` and `AskUserQuestion` payloads.
 - **Kimi Code & OpenCode (`/upstream/<host>/...`):** Proxies OpenAI-compatible Chat Completions streams while keeping reasoning blocks untouched.
 
-### B. Google Antigravity (IDE, 2.0, `agy`) — Stealth Plugin + Hooks + Aux-Pane Sidecar
-Antigravity runs inference natively via Google rather than through a local `/v1/responses` `base_url`. Integration therefore uses documented customization mechanisms (`plugins/tra-translator/`):
+### B. Google Antigravity (IDE, 2.0, `agy`) — Native CDP (`cdp_native`) + Hooks
+Antigravity runs inference natively via Google rather than through a local `/v1/responses` `base_url`. Integration uses two complementary mechanisms (`plugins/tra-translator/` + `src/native/`):
 
-1. **`SessionStart`**: Auto-starts `src/server.mjs` (`127.0.0.1:24131`).
-2. **`PreInvocation`**: Reads `transcript.jsonl` (resolving truncated steps from `transcript_full.jsonl`), ignores internal `SYSTEM` / `[plan review]` steps, translates real `USER_INPUT` `RU -> EN` into `turnFeed` + `TokenEconomicsEngine`, and injects `{ injectSteps: [{ systemMessage: { systemMessage: "[ENGLISH PROMPT SUMMARY]\n..." } }] }` so Antigravity sees the clean English prompt.
-3. **`PreToolUse` (`ask_question`)**: Translates interactive questions & options into the user's language via `overwrite.questions` (preserving `(Recommended) ` prefixes).
-4. **Output Handling (`antigravityOutputMode`: `"native"` default vs. `"translate"`)**:
-   - In **`native`** mode (default), managed rules keep `thinking` and tools 100% **English** while directing the final reply to match the user's original `<USER_REQUEST>` language (Russian) directly in the main chat.
-   - In **`translate`** mode (max ~1.9x output savings), rules instruct 100% English output too, and `PostInvocation` translates the English `PLANNER_RESPONSE` `EN -> RU` via `gemini-3.5-flash-lite` into the native Sidecar Live Chat (`tra_dashboard`).
-   - Multi-chunk translations (`>3200` chars per chunk) execute per-chunk with bounded concurrency (`2`) to avoid JSON truncation on `max_output_tokens`.
-   - **Why `PostInvocation` does NOT inject `metadata.user_markdown`:** Upstream Antigravity (`utils.scrubMessage` in Go protobuf unmarshaling) fails with `type mismatch: cannot convert string to message` when `metadata.user_markdown` is a string, causing hook outputs to be dropped.
-   - **Native Sidecar Live Chat Mirror (`tra_dashboard`):** Using `sidecar_sdk` (`SIDECAR_UI_ENTRYPOINT_AUX_PANE`), the IDE's **Extensions → TRA Translator** panel opens directly on the **`💬 Живой чат (RU)`** tab, polls `GET /api/live-chat` (with `etag` caching, transcript read-only backfill, and `POST /api/action` fallback), and renders full formatted GFM Markdown in Russian without polluting the LLM's context window!
+1. **Native CDP Mode (`antigravityOutputMode`: `"cdp_native"`, default)**:
+   - On `SessionStart`, `src/agy-hook.mjs` starts `src/server.mjs` (`127.0.0.1:24131`) and triggers `nativeReconcile` (`antigravityAutoAttach: true`).
+   - `src/native/cdp.mjs` reads `DevToolsActivePort` (Antigravity launched with `--remote-debugging-port=0`), and `src/native/attach.mjs` verifies runtime compatibility (`__JETSKI_LS_CLIENT_DECORATOR__`, `sendUserCascadeMessage`, `streamAgentStateUpdates`, `StepSchema` codec), injects `bootstrap.mjs` + `footers.js` + `adapter.js`, and binds `__AGT_BINDING__` so only text crosses between the renderer and Node.
+   - **In-place translation:** `adapter.js` intercepts outgoing `sendUserCascadeMessage` (`Native → EN` via `gemini-3.1-flash-lite`) while displaying your original native text from `NativeHistoryIndex`, and translates incoming `plannerResponse`, `notifyUser`, and `askQuestion` steps (`EN → Native`) in-place via `handleDisplayBatch` + `__AGT_PUSH__` (`CdpPushBatcher`), guarded by `TranslatorCircuitBreaker` and `FailureCooldownCache`.
+2. **Legacy Hook + Sidecar Modes (`"native"` / `"translate"`)**:
+   - `PreInvocation` injects `[ENGLISH PROMPT SUMMARY]`, `PreToolUse` localizes `ask_question`, and `tra_dashboard` (`SIDECAR_UI_ENTRYPOINT_AUX_PANE`) optionally mirrors `PLANNER_RESPONSE` in Russian (`"translate"` mode) without polluting the LLM's context window.
 
 ---
 

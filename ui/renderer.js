@@ -51,8 +51,14 @@ const I18N = {
     'side.refreshStatus': '↻ Refresh Status',
     'chat.title': 'Live Translated Chat (Antigravity EN → RU)',
     'chat.subtitle': 'The model writes 100% in concise English to save expensive frontier output tokens (~1.9x); Flash-Lite translates every reply in real time.',
+    'chat.modeCdpNative': '🚀 Zero-Leak Native Chat (CDP · 0% context leak · inline translation)',
     'chat.modeTranslate': '⚡ 100% EN → RU in sidecar (Flash-Lite · ~1.9x savings)',
     'chat.modeNative': '📝 Native RU in main chat (Thinking EN · Reply RU)',
+    'dash.autoAttachToggle': 'Auto-attach to Antigravity Desktop windows via CDP (Zero-Leak inline chat translation)',
+    'dash.statNativeCdp': 'Antigravity Native Chat (CDP Zero-Leak):',
+    'dash.btnNativeAttach': '🔌 Attach Antigravity Chat (CDP)',
+    'dash.btnNativeDetach': '⏹ Detach CDP',
+    'dash.btnNativeInspect': '🔍 Check CDP',
     'chat.refresh': '↻ Refresh',
     'chat.jumpBottom': '↓ Latest reply',
     'dash.agyOutputModeLabel': 'Antigravity Reply Mode (Output Token Savings)',
@@ -291,8 +297,14 @@ const I18N = {
     'side.refreshStatus': '↻ Обновить статус',
     'chat.title': 'Живой переведённый чат (Antigravity EN → RU)',
     'chat.subtitle': 'Основная модель пишет 100% на сжатом английском (~1.9x экономия дорогих output-токенов), а Flash-Lite мгновенно переводит ответы сюда.',
+    'chat.modeCdpNative': '🚀 Zero-Leak Нативный чат (CDP · 0% в контекст · прямо в окне)',
     'chat.modeTranslate': '⚡ 100% EN → RU в боковой панели (Flash-Lite · Экономия x1.9)',
     'chat.modeNative': '📝 Прямой RU в основном чате (Мысли EN · Ответ RU)',
+    'dash.autoAttachToggle': 'Автоподключение к окнам Antigravity по CDP (перевод прямо в чате без утечек в контекст)',
+    'dash.statNativeCdp': 'Нативный чат Antigravity (CDP Zero-Leak):',
+    'dash.btnNativeAttach': '🔌 Подключить чат (CDP)',
+    'dash.btnNativeDetach': '⏹ Отключить CDP',
+    'dash.btnNativeInspect': '🔍 Проверить CDP',
     'chat.refresh': '↻ Обновить',
     'chat.jumpBottom': '↓ К последнему ответу',
     'dash.agyOutputModeLabel': 'Режим ответов Antigravity (экономия вывода)',
@@ -531,8 +543,14 @@ const I18N = {
     'side.refreshStatus': '↻ 刷新状态',
     'chat.title': '实时翻译对话（Antigravity EN → RU/ZH）',
     'chat.subtitle': '主模型全程使用紧凑英文回复以节省约 1.9 倍输出词元，由 Flash-Lite 实时翻译呈现。',
+    'chat.modeCdpNative': '🚀 零泄露原生聊天拦截 (CDP · 0% 上下文泄露 · 窗口内实时译文)',
     'chat.modeTranslate': '⚡ 100% 英文生成 + Flash-Lite 实时译文 (~1.9x 节省)',
     'chat.modeNative': '📝 直接在主聊天中使用母语回复',
+    'dash.autoAttachToggle': '自动通过 CDP 挂载 Antigravity 桌面窗口（零上下文泄露）',
+    'dash.statNativeCdp': 'Antigravity 原生聊天 (CDP 零泄露):',
+    'dash.btnNativeAttach': '🔌 挂载原生聊天 (CDP)',
+    'dash.btnNativeDetach': '⏹ 断开 CDP',
+    'dash.btnNativeInspect': '🔍 检测 CDP',
     'chat.refresh': '↻ 刷新',
     'chat.jumpBottom': '↓ 跳至最新回复',
     'dash.agyOutputModeLabel': 'Antigravity 回复模式（输出词元节省）',
@@ -1210,12 +1228,14 @@ function renderDashboard() {
 
   $('translator-enabled').checked = isOn;
   $('translator-auto-language').checked = t.autoLanguage !== false;
-  if ($('translator-show-indicators')) $('translator-show-indicators').checked = t.showIndicators !== false;
+  if ($('translator-show-indicators')) $('translator-show-indicators').checked = t.showIndicators === true;
+  if ($('translator-auto-attach')) $('translator-auto-attach').checked = t.antigravityAutoAttach !== false;
+  const agyModeVal = ['cdp_native', 'translate', 'native'].includes(t.antigravityOutputMode) ? t.antigravityOutputMode : 'native';
   if ($('antigravity-output-mode') && document.activeElement !== $('antigravity-output-mode')) {
-    $('antigravity-output-mode').value = t.antigravityOutputMode === 'translate' ? 'translate' : 'native';
+    $('antigravity-output-mode').value = agyModeVal;
   }
   if ($('live-chat-output-mode') && document.activeElement !== $('live-chat-output-mode')) {
-    $('live-chat-output-mode').value = t.antigravityOutputMode === 'translate' ? 'translate' : 'native';
+    $('live-chat-output-mode').value = agyModeVal;
   }
   if ($('translator-instructions') && document.activeElement !== $('translator-instructions')) {
     $('translator-instructions').value = t.instructions || '';
@@ -1342,6 +1362,22 @@ function renderDashboard() {
       : !hasModel
         ? L('OFF (no model selected)', 'ВЫКЛ (модель не выбрана)', '已关闭（未选择模型）')
         : L('OFF', 'ВЫКЛ', '已关闭');
+  if ($('stat-native-cdp')) {
+    const nc = state.nativeCdp || {};
+    if (nc.attached) {
+      const ver = nc.appVersion ? `v${nc.appVersion}` : 'Desktop';
+      const activeTag = nc.modeActive
+        ? L('Active · 0% context leak', 'Активен · 0% утечек в контекст', '已激活 · 0% 上下文泄露')
+        : L('Attached (standby)', 'Подключён (ожидание)', '已挂载（待机）');
+      $('stat-native-cdp').textContent = `✓ ${activeTag} (${ver} · ${nc.pages || 1} win)`;
+    } else if (nc.busy) {
+      $('stat-native-cdp').textContent = L('⏳ Attaching via CDP…', '⏳ Подключение по CDP…', '⏳ 正在通过 CDP 挂载…');
+    } else if (nc.error) {
+      $('stat-native-cdp').textContent = `⚠️ ${nc.error}`;
+    } else {
+      $('stat-native-cdp').textContent = L('Not attached (click Attach CDP)', 'Не подключён (нажмите «Подключить чат»)', '未挂载（点击挂载 CDP）');
+    }
+  }
   $('stat-intercept').textContent = interceptActive
     ? `${L('Active', 'Активен', '已激活')} (${state.routing?.interceptUrl || L('local gateway', 'локальный шлюз', '本地网关')})`
     : state.routing?.externalBaseUrl
@@ -2711,9 +2747,11 @@ function renderLiveChat(data) {
   const jumpBtn = $('live-chat-jump-bottom');
   if (!feed) return;
 
-  const isTranslate = (data.antigravityOutputMode || 'native') === 'translate';
+  const rawMode = data.antigravityOutputMode || 'native';
+  const isCdpNative = rawMode === 'cdp_native';
+  const isTranslate = rawMode === 'translate';
   if (modeSel && document.activeElement !== modeSel) {
-    modeSel.value = isTranslate ? 'translate' : 'native';
+    modeSel.value = ['cdp_native', 'translate', 'native'].includes(rawMode) ? rawMode : 'native';
   }
   if (pill) {
     const busy = data.status?.state === 'translating';
@@ -2722,9 +2760,11 @@ function renderLiveChat(data) {
       ? L('OFF · Direct replies', 'ВЫКЛ · Прямые ответы', '已关闭 · 直出回复')
       : busy
         ? `⏳ ${localizeMessage(data.status?.phase) || L('Translating…', 'Перевод…', '正在翻译…')}`
-        : isTranslate
-          ? `⚡ EN → ${(data.targetLanguage || 'ru').toUpperCase()} (${data.translatorModel || 'flash-lite'})`
-          : L('📝 Native chat mode', '📝 Прямой RU в чате', '📝 主聊天直出');
+        : isCdpNative
+          ? `🚀 CDP Zero-Leak → ${(data.targetLanguage || 'ru').toUpperCase()} (${data.translatorModel || 'flash-lite'})`
+          : isTranslate
+            ? `⚡ EN → ${(data.targetLanguage || 'ru').toUpperCase()} (${data.translatorModel || 'flash-lite'})`
+            : L('📝 Native chat mode', '📝 Прямой RU в чате', '📝 主聊天直出');
   }
 
   if (convSel && document.activeElement !== convSel) {
@@ -2973,8 +3013,9 @@ function saveTranslator(overrideEnabled = undefined, overrideOutputMode = undefi
     {
       enabled: enabledVal,
       antigravityOutputMode: modeVal,
+      antigravityAutoAttach: $('translator-auto-attach') ? $('translator-auto-attach').checked : true,
       autoLanguage: $('translator-auto-language').checked,
-      showIndicators: $('translator-show-indicators') ? $('translator-show-indicators').checked : true,
+      showIndicators: $('translator-show-indicators') ? $('translator-show-indicators').checked : false,
       instructions: $('translator-instructions') ? $('translator-instructions').value : '',
       connectionId: pair?.[0] || state?.translator?.connectionId || state?.selectedId || null,
       model: pair?.[1] || state?.translator?.model || '',
@@ -3023,10 +3064,10 @@ function reload(full = false) {
       const isSidecarHost = typeof window !== 'undefined' && Boolean(window.sidecar);
       const targetTab = ['chat', 'dashboard', 'economics', 'connections', 'models'].includes(urlTab)
         ? urlTab
-        : isSidecarHost
-          ? 'chat'
-          : ['chat', 'dashboard', 'economics', 'connections', 'models'].includes(u.tab)
-            ? u.tab
+        : ['chat', 'dashboard', 'economics', 'connections', 'models'].includes(u.tab)
+          ? u.tab
+          : isSidecarHost && state?.translator?.antigravityOutputMode !== 'cdp_native'
+            ? 'chat'
             : 'dashboard';
       activateTab(targetTab);
       applyUiLanguage(initialLang);
@@ -3163,6 +3204,50 @@ $('dash-test-translator').onclick = async () => {
     renderProbeResult();
   }
 };
+
+if ($('dash-native-attach')) {
+  $('dash-native-attach').onclick = async () => {
+    try {
+      await enqueue('attachNative', {}, () => reload(true));
+      notify(L('Attached to Antigravity native chat via CDP (0% context leak).', 'Подключено к нативному чату Antigravity по CDP (0% утечек в контекст).', '已通过 CDP 挂载到 Antigravity 原生聊天（0% 上下文泄露）。'));
+    } catch (err) {
+      notify(localizeMessage(err.message));
+    }
+  };
+}
+
+if ($('dash-native-detach')) {
+  $('dash-native-detach').onclick = async () => {
+    try {
+      await enqueue('detachNative', {}, () => reload(true));
+      notify(L('Detached from Antigravity native chat.', 'Отключено от нативного чата Antigravity.', '已断开 Antigravity 原生聊天挂载。'));
+    } catch (err) {
+      notify(localizeMessage(err.message));
+    }
+  };
+}
+
+if ($('dash-native-inspect')) {
+  $('dash-native-inspect').onclick = async () => {
+    try {
+      const res = await request('inspectNative', {});
+      const list = Array.isArray(res?.reports) ? res.reports : [];
+      const first = list[0];
+      notify(
+        first
+          ? L(
+              `CDP compatible: Antigravity v${first.version} (${list.length} window(s), ${first.methods?.length || 0} RPCs).`,
+              `CDP совместим: Antigravity v${first.version} (окон: ${list.length}, RPC: ${first.methods?.length || 0}).`,
+              `CDP 兼容：Antigravity v${first.version}（窗口数 ${list.length}）。`
+            )
+          : L('No open Antigravity windows found.', 'Открытые окна Antigravity не найдены.', '未找到打开的 Antigravity 窗口。')
+      );
+      await reload(true);
+    } catch (err) {
+      notify(localizeMessage(err.message));
+    }
+  };
+}
 
 $('dash-install-plugin').onclick = () =>
   enqueue('installPlugin', { restartDesktop: false }, async () => {
@@ -3494,6 +3579,7 @@ for (const id of ['model-search', 'model-provider', 'filter-online', 'filter-off
 $('translator-enabled').onchange = () => saveTranslator();
 $('translator-auto-language').onchange = () => saveTranslator();
 if ($('translator-show-indicators')) $('translator-show-indicators').onchange = () => saveTranslator();
+if ($('translator-auto-attach')) $('translator-auto-attach').onchange = () => saveTranslator();
 if ($('antigravity-output-mode')) $('antigravity-output-mode').onchange = () => saveTranslator(undefined, $('antigravity-output-mode').value);
 if ($('live-chat-output-mode')) $('live-chat-output-mode').onchange = () => saveTranslator(undefined, $('live-chat-output-mode').value);
 if ($('live-chat-conv-select')) {

@@ -27,7 +27,7 @@ import {
   readTranslatorState,
   translateText
 } from './core/translator.mjs';
-import { antigravityPluginStatus, syncAntigravityOutputRule } from './core/antigravity.mjs';
+import { antigravityPluginStatus, configureAntigravityShortcuts, syncAntigravityOutputRule } from './core/antigravity.mjs';
 import { readAntigravityAuth, isNonThinkingFlashLite } from './core/antigravity-direct.mjs';
 import {
   getProviderPreset,
@@ -95,6 +95,7 @@ export function createDashboardController({
   traRoot,
   adminToken,
   economics,
+  nativeBridge = null,
   fetchImpl = fetch,
   antigravityDirectModels = [],
   defaultPort = 24131,
@@ -384,7 +385,14 @@ export function createDashboardController({
       codex: { active: codexActive, target: currentOpenaiBaseUrl || 'direct' },
       antigravity: {
         active: Boolean(agyStatus?.installed),
-        target: agyStatus?.installed ? (agyStatus.stealthMode ? 'stealth' : 'mcp') : 'none'
+        target: agyStatus?.installed
+          ? agyStatus.zeroContextLeak
+            ? 'cdp_native'
+            : agyStatus.stealthMode
+              ? 'stealth'
+              : 'mcp'
+          : 'none',
+        zeroContextLeak: Boolean(agyStatus?.zeroContextLeak)
       },
       grok: { active: grokActive, target: grokUrl || 'direct' },
       claudeCode: { active: claudeActive, target: claudeUrl || 'direct' },
@@ -664,6 +672,7 @@ export function createDashboardController({
         clients: routing.clients
       },
       gatewayPort: currentGatewayPort(),
+      nativeCdp: nativeBridge ? nativeBridge.getStatus() : null,
       connections,
       models,
       translator: {
@@ -983,7 +992,13 @@ export function createDashboardController({
       }
       const saved = syncTranslatorSettingsFromConnection(conn, patch);
       syncAgyRulesIfManagedHost(saved);
-      return { saved: true, translator: { ...saved, customApiKey: undefined } };
+      if (nativeBridge) {
+        nativeBridge.pushSettings();
+        if (saved.enabled && saved.antigravityOutputMode === 'cdp_native' && saved.antigravityAutoAttach !== false) {
+          void nativeBridge.reconcile({ startup: false }).catch(() => undefined);
+        }
+      }
+      return { saved: true, translator: { ...saved, customApiKey: undefined }, nativeCdp: nativeBridge ? nativeBridge.getStatus() : null };
     }
 
     if (action === 'setDefaultModel' || action === 'selectTranslatorModel') {
@@ -1238,6 +1253,7 @@ export function createDashboardController({
       saveState(state);
       const routing = applyCodexRoute('translate');
       syncAgyRulesIfManagedHost(readTranslatorSettings(resolvedDataDir));
+      nativeBridge?.pushSettings();
       return { installed: true, enabled: true, routing, desktopRestart: { restarted: false, relaunched: false } };
     }
 
@@ -1247,8 +1263,42 @@ export function createDashboardController({
       saveState(state);
       const saved = saveTranslatorSettings(resolvedDataDir, { enabled: false });
       syncAgyRulesIfManagedHost(saved);
+      nativeBridge?.pushSettings(false);
       const routing = applyCodexRoute('base');
       return { disabled: true, desiredRoute: 'base', routing, desktopRestart: { restarted: false, relaunched: false } };
+    }
+
+    if (action === 'inspectNative') {
+      if (!nativeBridge) throw Error('Native CDP bridge недоступен в этом контроллере.');
+      const reports = await nativeBridge.inspect();
+      return { reports, nativeCdp: nativeBridge.getStatus() };
+    }
+
+    if (action === 'attachNative') {
+      if (!nativeBridge) throw Error('Native CDP bridge недоступен в этом контроллере.');
+      const nativeCdp = await nativeBridge.attach();
+      return { attached: Boolean(nativeCdp.attached), nativeCdp };
+    }
+
+    if (action === 'detachNative') {
+      if (!nativeBridge) throw Error('Native CDP bridge недоступен в этом контроллере.');
+      const nativeCdp = await nativeBridge.detach({ manual: true });
+      return { attached: Boolean(nativeCdp.attached), nativeCdp };
+    }
+
+    if (action === 'reconcileNative') {
+      if (!nativeBridge) throw Error('Native CDP bridge недоступен в этом контроллере.');
+      const nativeCdp = await nativeBridge.reconcile({ startup: Boolean(payload?.startup) });
+      return { nativeCdp };
+    }
+
+    if (action === 'configureShortcuts') {
+      return configureAntigravityShortcuts({ dryRun: Boolean(payload?.dryRun) });
+    }
+
+    if (action === 'clearNativeHistory') {
+      if (!nativeBridge) throw Error('Native CDP bridge недоступен в этом контроллере.');
+      return nativeBridge.clearHistory();
     }
 
     if (action === 'getLiveChat') {

@@ -1,8 +1,26 @@
+<p align="center">
+  <img src="assets/hero-banner.jpg" alt="AgentLingua — Native Language to 100% English Context Bridge" width="100%" />
+</p>
+
 # AgentLingua (`TRA Translator v1.0.0`)
 
 **Bidirectional Native Language ↔ `100% English Context` Proxy, Provider/CLI Wizard, Price/Quality Model Recommender, and Token Economics Suite for AI Coding Agents.**
 
 AgentLingua keeps frontier coding models thinking, calling tools, and caching conversation prefixes in pure **English** (cutting Cyrillic/non-Latin dialogue BPE tokens by **~1.4x–2.5x** while keeping prompt cache hit rates high), while translating prompts, interactive questions, and optionally responses seamlessly via **Google AI (`gemini-3.1-flash-lite`)**, **Native PC CLIs**, or any connected API provider.
+
+---
+
+## Visual Overview
+
+<p align="center">
+  <img src="assets/architecture-infographic.jpg" alt="100% English Context + 95% Prompt Cache Preservation" width="100%" />
+</p>
+
+### Control Panel Screenshots
+
+| Translator & CDP Native Bridge | Token Economics & Cache Analytics | Model Catalog & Picker |
+| :---: | :---: | :---: |
+| ![Translator Dashboard](assets/ui-dashboard.png) | ![Token Economics](assets/ui-economics.png) | ![Translator Models](assets/ui-models.png) |
 
 ---
 

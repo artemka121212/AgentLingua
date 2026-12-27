@@ -18,16 +18,11 @@ Write and read in your native language while **any AI coding agent or model** th
 - **Automatic failover (no dashboard needed):** If a translation provider hits rate limits or goes down, AgentLingua automatically switches to your backup keys/providers and switches back once limits recover.
 - **Private & reversible:** Runs 100% locally (`127.0.0.1`), encrypts API keys on disk, shows real savings vs. translation spend in a trilingual panel (`EN / RU / ZH`), and restores every config with one command.
 
-## Works With All Major Agents & Models
+## Works With
 
-| Client | What It Translates | Setup |
-| :--- | :--- | :--- |
-| **OpenAI Codex** (Desktop & CLI) | Prompts & streamed replies (GPT / Codex models) | `node src/cli.mjs install-codex` |
-| **Anthropic Claude Code** | Prompts, replies & interactive questions (Claude models) | `node src/cli.mjs install-claude` |
-| **Google Antigravity** (IDE & `agy`) | Hooks + sidecar (`native`, default) or zero-leak in-place UI (`--mode cdp_native`) | `node src/cli.mjs install-antigravity --mode cdp_native` |
-| **Grok CLI / xAI** | Prompts & replies (Grok models) | `node src/cli.mjs install-grok` |
-| **Kimi Code** | Prompts & replies while keeping reasoning in English | `node src/cli.mjs install-kimi` |
-| **OpenCode & Custom APIs** | Any OpenAI- or Anthropic-compatible model endpoint | `node src/cli.mjs install-opencode` |
+- **AI Agents & Models:** **OpenAI Codex** (Desktop & CLI), **Anthropic Claude Code**, **Google Antigravity** (IDE & `agy`), **Grok CLI**, **Kimi Code**, **OpenCode**, and any OpenAI- or Anthropic-compatible API.
+- **How It Works:** Runs locally on your PC, intercepts each prompt before it reaches the model, translates it into clean English (leaving code untouched), and translates replies back into your language — transparently through a local proxy or directly inside the chat UI.
+- Technical integration details and per-client flags live in [AGENT_SETUP.md](AGENT_SETUP.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 | Control Panel | Token & Cost Savings | Fast Model Picker |
 | :---: | :---: | :---: |

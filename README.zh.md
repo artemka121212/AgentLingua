@@ -18,16 +18,11 @@
 - **全自动故障切换（无需打开面板）：** 翻译渠道触发限流或异常时，自动切到备用密钥或其他已配置服务商，限流恢复后自动切回主路由。
 - **隐私安全、一键还原：** 100% 本地运行（`127.0.0.1`），API 密钥本地加密存储，三语面板（`EN / RU / ZH`）直观展示真实节省与翻译开销，支持一条命令完整还原所有配置。
 
-## 支持主流 AI 代理与所有模型
+## 支持范围与工作方式
 
-| 客户端 | 翻译范围 | 安装命令 |
-| :--- | :--- | :--- |
-| **OpenAI Codex**（桌面端与 CLI） | 提示词与流式回复（GPT / Codex 系列） | `node src/cli.mjs install-codex` |
-| **Anthropic Claude Code** | 提示词、回复与交互式提问（Claude 系列） | `node src/cli.mjs install-claude` |
-| **Google Antigravity**（IDE 与 `agy`） | Hooks + 侧边栏（`native`，默认）或零泄漏原地翻译（`--mode cdp_native`） | `node src/cli.mjs install-antigravity --mode cdp_native` |
-| **Grok CLI / xAI** | 提示词与回复（Grok 系列） | `node src/cli.mjs install-grok` |
-| **Kimi Code** | 提示词与回复，推理过程保持英文 | `node src/cli.mjs install-kimi` |
-| **OpenCode 与自定义 API** | 任意 OpenAI / Anthropic 兼容模型接口 | `node src/cli.mjs install-opencode` |
+- **支持的代理与模型：** **OpenAI Codex**（桌面端与 CLI）、**Anthropic Claude Code**、**Google Antigravity**（IDE 与 `agy`）、**Grok CLI**、**Kimi Code**、**OpenCode**，以及任意 OpenAI / Anthropic 兼容 API。
+- **工作方式：** 在本机后台运行，在消息发往模型前拦截并翻译为精简英文（代码原样保留），再将模型回复翻译回您的母语——通过本地代理或直接在 IDE 聊天界面中无感完成。
+- 各客户端的详细接入参数与技术细节见 [AGENT_SETUP.md](AGENT_SETUP.md) 与 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 
 | 控制面板 | Token 与费用节省统计 | 高速模型推荐 |
 | :---: | :---: | :---: |

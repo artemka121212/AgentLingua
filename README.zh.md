@@ -8,49 +8,46 @@
 
 # AgentLingua (`TRA Translator v1.3.0`)
 
-本地回环代理（`127.0.0.1:24131`）与 Antigravity 原生 CDP 桥接工具：在请求发往 AI 编程代理前自动转为 **100% 英文**，并将回复翻译回您的母语。零外部 `npm` 依赖（需 **Node.js 24+**）。
+用母语提问与阅读，同时让**所有 AI 编程代理与大模型**全程在 **100% 英文上下文**中思考和工作——大幅减少 Token 消耗、拉长订阅额度、降低 API 费用，并完整保住提示词缓存折扣。纯本地运行，零外部 `npm` 依赖（需 **Node.js 24+**）。
 
-## 支持的客户端
+## 为什么使用它
 
-| 客户端 | 接入方式 | 上下文防泄漏保护 |
+- **省 Token、省订阅额度、省 API 费用：** 中文、俄文等非拉丁语比英文多消耗约 **1.4–2.5 倍 Token**。AgentLingua 使用极低价或免费的高速模型（Google AI `gemini-3.1-flash-lite`、Groq、本地 Ollama/LM Studio 或免密钥 Codex）负责翻译，让昂贵的主模型只处理精简英文——订阅额度更耐用，API 账单更低。
+- **保住 90–95% 提示词缓存折扣 + 30 天本地缓存：** 只有历史上下文前缀完全一致，大模型厂商才会给予 90–95% 的缓存读取折扣。AgentLingua 按 1:1 精确还原历史英文回复避免缓存失效，同时本地缓存翻译结果 30 天，重复内容 `$0` 秒级返回。
+- **代码零改动、原文零泄漏：** 英文上下文能提升模型推理质量；代码块、路径、变量名和工具调用全程受保护不被修改。翻译失败时自动拦截发送，避免母语原文进入模型上下文。
+- **全自动故障切换（无需打开面板）：** 翻译渠道触发限流或异常时，自动切到备用密钥或其他已配置服务商，限流恢复后自动切回主路由。
+- **隐私安全、一键还原：** 100% 本地运行（`127.0.0.1`），API 密钥本地加密存储，三语面板（`EN / RU / ZH`）直观展示真实节省与翻译开销，支持一条命令完整还原所有配置。
+
+## 支持主流 AI 代理与所有模型
+
+| 客户端 | 翻译范围 | 安装命令 |
 | :--- | :--- | :--- |
-| **Google Antigravity**（IDE / `agy`） | Hooks + 侧边栏（`native`，默认）或零泄漏原地 CDP（`--mode cdp_native`） | 翻译失败时拦截原文发送；`cdp_native` 模式移除所有插件规则与每轮 Hook |
-| **OpenAI Codex**（桌面端 / CLI） | `openai_base_url` → `/v1` | Fail-closed `502`、1:1 英文历史还原、流式 SSE、`426` WS 回退 |
-| **Grok CLI / xAI** | `cli_chat_proxy_base_url` → `/grok/v1` | Fail-closed `502`、`/v1/responses` 双向翻译 |
-| **Anthropic Claude Code** | `ANTHROPIC_BASE_URL` → `/anthropic` | Fail-closed `502`，完整保留思考 `signature` 与 `AskUserQuestion` |
-| **Kimi Code** | `base_url` → `/upstream/<host>/...` | Fail-closed `502`，保持 `reasoning_content` 为英文 |
-| **OpenCode** | `provider.*.options.baseURL` → `/upstream/...` | Fail-closed `502`，兼容 OpenAI SSE/JSON |
+| **OpenAI Codex**（桌面端与 CLI） | 提示词与流式回复（GPT / Codex 系列） | `node src/cli.mjs install-codex` |
+| **Anthropic Claude Code** | 提示词、回复与交互式提问（Claude 系列） | `node src/cli.mjs install-claude` |
+| **Google Antigravity**（IDE 与 `agy`） | Hooks + 侧边栏（`native`，默认）或零泄漏原地翻译（`--mode cdp_native`） | `node src/cli.mjs install-antigravity --mode cdp_native` |
+| **Grok CLI / xAI** | 提示词与回复（Grok 系列） | `node src/cli.mjs install-grok` |
+| **Kimi Code** | 提示词与回复，推理过程保持英文 | `node src/cli.mjs install-kimi` |
+| **OpenCode 与自定义 API** | 任意 OpenAI / Anthropic 兼容模型接口 | `node src/cli.mjs install-opencode` |
 
-## 核心特性
-
-- **零上下文泄漏与缓存保持：** 历史助手回复按 1:1 精确还原为原始英文（`NativeHistoryIndex` / `translator-state.json`），保住 90–95% 提示词缓存折扣，并将非拉丁语对话 Token 减少约 1.4–2.5 倍。代码块、路径、标识符和工具 JSON 均受掩码保护。
-- **全自动故障切换（无需打开面板）：** `RouteHealthManager` 自动解析 `Retry-After` 与 `x-ratelimit-*`，跳过冷却路由并在限流恢复后自动切回主路由。支持 Google AI 多密钥池（`gemini-3.1-flash-lite`）、Groq、OpenAI、Anthropic、OpenRouter、DeepSeek、Numes、本地模型（LM Studio / Ollama）、本地 CLI 及免密钥 Codex Backend（`gpt-6-luna`）。
-- **安全与配置保护：** API 密钥落盘加密（Windows DPAPI / POSIX AES-256-GCM），从所有 CLI/面板/MCP 返回中脱敏，且严格绑定源域名。卸载器绝不覆盖无效或非托管配置；`install-all` 遇到冲突自动原子回滚。
-- **30 天全局缓存与真实成本统计：** 持久化 LRU 缓存（3,000 条）+ 并发请求去重 + 按实际调用统计翻译 Token（本地缓存命中单独记为 `$0`）。
-- **三语控制面板（`EN / RU / ZH`）：** 实时翻译镜像、路由健康度、`🏆 Test & Pick Best` 模型测速推荐，以及可选 Windows 全局快捷键（`Ctrl+Alt+E` / `Ctrl+Alt+R`）。
-
-| 控制面板与 CDP 桥接 | Token 经济统计 | 模型选择 |
+| 控制面板 | Token 与费用节省统计 | 高速模型推荐 |
 | :---: | :---: | :---: |
-| ![控制面板](assets/ui-dashboard.png) | ![经济统计](assets/ui-economics.png) | ![模型选择](assets/ui-models.png) |
+| ![控制面板](assets/ui-dashboard.png) | ![Token 与费用节省统计](assets/ui-economics.png) | ![高速模型推荐](assets/ui-models.png) |
 
 ## 快速开始
 
 ```powershell
-# 启动守护进程并打开控制面板 (http://127.0.0.1:24131/)
+# 1. 启动并打开控制面板 (http://127.0.0.1:24131/)
 node src/cli.mjs panel
 
-# 以零上下文泄漏 CDP 模式安装 Antigravity（推荐）
+# 2. 一键接入全部已检测客户端 + Windows 开机自启
+node src/cli.mjs install-all
+# 或以零泄漏原地翻译模式接入 Antigravity：
 node src/cli.mjs install-antigravity --mode cdp_native --configure-shortcuts
 
-# 或一键接入全部已检测客户端 + Windows 开机自启
-node src/cli.mjs install-all
-
-# 开启全自动跨供应商切换（无需进入面板手动操作）
+# 3. 开启跨服务商全自动切换（无需手动进入面板）
 node src/cli.mjs auto-fallback on
 
-# 校验与一键还原
-npm run check
-npm test
+# 4. 随时一键完整还原
 node src/cli.mjs uninstall-all   # 或 .\Rollback.cmd
 ```
 

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { jsonRead, writeJSON } from './lib.mjs';
 import { stripTranslationIndicators, isSystemContextText } from './translator.mjs';
+import { rateFor as catalogRateFor, canonicalModel as catalogCanonicalModel } from './pricing.mjs';
 
 let encodeO200k = null;
 let encodeO200kHarmony = null;
@@ -19,6 +20,26 @@ try {
 }
 
 const MODEL_TARIFF_PRESETS = {
+  'gpt-6.3-astra': {
+    id: 'gpt-6.3-astra',
+    name: 'GPT-6.3 Astra',
+    encoding: 'o200k_base',
+    priceInPerMillion: 8.0,
+    priceCachedPerMillion: 0.4,
+    cacheDiscountPercent: 95,
+    priceCacheWrite30mPerMillion: 10.0,
+    priceCacheWrite12hPerMillion: 20.0,
+    priceOutPerMillion: 40.0,
+    longContext: {
+      priceInPerMillion: 16.0,
+      priceCachedPerMillion: 0.8,
+      priceCacheWrite30mPerMillion: 20.0,
+      priceCacheWrite12hPerMillion: 40.0,
+      priceOutPerMillion: 60.0
+    },
+    translatorCostPerRequest: 0.0,
+    translatorPricePerMillion: 0.0
+  },
   'gpt-6.2-sol': {
     id: 'gpt-6.2-sol',
     name: 'GPT-6.2 Sol',
@@ -818,12 +839,15 @@ export function countTokens(text, encoding = 'o200k_base') {
 
 export function inferDefaultModelRate(modelId = '', displayName = '', description = '') {
   const id = String(modelId || '').trim() || 'gpt-6.2-sol';
+  const catalogCanon = catalogCanonicalModel(id);
   let bareTail = id
     .split('/')
     .at(-1)
     .replace(/-\d{4}-\d{2}-\d{2}$/, '');
   let prevTail = '';
   while (bareTail !== prevTail) {
+    const lowTail = bareTail.toLowerCase();
+    if (MODEL_TARIFF_PRESETS[bareTail] || MODEL_TARIFF_PRESETS[lowTail]) break;
     prevTail = bareTail;
     bareTail = bareTail.replace(/-(max|xhigh|high|medium|low|none|minimal|free|preview|build|tiered|fast|priority|thinking|ultra|1m|500k)$/i, '');
   }
@@ -837,6 +861,7 @@ export function inferDefaultModelRate(modelId = '', displayName = '', descriptio
       'gpt-5-6-terra': 'gpt-5.6-terra',
       'gpt-5-6-luna': 'gpt-5.6-luna',
       'gpt-oss-20b': 'gpt-oss-120b',
+      'qwen-3.8-27b': 'qwen3.8-27b',
       'gemini-pro-orchestrator': 'gemini-4-carbon',
       'gemini-pro-orchestrator-argon': 'gemini-4-argon',
       'gemini-pro-orchestrator-neon': 'gemini-4-neon',
@@ -874,6 +899,7 @@ export function inferDefaultModelRate(modelId = '', displayName = '', descriptio
       'glm-5.2': 'glm-5',
       'glm-5-3-flash': 'glm-flash',
       'glm-4.7-flash': 'glm-flash',
+      'nemotron-3': 'nemotron-3-ultra',
       'nemotron-3-120b-a12b': 'nemotron-3-ultra',
       'inkling': 'swe-1-7-lightning'
     }[lowerTail] || bareTail;
@@ -881,6 +907,7 @@ export function inferDefaultModelRate(modelId = '', displayName = '', descriptio
   const resolvedSlug =
     MODEL_TARIFF_PRESETS[id] ||
     MODEL_TARIFF_PRESETS[baseSlug] ||
+    MODEL_TARIFF_PRESETS[catalogCanon] ||
     MODEL_TARIFF_PRESETS[aliasSlug] ||
     MODEL_TARIFF_PRESETS[String(aliasSlug).toLowerCase()];
   if (resolvedSlug) {
@@ -909,6 +936,40 @@ export function inferDefaultModelRate(modelId = '', displayName = '', descriptio
       ...(p.longContext ? { longContext: structuredClone(p.longContext) } : {}),
       ...(p.tiers ? { tiers: structuredClone(p.tiers) } : {}),
       customized: false
+    };
+  }
+
+  // Consult shared pricing.mjs catalog so every catalog model agrees across catalog and accounting
+  const sharedCatalogRate = catalogRateFor(id);
+  if (sharedCatalogRate) {
+    const pIn = Number(sharedCatalogRate.input || 0);
+    const pOut = Number(sharedCatalogRate.output || 0);
+    const pCached = Number(sharedCatalogRate.cached ?? pIn * 0.1);
+    const pWrite = Number(sharedCatalogRate.write ?? pIn);
+    return {
+      id,
+      name: displayName || sharedCatalogRate.name || id,
+      description: description || '',
+      encoding: resolveOpenAiEncoding(id),
+      priceInPerMillion: pIn,
+      priceCachedPerMillion: pCached,
+      cacheDiscountPercent:
+        pIn > 0 ? Number((((pIn - pCached) / pIn) * 100).toFixed(1)) : 0,
+      priceCacheWrite30mPerMillion: pWrite,
+      priceCacheWrite12hPerMillion: Number((pIn * 2.0).toFixed(6)),
+      priceOutPerMillion: pOut,
+      ...(sharedCatalogRate.long
+        ? {
+            longContext: {
+              priceInPerMillion: sharedCatalogRate.long.input,
+              priceCachedPerMillion: sharedCatalogRate.long.cached,
+              priceCacheWrite30mPerMillion: sharedCatalogRate.long.write ?? sharedCatalogRate.long.input,
+              priceCacheWrite12hPerMillion: Number((sharedCatalogRate.long.input * 2.0).toFixed(6)),
+              priceOutPerMillion: sharedCatalogRate.long.output
+            }
+          }
+        : {}),
+      customized: Boolean(sharedCatalogRate.customized)
     };
   }
 
@@ -1751,6 +1812,7 @@ export function calculateTurnEconomics({
   translatorInputTokens = null,
   translatorOutputTokens = null,
   translatorModel = '',
+  translatorCostOverride = null,
   pricing = MODEL_TARIFF_PRESETS['gpt-4o']
 }) {
   const p = normalizePricingConfig(pricing);
@@ -1831,7 +1893,9 @@ export function calculateTurnEconomics({
 
   const safeTransTokens = Math.max(0, Number(translatorTokens) || 0);
   let translatorTokenCost = 0;
-  if ((p.translatorPricePerMillion || 0) > 0) {
+  if (translatorCostOverride !== null && translatorCostOverride !== undefined && Number.isFinite(Number(translatorCostOverride))) {
+    translatorTokenCost = Math.max(0, Number(translatorCostOverride));
+  } else if ((p.translatorPricePerMillion || 0) > 0) {
     translatorTokenCost = (safeTransTokens * p.translatorPricePerMillion) / 1_000_000;
   } else if (safeTransTokens > 0 && translatorModel && !/^antigravity-cli$/i.test(String(translatorModel).trim())) {
     const tRate = inferDefaultModelRate(translatorModel);
@@ -1841,7 +1905,7 @@ export function calculateTurnEconomics({
     translatorTokenCost =
       (tIn * (tRate.priceInPerMillion || 0) + tOut * (tRate.priceOutPerMillion || 0)) / 1_000_000;
   }
-  const translationCost = (p.translatorCostPerRequest || 0) + translatorTokenCost;
+  const translationCost = (safeTransTokens > 0 || translatorTokenCost > 0 ? p.translatorCostPerRequest || 0 : 0) + translatorTokenCost;
 
   const actualCacheWriteCost = safeInCacheWrite * activeWriteRate;
   const actualUncachedCost = regularInUncached * pIn + actualCacheWriteCost;
@@ -2249,6 +2313,7 @@ export class TokenEconomicsEngine {
     data.sessionStartedAt ||= new Date().toISOString();
     data.turns = Array.isArray(data.turns) ? data.turns : [];
     data.translatorCalls = Array.isArray(data.translatorCalls) ? data.translatorCalls : [];
+    data.translatorCacheHits = Array.isArray(data.translatorCacheHits) ? data.translatorCacheHits : [];
     data.daily = data.daily && typeof data.daily === 'object' ? data.daily : {};
     data.threads = data.threads && typeof data.threads === 'object' ? data.threads : {};
     data.liveCatalog = data.liveCatalog && typeof data.liveCatalog === 'object' ? data.liveCatalog : {};
@@ -2749,8 +2814,15 @@ export class TokenEconomicsEngine {
     const store = this.loadStore();
     const reqModel = translatedRequestBody?.model || rawRequestBody?.model || store.activeCodexModel || '';
     const encoding = resolveOpenAiEncoding(reqModel, store.pricing?.encoding || 'o200k_base');
-    const rawInput = Array.isArray(rawRequestBody?.input) ? rawRequestBody.input : [];
-    const enInput = Array.isArray(translatedRequestBody?.input) ? translatedRequestBody.input : rawInput;
+    const normalizeInputItems = inp =>
+      Array.isArray(inp)
+        ? inp
+        : typeof inp === 'string' && inp.trim()
+          ? [{ type: 'message', role: 'user', content: inp }]
+          : [];
+    const rawInput = normalizeInputItems(rawRequestBody?.input);
+    const enInput =
+      translatedRequestBody?.input !== undefined ? normalizeInputItems(translatedRequestBody.input) : rawInput;
 
     const threadTrans = translatorState?.threads?.[threadId]?.messages || {};
     const allTransMessages = Object.values(threadTrans);
@@ -2969,6 +3041,7 @@ export class TokenEconomicsEngine {
     translatorTokens = 0,
     translatorInputTokens = null,
     translatorOutputTokens = null,
+    translatorCostOverride = null,
     at = new Date().toISOString()
   } = {}) {
     const store = this.loadStore();
@@ -3115,6 +3188,7 @@ export class TokenEconomicsEngine {
       translatorInputTokens,
       translatorOutputTokens,
       translatorModel,
+      translatorCostOverride,
       pricing: turnPricing
     });
 
@@ -3155,6 +3229,7 @@ export class TokenEconomicsEngine {
     const store = this.loadStore();
     store.turns = [];
     store.translatorCalls = [];
+    store.translatorCacheHits = [];
     store.daily = {};
     store.threads = {};
     store.sessionStartedAt = new Date().toISOString();
@@ -3163,17 +3238,45 @@ export class TokenEconomicsEngine {
     return this.getDashboardData();
   }
 
+  recordTranslatorCacheHit({
+    model = '',
+    direction = 'proxy',
+    threadId = 'default',
+    at = new Date().toISOString()
+  } = {}) {
+    const store = this.loadStore();
+    store.translatorCacheHits ||= [];
+    const entry = {
+      id: crypto.randomUUID(),
+      at,
+      threadId,
+      direction,
+      model: String(model || '').trim(),
+      costUsd: 0,
+      cached: true
+    };
+    store.translatorCacheHits.push(entry);
+    if (store.translatorCacheHits.length > 5000) {
+      store.translatorCacheHits = store.translatorCacheHits.slice(-5000);
+    }
+    this.saveStore(store);
+    return entry;
+  }
+
   recordTranslatorCall({
     model = '',
     inputTokens = 0,
     outputTokens = 0,
     direction = 'user->agent',
     threadId = 'default',
+    usageSource = 'api',
+    connectionId = '',
     at = new Date().toISOString()
   } = {}) {
     const safeIn = Math.max(0, Math.round(Number(inputTokens) || 0));
     const safeOut = Math.max(0, Math.round(Number(outputTokens) || 0));
-    if (safeIn + safeOut <= 0) return null;
+    const cleanSource = ['api', 'estimated', 'unknown'].includes(usageSource) ? usageSource : 'estimated';
+    if (safeIn + safeOut <= 0 && cleanSource !== 'unknown') return null;
     const store = this.loadStore();
     store.translatorCalls ||= [];
     const cleanModel = String(model || '').trim();
@@ -3196,10 +3299,13 @@ export class TokenEconomicsEngine {
       at,
       threadId,
       direction,
+      connectionId: String(connectionId || '').trim(),
       model: cleanModel,
       inputTokens: safeIn,
       outputTokens: safeOut,
       totalTokens: safeIn + safeOut,
+      usageSource: cleanSource,
+      cached: false,
       priceInPerMillion,
       priceOutPerMillion,
       costUsd: Number(costUsd.toFixed(8))
@@ -3209,19 +3315,27 @@ export class TokenEconomicsEngine {
     return entry;
   }
 
-  aggregateTranslatorPeriod(calls = [], fallbackTurns = [], store = null) {
+  aggregateTranslatorPeriod(calls = [], fallbackTurns = [], store = null, cacheHits = []) {
     let callsCount = 0;
     let inputTokens = 0;
     let outputTokens = 0;
     let totalTokens = 0;
     let costUsd = 0;
+    let apiUsageCallsCount = 0;
+    let estimatedUsageCallsCount = 0;
+    let unknownUsageCallsCount = 0;
+    const cacheHitsCount = Array.isArray(cacheHits) ? cacheHits.length : 0;
     if (calls.length > 0) {
       for (const c of calls) {
+        if (c?.cached === true) continue;
         callsCount += 1;
         inputTokens += c.inputTokens || 0;
         outputTokens += c.outputTokens || 0;
         totalTokens += c.totalTokens || (c.inputTokens || 0) + (c.outputTokens || 0);
         costUsd += c.costUsd || 0;
+        if (c.usageSource === 'api') apiUsageCallsCount += 1;
+        else if (c.usageSource === 'unknown') unknownUsageCallsCount += 1;
+        else estimatedUsageCallsCount += 1;
       }
     } else {
       for (const t of fallbackTurns) {
@@ -3234,6 +3348,7 @@ export class TokenEconomicsEngine {
         outputTokens += tOut;
         totalTokens += tok;
         costUsd += t.translationCost || 0;
+        estimatedUsageCallsCount += 1;
       }
     }
     let activeTranslatorModel = '';
@@ -3249,6 +3364,10 @@ export class TokenEconomicsEngine {
     const manualPerM = Number(store?.pricing?.translatorPricePerMillion || 0);
     return {
       callsCount,
+      cacheHitsCount,
+      apiUsageCallsCount,
+      estimatedUsageCallsCount,
+      unknownUsageCallsCount,
       inputTokens,
       outputTokens,
       totalTokens,
@@ -3657,6 +3776,7 @@ export class TokenEconomicsEngine {
     const store = this.loadStore();
     const turns = store.turns || [];
     const tCalls = store.translatorCalls || [];
+    const tHits = store.translatorCacheHits || [];
     const modelRatesList = Object.values(store.modelRates || {});
 
     // Compute period breakdowns: Today, Week (7 days), Month (30 days), and All Time
@@ -3688,21 +3808,31 @@ export class TokenEconomicsEngine {
       return Number.isFinite(ms) ? ms >= monthCutoffMs : true;
     });
 
+    const todayHits = tHits.filter(c => formatLocalDateKey(c.at || refMs) === refDayPrefix);
+    const weekHits = tHits.filter(c => {
+      const ms = Date.parse(c.at || '');
+      return Number.isFinite(ms) ? ms >= weekCutoffMs : true;
+    });
+    const monthHits = tHits.filter(c => {
+      const ms = Date.parse(c.at || '');
+      return Number.isFinite(ms) ? ms >= monthCutoffMs : true;
+    });
+
     const periodToday = {
       ...this.aggregateTurnsSubset(todayTurns, store),
-      translatorUsage: this.aggregateTranslatorPeriod(todayCalls, todayTurns, store)
+      translatorUsage: this.aggregateTranslatorPeriod(todayCalls, todayTurns, store, todayHits)
     };
     const periodWeek = {
       ...this.aggregateTurnsSubset(weekTurns, store),
-      translatorUsage: this.aggregateTranslatorPeriod(weekCalls, weekTurns, store)
+      translatorUsage: this.aggregateTranslatorPeriod(weekCalls, weekTurns, store, weekHits)
     };
     const periodMonth = {
       ...this.aggregateTurnsSubset(monthTurns, store),
-      translatorUsage: this.aggregateTranslatorPeriod(monthCalls, monthTurns, store)
+      translatorUsage: this.aggregateTranslatorPeriod(monthCalls, monthTurns, store, monthHits)
     };
     const periodAll = {
       ...this.aggregateTurnsSubset(turns, store),
-      translatorUsage: this.aggregateTranslatorPeriod(tCalls, turns, store)
+      translatorUsage: this.aggregateTranslatorPeriod(tCalls, turns, store, tHits)
     };
 
     return {

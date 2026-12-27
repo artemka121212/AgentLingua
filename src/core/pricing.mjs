@@ -7,6 +7,7 @@ const deepseekUrl = 'https://api-docs.deepseek.com/quick_start/pricing/';
 const kimiUrl = 'https://platform.kimi.ai/docs/pricing/chat';
 
 export const prices = [
+  { id: 'gpt-6.3-astra', provider: 'OpenAI', name: 'GPT-6.3 Astra', input: 8, output: 40, cached: 0.4, write: 10, source: openai, longThreshold: 272000, longExclusive: true, long: { input: 16, output: 60, cached: 0.8, write: 20 } },
   { id: 'gpt-6.2-astra', provider: 'OpenAI', name: 'GPT-6.2 Astra', input: 8, output: 40, cached: 0.4, write: 10, source: openai, longThreshold: 272000, longExclusive: true, long: { input: 16, output: 60, cached: 0.8, write: 20 } },
   { id: 'gpt-6.2-sol', provider: 'OpenAI', name: 'GPT-6.2 Sol', input: 2, output: 10, cached: 0.1, write: 2.5, source: openai, longThreshold: 272000, longExclusive: true, long: { input: 4, output: 15, cached: 0.2, write: 5 } },
   { id: 'gpt-6-astra', provider: 'OpenAI', name: 'GPT-6 Astra', input: 10, output: 50, cached: 1, write: 12.5, source: openai, longThreshold: 272000, longExclusive: true, long: { input: 20, output: 75, cached: 2, write: 25 } },
@@ -18,6 +19,7 @@ export const prices = [
   { id: 'gpt-5.6-luna', provider: 'OpenAI', name: 'GPT-5.6 Luna', input: 0.6, output: 2.4, cached: 0.06, write: 0.25, source: openai },
   { id: 'gpt-5.4-mini', provider: 'OpenAI', name: 'GPT-5.4 Mini', input: 0.75, output: 4.5, cached: 0.075, write: 0.75, source: openai },
   { id: 'gpt-oss-120b', provider: 'OpenAI OSS', name: 'GPT-OSS 120B', input: 0.15, output: 0.6, cached: 0.03, write: 0.15, source: openai },
+  { id: 'qwen3.8-27b', provider: 'Alibaba / Groq', name: 'Qwen 3.8 27B', input: 0.1, output: 0.3, cached: 0.02, write: 0.1, source: 'https://groq.com/pricing' },
   { id: 'gemini-4-neon', provider: 'Google', name: 'Gemini 4 Neon', input: 3, output: 15, cached: 0.15, write: 3, source: google },
   { id: 'gemini-4-argon', provider: 'Google', name: 'Gemini 4 Argon', input: 4, output: 20, cached: 0.2, write: 4, source: google },
   { id: 'gemini-4-carbon', provider: 'Google', name: 'Gemini 4 Carbon', input: 4, output: 20, cached: 0.2, write: 4, source: google },
@@ -55,22 +57,18 @@ export function getCustomRateOverrides() {
   return { ...customRateOverrides };
 }
 
+const KNOWN_PRICE_IDS = new Set(prices.map(p => p.id.toLowerCase()));
+
 export function canonicalModel(model) {
   if (typeof model !== 'string') return 'unknown';
-  let bare = model.trim().split('/').at(-1);
+  let bare = model.replace(/\s*\((?:cascade|fallback|cache)\)\s*$/i, '').trim().split('/').at(-1);
   if (!bare) return 'unknown';
-  // Strip effort/tier/date suffixes iteratively (e.g. -xhigh-priority, -high-fast, -tiered, -ultra, -500k, -0813)
-  let prev = '';
-  while (bare !== prev) {
-    prev = bare;
-    bare = bare.replace(/-(max|xhigh|high|medium|low|none|minimal|free|preview|build|tiered|fast|priority|thinking|ultra|1m|500k|\d{4})$/i, '');
-  }
-  const lower = bare.toLowerCase();
   const exactMap = {
     gemini: 'gemini-3.8-flash',
     'gemini-pro-orchestrator': 'gemini-4-carbon',
     'gemini-pro-orchestrator-argon': 'gemini-4-argon',
     'gemini-pro-orchestrator-neon': 'gemini-4-neon',
+    'gpt-6-3-astra': 'gpt-6.3-astra',
     'gpt-6-2-sol': 'gpt-6.2-sol',
     'gpt-6-2-astra': 'gpt-6.2-astra',
     'gpt-6.1': 'gpt-6.1-sol',
@@ -111,6 +109,8 @@ export function canonicalModel(model) {
     'gpt-5-6-terra': 'gpt-5.6-terra',
     'gpt-5-6-luna': 'gpt-5.6-luna',
     'gpt-oss-20b': 'gpt-oss-120b',
+    'qwen3.8-27b': 'qwen3.8-27b',
+    'qwen-3.8-27b': 'qwen3.8-27b',
     'claude-opus-5': 'claude-opus-5-5',
     'claude-opus-4-8': 'claude-opus-5-5',
     'claude-sonnet-5': 'claude-sonnet-5-5',
@@ -130,9 +130,22 @@ export function canonicalModel(model) {
     'deepseek-v4-pro-0813': 'deepseek-pro',
     'minimax-m3': 'minimax-m3',
     'minimax-m3.1-flash': 'minimax-m3.1-flash',
+    'nemotron-3': 'nemotron-3-ultra',
+    'nemotron-3-ultra': 'nemotron-3-ultra',
     'nemotron-3-120b-a12b': 'nemotron-3-ultra',
     'inkling': 'swe-1-7-lightning'
   };
+  // Strip effort/tier/date suffixes iteratively, preserving exact catalog IDs and aliases
+  let prev = '';
+  while (bare !== prev) {
+    const low = bare.toLowerCase();
+    if (KNOWN_PRICE_IDS.has(low)) return low;
+    if (exactMap[low]) return exactMap[low];
+    prev = bare;
+    bare = bare.replace(/-(max|xhigh|high|medium|low|none|minimal|free|preview|build|tiered|fast|priority|thinking|ultra|1m|500k|\d{4})$/i, '');
+  }
+  const lower = bare.toLowerCase();
+  if (KNOWN_PRICE_IDS.has(lower)) return lower;
   if (exactMap[lower]) return exactMap[lower];
   if (/^kimi-k[23]/i.test(lower)) return 'kimi-k3.1-pro';
   if (/^glm-.*flash/i.test(lower)) return 'glm-flash';

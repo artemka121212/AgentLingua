@@ -12,6 +12,8 @@ import {
   extractRootOpenaiBaseUrl,
   patchCodexTranslate,
   stripCodexTranslate,
+  recordInstallBackup,
+  readBaselineForClient,
   hash,
   jsonRead,
   writeJSON,
@@ -24,8 +26,14 @@ import {
   LANGUAGES,
   readTranslatorSettings,
   saveTranslatorSettings,
+  sanitizePublicTranslatorSettings,
+  readProtectedTranslatorSecret,
+  hasStoredCustomApiKey,
+  hasStoredBackupApiKey,
+  canUseLegacyCustomApiKey,
   readTranslatorState,
   getGoogleAiModelStats,
+  getGlobalTranslationCacheStats,
   clearGlobalTranslationCache,
   translateText
 } from './core/translator.mjs';
@@ -38,6 +46,7 @@ import {
   resolveCliBinary,
   recommendBestModels
 } from './core/providers.mjs';
+import { getRouteHealthManager } from './core/route-health.mjs';
 
 const VALID_CONNECTION_KINDS = ['omniroute', 'responses', 'chat_completions', 'anthropic', 'google_ai', 'native_cli', 'antigravity_direct', 'codex_backend'];
 
@@ -93,6 +102,7 @@ function inferDefaultConnectionName(baseUrl = '', kind = 'omniroute') {
   if (kind === 'google_ai' || s.includes('generativelanguage.googleapis.com')) return 'Google AI (Gemini API)';
   if (s.includes('api.groq.com')) return 'Groq Cloud API';
   if (s.includes('api.deepseek.com')) return 'DeepSeek API';
+  if (s.includes('api.numes.ai')) return 'Numes AI';
   if (s.includes('opencode.ai/zen')) return 'OpenCode Zen';
   if (s.includes(':20128') || s.includes('omniroute')) return 'OmniRoute Gateway';
   return 'API-провайдер переводчика';
@@ -105,6 +115,8 @@ export function createDashboardController({
   adminToken,
   economics,
   nativeBridge = null,
+  routeHealth = null,
+  resolveRoute = null,
   fetchImpl = fetch,
   antigravityDirectModels = [],
   defaultPort = 24131,
@@ -118,6 +130,7 @@ export function createDashboardController({
 }) {
   const resolvedDataDir = path.resolve(dataDir);
   const resolvedCodexHome = path.resolve(codexHome);
+  const activeRouteHealth = routeHealth || getRouteHealthManager(resolvedDataDir);
   const uiDir = path.join(traRoot, 'ui');
   const assetsDir = path.join(traRoot, 'assets');
   const helper = path.join(traRoot, 'Credential.ps1');
@@ -174,16 +187,31 @@ export function createDashboardController({
   }
 
   function resolveConnectionSecret(conn, tSettings = readTranslatorSettings(resolvedDataDir)) {
-    if (conn?.credentialFile && fs.existsSync(conn.credentialFile)) {
+    if (!conn) return '';
+    if (conn.credentialFile && fs.existsSync(conn.credentialFile)) {
       try {
         const dec = codec.read(conn.credentialFile);
         if (dec) return dec;
       } catch {}
     }
-    if (conn && tSettings?.customApiKey && (!conn.connectionId || conn.id === tSettings.connectionId || conn.id === 'custom-openai')) {
-      return String(tSettings.customApiKey);
-    }
+    const providerSecret = readProtectedTranslatorSecret(tSettings, 'provider', {
+      connectionId: conn.id,
+      fallbackReader: p => codec.read(p)
+    });
+    if (providerSecret) return providerSecret;
+    const legacySecret = readProtectedTranslatorSecret(tSettings, 'primary', {
+      connectionId: conn.id,
+      baseUrl: conn.baseURL || conn.baseUrl || '',
+      fallbackReader: p => codec.read(p)
+    });
+    if (legacySecret) return legacySecret;
     return '';
+  }
+
+  function resolveGoogleBackupSecret(tSettings = readTranslatorSettings(resolvedDataDir)) {
+    return readProtectedTranslatorSecret(tSettings, 'backup_google', {
+      fallbackReader: p => codec.read(p)
+    });
   }
 
   function hasConnectionSecret(conn, tSettings = readTranslatorSettings(resolvedDataDir)) {
@@ -200,8 +228,9 @@ export function createDashboardController({
       return Boolean(resolveCliBinary(cliName));
     }
     if (conn?.credentialFile && fs.existsSync(conn.credentialFile)) return true;
-    if (tSettings?.providerKeys?.[conn?.id]) return true;
-    if (tSettings?.customApiKey && (conn?.id === tSettings.connectionId || conn?.id === 'custom-openai')) return true;
+    if (conn?.id && tSettings?.providerCredentialFiles?.[conn.id] && fs.existsSync(tSettings.providerCredentialFiles[conn.id])) return true;
+    if (conn?.id && tSettings?.providerKeys?.[conn.id]) return true;
+    if (canUseLegacyCustomApiKey(tSettings, { connectionId: conn?.id, baseUrl: conn?.baseURL || conn?.baseUrl || '' })) return true;
     return false;
   }
 
@@ -254,9 +283,12 @@ export function createDashboardController({
       const inferredKind = tSettings.customKind || (customId === 'codex-backend' ? 'codex_backend' : 'chat_completions');
       const baseURL = normalizeConnectionBaseUrl(inferredKind, tSettings.customBaseUrl);
       let credFile = '';
-      if (tSettings.customApiKey && inferredKind !== 'codex_backend') {
+      const seededSecret =
+        readProtectedTranslatorSecret(tSettings, 'provider', { connectionId: customId, fallbackReader: p => codec.read(p) }) ||
+        readProtectedTranslatorSecret(tSettings, 'primary', { connectionId: customId, baseUrl: baseURL, fallbackReader: p => codec.read(p) });
+      if (seededSecret && inferredKind !== 'codex_backend') {
         try {
-          credFile = codec.protect(customId, String(tSettings.customApiKey));
+          credFile = codec.protect(customId, seededSecret);
         } catch {}
       }
       state.connections[customId] = {
@@ -466,14 +498,28 @@ export function createDashboardController({
     const raw = fs.readFileSync(cfgPath, 'utf8');
     const baselinePath = path.join(resolvedDataDir, 'codex-baseline.toml');
     if (mode === 'translate') {
-      if (!fs.existsSync(baselinePath)) {
-        atomicWrite(baselinePath, raw);
-      }
-      const next = patchCodexTranslate(raw, translateBridgeConfig(currentGatewayBaseUrl()), true, [currentGatewayBaseUrl()]);
+      const gatewayUrl = currentGatewayBaseUrl();
+      recordInstallBackup(resolvedDataDir, 'codex', {
+        targetPath: cfgPath,
+        snapshotName: 'codex-config.toml',
+        rawContent: raw,
+        installed: { openai_base_url: gatewayUrl },
+        legacyMirrorPath: baselinePath
+      });
+      const next = patchCodexTranslate(raw, translateBridgeConfig(gatewayUrl), true, [gatewayUrl]);
       atomicWrite(cfgPath, next);
     } else {
-      const baseline = fs.existsSync(baselinePath) ? fs.readFileSync(baselinePath, 'utf8') : '';
-      const next = stripCodexTranslate(raw, baseline, [currentGatewayBaseUrl()]);
+      const baseInfo = readBaselineForClient(resolvedDataDir, 'codex', {
+        snapshotName: 'codex-config.toml',
+        legacyPaths: [
+          path.join(resolvedDataDir, 'codex-config.pre-tra.toml.bak'),
+          baselinePath
+        ]
+      });
+      const baseline = baseInfo.raw || '';
+      const knownUrls = [currentGatewayBaseUrl()];
+      if (baseInfo.entry?.installed?.openai_base_url) knownUrls.push(baseInfo.entry.installed.openai_base_url);
+      const next = stripCodexTranslate(raw, baseline, knownUrls);
       atomicWrite(cfgPath, next);
     }
     return collectMultiClientRouting();
@@ -493,6 +539,8 @@ export function createDashboardController({
         model: modelId,
         effort: 'none',
         timeoutMs: 25000,
+        strictSingleModel: true,
+        disableCache: true,
         fetchImpl
       });
       const ms = Date.now() - t0;
@@ -689,6 +737,60 @@ export function createDashboardController({
     const activeTranslatorModel = hasModel ? candidateModel : null;
     const ready = !!(translator.enabled && hasProvider && hasModel && routing.interceptActive);
 
+    const buildRouteChainForHealth = () => {
+      const chain = [];
+      const seen = new Set();
+      if (selectedId && activeTranslatorModel) {
+        const c = state.connections[selectedId];
+        seen.add(`${selectedId}::${activeTranslatorModel}`);
+        chain.push({
+          connectionId: selectedId,
+          connectionName: c?.name || selectedId,
+          kind: c?.kind || '',
+          model: activeTranslatorModel,
+          effort: translator.effort || c?.effort || ''
+        });
+      }
+      for (const fb of Array.isArray(translator.fallbackRoutes) ? translator.fallbackRoutes : []) {
+        const fbCid = fb?.connectionId || selectedId;
+        const fbConn = fbCid ? state.connections[fbCid] : null;
+        const fbModel = fb?.model || fbConn?.model || '';
+        if (!fbCid || !fbModel) continue;
+        const k = `${fbCid}::${fbModel}`;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        chain.push({
+          connectionId: fbCid,
+          connectionName: fbConn?.name || fbCid,
+          kind: fbConn?.kind || '',
+          model: fbModel,
+          effort: fb.effort || fbConn?.effort || ''
+        });
+      }
+      if (translator.autoFallback === true && translator.enableCascade !== false) {
+        for (const [otherId, otherConn] of Object.entries(state.connections || {})) {
+          if (!otherConn || otherId === selectedId) continue;
+          const otherModel = otherConn.model || otherConn.models?.find(m => m.eligible)?.id || '';
+          if (!otherModel) continue;
+          if (!isBuiltInKind(otherConn.kind) && !(otherConn.baseURL || otherConn.baseUrl)) continue;
+          const isLocal = /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])/i.test(String(otherConn.baseURL || otherConn.baseUrl || ''));
+          if (!isLocal && otherConn.kind !== 'native_cli' && !hasConnectionSecret(otherConn, translator)) continue;
+          const k = `${otherId}::${otherModel}`;
+          if (seen.has(k)) continue;
+          seen.add(k);
+          chain.push({
+            connectionId: otherId,
+            connectionName: otherConn.name || otherId,
+            kind: otherConn.kind || '',
+            model: otherModel,
+            effort: otherConn.effort || ''
+          });
+        }
+      }
+      return chain;
+    };
+    const routeHealthReport = activeRouteHealth.getChainReport(buildRouteChainForHealth());
+
     return {
       version: pkg.version || '1.0.0',
       uiBuildHash: computeUiBuildHash(),
@@ -704,22 +806,29 @@ export function createDashboardController({
       },
       gatewayPort: currentGatewayPort(),
       nativeCdp: nativeBridge ? nativeBridge.getStatus() : null,
+      routeHealth: routeHealthReport,
       connections,
       models,
       translator: {
-        ...translator,
-        customApiKey: undefined,
-        customApiKey2: undefined,
-        providerKeys: undefined,
-        hasCustomApiKey: Boolean(translator.customApiKey || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY),
-        hasCustomApiKey2: Boolean(translator.customApiKey2 || translator.providerKeys?.['google-ai-2']),
+        ...sanitizePublicTranslatorSettings(translator),
+        hasCustomApiKey: hasStoredCustomApiKey(translator),
+        hasCustomApiKey2: hasStoredBackupApiKey(translator),
+        codexBackendReady: Boolean(
+          (() => {
+            const c = jsonRead(path.join(resolvedCodexHome, 'auth.json'), null);
+            return c?.tokens?.access_token || c?.OPENAI_API_KEY;
+          })()
+        ),
+        cacheStats: getGlobalTranslationCacheStats(resolvedDataDir),
         enableCascade: translator.enableCascade !== false,
+        autoFallback: translator.autoFallback === true,
         translatorModelStats: getGoogleAiModelStats(),
         connectionId: selectedId || null,
         model: activeTranslatorModel || '',
         hasProvider,
         hasModel,
         ready,
+        effectiveRoute: routeHealthReport.effectiveRoute,
         status: tState.status || null,
         stats: tState.stats || { userTranslatedCount: 0, agentTranslatedCount: 0 },
         recentTranslations: (tState.recentTranslations || []).slice(-25).reverse()
@@ -782,6 +891,9 @@ export function createDashboardController({
         models: []
       };
       const next = { ...existing };
+      const prevOrigin = (() => {
+        try { return existing.baseURL ? new URL(existing.baseURL).origin.toLowerCase() : ''; } catch { return ''; }
+      })();
       if (typeof payload.name === 'string' && payload.name.trim()) next.name = payload.name.trim();
       if (typeof payload.kind === 'string' && VALID_CONNECTION_KINDS.includes(payload.kind)) {
         next.kind = payload.kind;
@@ -791,11 +903,18 @@ export function createDashboardController({
         next.baseURL = normalizeConnectionBaseUrl(next.kind, rawUrl);
         next.baseUrl = next.baseURL;
       }
+      const nextOrigin = (() => {
+        try { return next.baseURL ? new URL(next.baseURL).origin.toLowerCase() : ''; } catch { return ''; }
+      })();
       if (typeof payload.model === 'string' && payload.model.trim()) next.model = payload.model.trim();
       if (typeof payload.effort === 'string') next.effort = payload.effort.trim();
       if (typeof payload.apiKey === 'string' && payload.apiKey.trim()) {
         next.credentialFile = codec.protect(id, payload.apiKey.trim());
+      } else if (prevOrigin && nextOrigin && prevOrigin !== nextOrigin) {
+        // Origin changed without reconfirming a credential: clear old credential reference
+        next.credentialFile = '';
       }
+      next.revision = (Number(existing.revision) || 0) + 1;
       state.connections[id] = next;
       if (payload.primary || !state.selected) state.selected = id;
       saveState(state);
@@ -831,22 +950,25 @@ export function createDashboardController({
     }
 
     if (action === 'refreshModels') {
-      const state = loadState();
-      const id = payload.id || state.selected || 'custom-openai';
-      const conn = state.connections[id];
-      if (!conn) throw Error('Подключение не найдено.');
+      const initialState = loadState();
+      const id = payload.id || initialState.selected || 'custom-openai';
+      const snapConn = initialState.connections[id];
+      if (!snapConn) throw Error('Подключение не найдено.');
+      const expectedRevision = Number(snapConn.revision) || 0;
+      const expectedKind = snapConn.kind;
+      const expectedBaseUrl = snapConn.baseURL || snapConn.baseUrl || '';
 
       let parsed;
-      if (conn.kind === 'antigravity_direct') {
+      if (snapConn.kind === 'antigravity_direct') {
         parsed = buildAntigravityDirectModelList();
-      } else if (conn.kind === 'codex_backend') {
+      } else if (snapConn.kind === 'codex_backend') {
         parsed = buildCodexBackendModelList();
-      } else if (conn.kind === 'native_cli') {
-        parsed = buildNativeCliModelList(conn.baseURL || conn.baseUrl);
-      } else if (conn.kind === 'google_ai') {
-        const base = normalizeConnectionBaseUrl('google_ai', conn.baseURL || conn.baseUrl);
+      } else if (snapConn.kind === 'native_cli') {
+        parsed = buildNativeCliModelList(expectedBaseUrl);
+      } else if (snapConn.kind === 'google_ai') {
+        const base = normalizeConnectionBaseUrl('google_ai', expectedBaseUrl);
         const tSettings = readTranslatorSettings(resolvedDataDir);
-        const key = resolveConnectionSecret(conn, tSettings);
+        const key = resolveConnectionSecret(snapConn, tSettings);
         if (!key) throw Error('Укажите API-ключ Google AI.');
         let res;
         try {
@@ -871,18 +993,18 @@ export function createDashboardController({
           .filter(m => m.id && !/(?:embedding|aqa|imagen|veo)/i.test(m.id));
         parsed = parseModels({ data: geminiModels });
       } else {
-        if (!conn.baseURL) throw Error('Укажите Base URL сервера.');
+        if (!expectedBaseUrl) throw Error('Укажите Base URL сервера.');
         const tSettings = readTranslatorSettings(resolvedDataDir);
-        const key = resolveConnectionSecret(conn, tSettings);
+        const key = resolveConnectionSecret(snapConn, tSettings);
         const headers =
-          conn.kind === 'anthropic'
+          snapConn.kind === 'anthropic'
             ? { 'anthropic-version': '2023-06-01', ...(key ? { 'x-api-key': key } : {}) }
             : key
               ? { Authorization: 'Bearer ' + key }
               : {};
         let res;
         try {
-          res = await fetchImpl(apiEndpoint(conn.baseURL, 'models'), {
+          res = await fetchImpl(apiEndpoint(expectedBaseUrl, 'models'), {
             headers,
             redirect: 'error',
             signal: AbortSignal.timeout(30000)
@@ -895,25 +1017,39 @@ export function createDashboardController({
         parsed = parseModels(Array.isArray(body) ? { data: body } : body.data ? body : { data: body.models || [] });
       }
 
-      conn.models = parsed;
-      conn.fetchedAt = new Date().toISOString();
-      if (!conn.model || !parsed.some(m => m.eligible && m.id === conn.model)) {
+      // Re-read fresh state after async network call so concurrent additions/edits/deletions are never discarded
+      const freshState = loadState();
+      const freshConn = freshState.connections[id];
+      if (!freshConn) {
+        return { id, count: 0, selectedModel: '', skipped: true, reason: 'connection_deleted' };
+      }
+      if (
+        (Number(freshConn.revision) || 0) !== expectedRevision ||
+        freshConn.kind !== expectedKind ||
+        (freshConn.baseURL || freshConn.baseUrl || '') !== expectedBaseUrl
+      ) {
+        return { id, count: 0, selectedModel: freshConn.model || '', skipped: true, reason: 'connection_modified' };
+      }
+
+      freshConn.models = parsed;
+      freshConn.fetchedAt = new Date().toISOString();
+      if (!freshConn.model || !parsed.some(m => m.eligible && m.id === freshConn.model)) {
         const preferred =
           parsed.find(m => m.eligible && /flash-lite/i.test(m.id)) ||
           parsed.find(m => m.eligible && /flash/i.test(m.id)) ||
           parsed.find(m => m.eligible);
-        conn.model = preferred?.id ?? '';
+        freshConn.model = preferred?.id ?? '';
       }
-      state.connections[id] = conn;
-      if (!state.selected) state.selected = id;
-      saveState(state);
-      loadModelState(state);
+      freshState.connections[id] = freshConn;
+      if (!freshState.selected) freshState.selected = id;
+      saveState(freshState);
+      loadModelState(freshState);
 
       const t = readTranslatorSettings(resolvedDataDir);
       if (!t.connectionId || !t.model) {
-        syncTranslatorSettingsFromConnection(conn, { model: conn.model });
+        syncTranslatorSettingsFromConnection(freshConn, { model: freshConn.model });
       }
-      return { id, count: parsed.filter(m => m.eligible).length, selectedModel: conn.model };
+      return { id, count: parsed.filter(m => m.eligible).length, selectedModel: freshConn.model };
     }
 
     if (action === 'refreshAllModels') {
@@ -1029,6 +1165,14 @@ export function createDashboardController({
         state.selected = cid;
         saveState(state);
       }
+      if (typeof patch.customApiKey2 === 'string' && patch.customApiKey2.trim()) {
+        // Encrypt backup Google AI key with OS DPAPI / AES-256-GCM instead of saving plaintext in translator.json
+        patch.googleBackupCredentialFile = codec.protect('google_ai_backup_2', patch.customApiKey2.trim());
+        delete patch.customApiKey2;
+        patch.clearApiKey2 = true;
+      } else if (patch.clearApiKey2 === true) {
+        patch.clearEncryptedBackupKey = true;
+      }
       const saved = syncTranslatorSettingsFromConnection(conn, patch);
       syncAgyRulesIfManagedHost(saved);
       if (nativeBridge) {
@@ -1039,7 +1183,7 @@ export function createDashboardController({
       }
       return {
         saved: true,
-        translator: { ...saved, customApiKey: undefined, customApiKey2: undefined, providerKeys: undefined },
+        translator: sanitizePublicTranslatorSettings(saved),
         nativeCdp: nativeBridge ? nativeBridge.getStatus() : null
       };
     }
@@ -1079,7 +1223,7 @@ export function createDashboardController({
         connectionId: cid,
         model: conn.model,
         effort: conn.effort,
-        translator: { ...saved, customApiKey: undefined, customApiKey2: undefined, providerKeys: undefined }
+        translator: sanitizePublicTranslatorSettings(saved)
       };
     }
 
@@ -1101,6 +1245,8 @@ export function createDashboardController({
         apiKey: key,
         model: modelId,
         effort: payload.effort ?? t.effort ?? '',
+        dataDir: resolvedDataDir,
+        routeHealth: activeRouteHealth,
         timeoutMs: 30000,
         fetchImpl
       });
@@ -1120,8 +1266,119 @@ export function createDashboardController({
         detail: `Перевод User → EN (${latencyMs} мс): "${toEn.text}"`,
         translatedSample: toEn.text,
         connectionId: cid,
-        model: modelId,
+        model: toEn.model || modelId,
         latencyMs
+      };
+    }
+
+    if (action === 'saveFallbackRoutes') {
+      const list = Array.isArray(payload.fallbackRoutes) ? payload.fallbackRoutes : [];
+      const saved = saveTranslatorSettings(resolvedDataDir, { fallbackRoutes: list });
+      return { saved: true, fallbackRoutes: saved.fallbackRoutes };
+    }
+
+    if (action === 'resetRouteHealth') {
+      if (payload?.key) activeRouteHealth.resetRoute(String(payload.key));
+      else activeRouteHealth.resetAll();
+      return { reset: true, routeHealth: getSnapshot().routeHealth };
+    }
+
+    if (action === 'testCodexPipeline') {
+      const t = readTranslatorSettings(resolvedDataDir);
+      const route = typeof resolveRoute === 'function' ? await resolveRoute(t) : null;
+      if (!route?.connection || !route?.model) {
+        throw Error('Сначала настройте провайдер и модель переводчика.');
+      }
+      const routing = collectMultiClientRouting();
+      const sampleRu = 'В Кодексе проверь файл `src/bridge.mjs` и статус `codex_proxy`.';
+      const t0 = Date.now();
+      let toEn;
+      let backRu;
+      let enMs = 0;
+      let ruMs = 0;
+      try {
+        toEn = await translateText({
+          text: sampleRu,
+          targetLanguage: 'en',
+          connection: route.connection,
+          apiKey: route.apiKey,
+          apiKeys: route.apiKeys,
+          model: route.model,
+          effort: route.effort || t.effort || '',
+          fallbackRoutes: route.fallbackRoutes || [],
+          instructions: t.instructions || '',
+          timeoutMs: 30000,
+          dataDir: resolvedDataDir,
+          routeHealth: activeRouteHealth,
+          disableCache: true,
+          fetchImpl
+        });
+        enMs = Date.now() - t0;
+        const t1 = Date.now();
+        backRu = await translateText({
+          text: toEn.text,
+          targetLanguage: t.targetLanguage || 'ru',
+          connection: route.connection,
+          apiKey: route.apiKey,
+          apiKeys: route.apiKeys,
+          model: route.model,
+          effort: route.effort || t.effort || '',
+          fallbackRoutes: route.fallbackRoutes || [],
+          instructions: t.instructions || '',
+          timeoutMs: 30000,
+          dataDir: resolvedDataDir,
+          routeHealth: activeRouteHealth,
+          disableCache: true,
+          fetchImpl
+        });
+        ruMs = Date.now() - t1;
+      } catch (err) {
+        return {
+          ok: false,
+          liveOk: false,
+          primaryOk: false,
+          usedFallback: false,
+          cacheUsed: false,
+          codexRouted: routing.codexInterceptActive,
+          codexTarget: routing.clients.codex.target,
+          fullyReady: false,
+          placeholdersOk: false,
+          error: err.message || 'Pipeline live check failed',
+          detail: `Live check failed: ${err.message || 'error'} (Codex routing: ${routing.codexInterceptActive ? 'active' : 'inactive'})`,
+          routeHealth: getSnapshot().routeHealth
+        };
+      }
+      const placeholdersOk =
+        toEn.text.includes('src/bridge.mjs') &&
+        toEn.text.includes('codex_proxy') &&
+        backRu.text.includes('src/bridge.mjs') &&
+        backRu.text.includes('codex_proxy');
+      const cacheUsed = Boolean(toEn.cached || backRu.cached);
+      const liveOk = !cacheUsed;
+      const modelIn = toEn.model || route.model;
+      const modelOut = backRu.model || route.model;
+      const usedFallback = modelIn !== route.model || modelOut !== route.model;
+      const primaryOk = liveOk && !usedFallback;
+      const ok = Boolean(liveOk && placeholdersOk);
+      const fullyReady = Boolean(ok && routing.codexInterceptActive);
+      return {
+        ok,
+        liveOk,
+        primaryOk,
+        cacheUsed,
+        codexRouted: routing.codexInterceptActive,
+        codexTarget: routing.clients.codex.target,
+        fullyReady,
+        modelIn,
+        modelOut,
+        usedFallback,
+        enMs,
+        ruMs,
+        placeholdersOk,
+        sampleEn: toEn.text,
+        sampleRuBack: backRu.text,
+        detail: `${fullyReady ? 'Codex OK' : ok ? 'Translator OK (Codex routing inactive)' : 'Codex WARN'} (${enMs + ruMs} мс · ${modelIn} → ${modelOut} · маркеры ${placeholdersOk ? 'OK' : 'WARN'}): "${toEn.text}" → "${backRu.text}"`,
+        routeHealth: getSnapshot().routeHealth
       };
     }
 
@@ -1134,6 +1391,8 @@ export function createDashboardController({
       const preset = getProviderPreset(payload.presetId);
       if (!preset) throw Error('Неизвестный пресет провайдера.');
       const state = loadState();
+      const prevSelected = state.selected || null;
+      const wantsPrimary = payload.primary === true || !prevSelected;
       const id = 'conn_' + crypto.randomUUID().replaceAll('-', '').slice(0, 10);
       const baseURL = normalizeConnectionBaseUrl(preset.kind, payload.baseUrl || preset.baseUrl || '');
       const conn = {
@@ -1146,13 +1405,13 @@ export function createDashboardController({
         model: '',
         effort: '',
         models: [],
-        fetchedAt: null
+        fetchedAt: null,
+        revision: 1
       };
       if (typeof payload.apiKey === 'string' && payload.apiKey.trim()) {
         conn.credentialFile = codec.protect(id, payload.apiKey.trim());
       }
       state.connections[id] = conn;
-      if (payload.primary || !state.selected) state.selected = id;
       saveState(state);
 
       let modelsCount = 0;
@@ -1173,7 +1432,41 @@ export function createDashboardController({
           refreshError = err.message;
         }
       }
-      return { id, presetId: preset.id, name: conn.name, kind: conn.kind, modelsCount, selectedModel, refreshError };
+
+      let activated = false;
+      let activationStatus = 'added';
+      if (wantsPrimary) {
+        const freshState = loadState();
+        const freshConn = freshState.connections[id];
+        const validModel =
+          selectedModel ||
+          freshConn?.model ||
+          freshConn?.models?.find(m => m.eligible)?.id ||
+          '';
+        if (freshConn && validModel) {
+          freshConn.model = validModel;
+          freshState.selected = id;
+          freshState.connections[id] = freshConn;
+          saveState(freshState);
+          syncTranslatorSettingsFromConnection(freshConn, { model: validModel });
+          activated = true;
+          activationStatus = 'active';
+        } else {
+          activationStatus = refreshError ? 'failed' : 'pending_model';
+        }
+      }
+
+      return {
+        id,
+        presetId: preset.id,
+        name: conn.name,
+        kind: conn.kind,
+        modelsCount,
+        selectedModel,
+        refreshError,
+        activated,
+        activationStatus
+      };
     }
 
     if (action === 'recommendModels') {
@@ -1216,20 +1509,30 @@ export function createDashboardController({
               model: cand.id,
               effort: isNonThinkingFlashLite(cand.id) ? 'none' : '',
               timeoutMs: 22000,
+              strictSingleModel: true,
+              disableCache: true,
               fetchImpl
             });
             const latencyMs = Date.now() - t0;
             const outText = String(res?.text || '').trim();
+            const normExpected = String(cand.id || '').replace(/^models\//i, '');
+            const normServed = String(res?.model || cand.id || '').replace(/^models\//i, '');
+            const exactModelMatched = normServed === normExpected;
             const placeholdersOk = outText.includes('src/app.mjs') && outText.includes('user_count');
+            const isOnline = Boolean(outText && exactModelMatched);
             liveResults[cand.id] = {
-              status: outText ? 'online' : 'offline',
+              status: isOnline ? 'online' : 'offline',
               latencyMs,
-              placeholdersOk,
-              detail: outText ? `OK (${latencyMs} мс): ${outText.slice(0, 80)}` : 'Пустой ответ'
+              placeholdersOk: isOnline ? placeholdersOk : false,
+              detail: isOnline
+                ? `OK (${latencyMs} мс): ${outText.slice(0, 80)}`
+                : !exactModelMatched
+                  ? `Модель заменена ответом ${normServed}`
+                  : 'Пустой ответ'
             };
             ms.models[modelKey(cid, cand.id)] = {
               ...ms.models[modelKey(cid, cand.id)],
-              status: outText ? 'online' : 'offline',
+              status: isOnline ? 'online' : 'offline',
               detail: liveResults[cand.id].detail,
               fingerprint: fp,
               checkedAt: new Date().toISOString()
@@ -1353,7 +1656,32 @@ export function createDashboardController({
 
     if (action === 'clearTranslationCache') {
       clearGlobalTranslationCache(resolvedDataDir);
-      return { cleared: true };
+      return { cleared: true, cacheStats: getGlobalTranslationCacheStats(resolvedDataDir) };
+    }
+
+    if (action === 'saveBackupGoogleKey') {
+      const rawKey = String(payload.apiKey || '').trim();
+      if (!rawKey) throw Error('Укажите резервный API-ключ Google AI.');
+      const encryptedPath = codec.protect('google_ai_backup_2', rawKey);
+      saveTranslatorSettings(resolvedDataDir, {
+        googleBackupCredentialFile: encryptedPath,
+        clearApiKey2: true
+      });
+      return { saved: true, hasCustomApiKey2: true };
+    }
+
+    if (action === 'clearBackupGoogleKey') {
+      const cur = readTranslatorSettings(resolvedDataDir);
+      if (cur.googleBackupCredentialFile && fs.existsSync(cur.googleBackupCredentialFile)) {
+        try {
+          fs.rmSync(cur.googleBackupCredentialFile, { force: true });
+        } catch {}
+      }
+      saveTranslatorSettings(resolvedDataDir, {
+        clearApiKey2: true,
+        clearEncryptedBackupKey: true
+      });
+      return { cleared: true, hasCustomApiKey2: false };
     }
 
     if (action === 'getLiveChat') {
@@ -1579,6 +1907,7 @@ export function createDashboardController({
     getSnapshot,
     loadState,
     resolveConnectionSecret,
+    resolveGoogleBackupSecret,
     handleHttpRequest,
     close: () => {
       checkJob?.controller.abort();

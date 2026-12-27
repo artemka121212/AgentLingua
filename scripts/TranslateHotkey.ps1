@@ -1,16 +1,17 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-  Global Windows hotkey tray helper for AgentLingua (TRA Translator).
+  Global Windows hotkey tray helper for AgentLingua (TRA Translator v1.3.0).
 .DESCRIPTION
-  - Ctrl+Alt+E: Translate selected text (or entire active input box) to English (Native -> EN) and paste in-place.
+  - Ctrl+Alt+E: Translate selected text (or entire active input box) to English (Native -> EN), verify focus/clipboard ownership before pasting in-place (falling back to preview popup if focus or clipboard changed), and restore previous clipboard formats safely.
   - Ctrl+Alt+R: Translate selected text to your target language (default: RU), copy to clipboard, and show a clean dark popup.
   Runs silently in the Windows System Tray with single-instance protection (requires Windows PowerShell 5.1 -STA).
 #>
 param(
     [string]$DataDir = '',
     [int]$DefaultPort = 24131,
-    [string]$TargetLanguage = ''
+    [string]$TargetLanguage = '',
+    [switch]$LoadFunctionsOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -19,18 +20,32 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Net.Http
 
-# Single-instance guard
-$createdNew = $false
-$mutex = New-Object System.Threading.Mutex($true, 'Local\AgentLinguaTranslateHotkey_SingleInstance', [ref]$createdNew)
-if (-not $createdNew) {
-    exit 0
-}
-
 $win32Code = @"
 using System;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
+
+[StructLayout(LayoutKind.Sequential)]
+public struct AGENTLINGUA_RECT {
+    public int Left;
+    public int Top;
+    public int Right;
+    public int Bottom;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+public struct AGENTLINGUA_GUITHREADINFO {
+    public int cbSize;
+    public int flags;
+    public IntPtr hwndActive;
+    public IntPtr hwndFocus;
+    public IntPtr hwndCapture;
+    public IntPtr hwndMenuOwner;
+    public IntPtr hwndMoveSize;
+    public IntPtr hwndCaret;
+    public AGENTLINGUA_RECT rcCaret;
+}
 
 public static class AgentLinguaHotkeyNative {
     public const int WM_HOTKEY = 0x0312;
@@ -46,8 +61,23 @@ public static class AgentLinguaHotkeyNative {
     [DllImport("user32.dll", SetLastError = true)]
     public static extern bool UnregisterHotKey(IntPtr hWnd, int id);
 
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool DestroyIcon(IntPtr hIcon);
+
     [DllImport("user32.dll")]
     public static extern short GetAsyncKeyState(int vKey);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+    [DllImport("user32.dll")]
+    public static extern bool GetGUIThreadInfo(uint idThread, ref AGENTLINGUA_GUITHREADINFO lpgui);
+
+    [DllImport("user32.dll")]
+    public static extern uint GetClipboardSequenceNumber();
 
     [DllImport("user32.dll")]
     public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
@@ -84,7 +114,164 @@ public class AgentLinguaHotkeyWindow : NativeWindow, IDisposable {
 }
 "@
 
-Add-Type -TypeDefinition $win32Code -ReferencedAssemblies System.Windows.Forms
+if (-not ('AgentLinguaHotkeyNative' -as [type])) {
+    Add-Type -TypeDefinition $win32Code -ReferencedAssemblies System.Windows.Forms
+}
+
+function Get-FocusTargetSnapshot {
+    $fg = [AgentLinguaHotkeyNative]::GetForegroundWindow()
+    [uint32]$procId = 0
+    $threadId = [uint32]0
+    $focusHwnd = [IntPtr]::Zero
+    $caretHwnd = [IntPtr]::Zero
+    if ($fg -ne [IntPtr]::Zero) {
+        $threadId = [AgentLinguaHotkeyNative]::GetWindowThreadProcessId($fg, [ref]$procId)
+        $gui = New-Object AGENTLINGUA_GUITHREADINFO
+        $gui.cbSize = [System.Runtime.InteropServices.Marshal]::SizeOf($gui)
+        if ([AgentLinguaHotkeyNative]::GetGUIThreadInfo($threadId, [ref]$gui)) {
+            $focusHwnd = $gui.hwndFocus
+            $caretHwnd = $gui.hwndCaret
+        }
+    }
+    return [pscustomobject]@{
+        ForegroundHwnd = $fg.ToInt64()
+        ProcessId      = [uint32]$procId
+        ThreadId       = [uint32]$threadId
+        FocusHwnd      = $focusHwnd.ToInt64()
+        CaretHwnd      = $caretHwnd.ToInt64()
+    }
+}
+
+function Test-SameFocusTarget {
+    param(
+        [Parameter(Mandatory)]$Before,
+        [Parameter(Mandatory)]$After
+    )
+    if ($null -eq $Before -or $null -eq $After) { return $false }
+    if ($Before.ForegroundHwnd -eq 0 -or $After.ForegroundHwnd -eq 0) { return $false }
+    if ($Before.ForegroundHwnd -ne $After.ForegroundHwnd) { return $false }
+    if ($Before.ProcessId -ne $After.ProcessId) { return $false }
+    if ($Before.FocusHwnd -ne $After.FocusHwnd) { return $false }
+    if ($Before.CaretHwnd -ne 0 -and $After.CaretHwnd -ne 0 -and $Before.CaretHwnd -ne $After.CaretHwnd) { return $false }
+    return $true
+}
+
+function Test-ClipboardOwnedByTra {
+    param(
+        [uint32]$ExpectedSequence,
+        [uint32]$CurrentSequence
+    )
+    return ($ExpectedSequence -ne 0 -and $CurrentSequence -eq $ExpectedSequence)
+}
+
+function Test-CanPasteInPlace {
+    param(
+        [Parameter(Mandatory)]$OriginFocus,
+        [Parameter(Mandatory)]$CurrentFocus,
+        [uint32]$ExpectedClipSeq,
+        [uint32]$CurrentClipSeq
+    )
+    if (-not (Test-SameFocusTarget -Before $OriginFocus -After $CurrentFocus)) {
+        return [pscustomobject]@{ Allowed = $false; Reason = 'focus_changed' }
+    }
+    if (-not (Test-ClipboardOwnedByTra -ExpectedSequence $ExpectedClipSeq -CurrentSequence $CurrentClipSeq)) {
+        return [pscustomobject]@{ Allowed = $false; Reason = 'clipboard_changed' }
+    }
+    return [pscustomobject]@{ Allowed = $true; Reason = 'ok' }
+}
+
+function Get-ClipboardSnapshot {
+    $snap = [pscustomobject]@{
+        IsEmpty = $true
+        Formats = @{}
+    }
+    try {
+        $dataObj = [System.Windows.Forms.Clipboard]::GetDataObject()
+        if ($null -eq $dataObj) { return $snap }
+        $formats = $dataObj.GetFormats($false)
+        if (-not $formats -or $formats.Length -eq 0) { return $snap }
+        $supported = @(
+            [System.Windows.Forms.DataFormats]::UnicodeText,
+            [System.Windows.Forms.DataFormats]::Text,
+            [System.Windows.Forms.DataFormats]::Html,
+            [System.Windows.Forms.DataFormats]::Rtf,
+            [System.Windows.Forms.DataFormats]::CommaSeparatedValue,
+            [System.Windows.Forms.DataFormats]::FileDrop,
+            [System.Windows.Forms.DataFormats]::Bitmap
+        )
+        foreach ($fmt in $supported) {
+            if ($dataObj.GetDataPresent($fmt, $false)) {
+                try {
+                    $val = $dataObj.GetData($fmt, $false)
+                    if ($null -eq $val) { continue }
+                    if ($val -is [System.Drawing.Image]) {
+                        $snap.Formats[$fmt] = $val.Clone()
+                        $snap.IsEmpty = $false
+                    } elseif ($val -is [string] -or $val -is [string[]]) {
+                        $snap.Formats[$fmt] = $val
+                        $snap.IsEmpty = $false
+                    } elseif ($val -is [System.IO.MemoryStream]) {
+                        $snap.Formats[$fmt] = $val.ToArray()
+                        $snap.IsEmpty = $false
+                    }
+                } catch {}
+            }
+        }
+    } catch {}
+    return $snap
+}
+
+function Dispose-ClipboardSnapshot {
+    param($Snapshot)
+    if ($null -eq $Snapshot -or $null -eq $Snapshot.Formats) { return }
+    foreach ($val in $Snapshot.Formats.Values) {
+        if ($val -is [System.IDisposable]) {
+            try { $val.Dispose() } catch {}
+        }
+    }
+}
+
+function Restore-ClipboardSnapshot {
+    param(
+        $Snapshot,
+        [uint32]$ExpectedSequence
+    )
+    $currentSeq = [AgentLinguaHotkeyNative]::GetClipboardSequenceNumber()
+    if (-not (Test-ClipboardOwnedByTra -ExpectedSequence $ExpectedSequence -CurrentSequence $currentSeq)) {
+        return $false
+    }
+    try {
+        if ($null -eq $Snapshot -or $Snapshot.IsEmpty -or $Snapshot.Formats.Count -eq 0) {
+            [System.Windows.Forms.Clipboard]::Clear()
+            return $true
+        }
+        $restoreObj = New-Object System.Windows.Forms.DataObject
+        foreach ($entry in $Snapshot.Formats.GetEnumerator()) {
+            $val = $entry.Value
+            if ($val -is [byte[]]) {
+                $ms = New-Object System.IO.MemoryStream(,$val)
+                $restoreObj.SetData($entry.Key, $false, $ms)
+            } else {
+                $restoreObj.SetData($entry.Key, $false, $val)
+            }
+        }
+        [System.Windows.Forms.Clipboard]::SetDataObject($restoreObj, $true)
+        return $true
+    } catch {
+        return $false
+    }
+}
+
+if ($LoadFunctionsOnly) {
+    return
+}
+
+# Single-instance guard
+$createdNew = $false
+$mutex = New-Object System.Threading.Mutex($true, 'Local\AgentLinguaTranslateHotkey_SingleInstance', [ref]$createdNew)
+if (-not $createdNew) {
+    exit 0
+}
 
 $script:RepoRoot = Split-Path -Parent $PSScriptRoot
 $script:ResolvedDataDir = if ($DataDir) {
@@ -100,6 +287,7 @@ $script:TokenPath = Join-Path $script:ResolvedDataDir 'bridge-token.json'
 $script:SettingsPath = Join-Path $script:ResolvedDataDir 'translator.json'
 $script:TargetOverride = $TargetLanguage
 $script:Busy = $false
+$script:ActivePopup = $null
 $script:HttpClient = New-Object System.Net.Http.HttpClient
 $script:HttpClient.Timeout = [TimeSpan]::FromSeconds(60)
 
@@ -139,13 +327,25 @@ function Get-BridgeEndpoint {
 }
 
 function Wait-ModifiersReleased {
-    for ($i = 0; $i -lt 30; $i++) {
-        $ctrlDown = ([AgentLinguaHotkeyNative]::GetAsyncKeyState(0x11) -band 0x8000) -ne 0
-        $altDown  = ([AgentLinguaHotkeyNative]::GetAsyncKeyState(0x12) -band 0x8000) -ne 0
-        if (-not $ctrlDown -and -not $altDown) { break }
+    for ($i = 0; $i -lt 40; $i++) {
+        $ctrlDown  = ([AgentLinguaHotkeyNative]::GetAsyncKeyState(0x11) -band 0x8000) -ne 0
+        $altDown   = ([AgentLinguaHotkeyNative]::GetAsyncKeyState(0x12) -band 0x8000) -ne 0
+        $shiftDown = ([AgentLinguaHotkeyNative]::GetAsyncKeyState(0x10) -band 0x8000) -ne 0
+        $lwinDown  = ([AgentLinguaHotkeyNative]::GetAsyncKeyState(0x5B) -band 0x8000) -ne 0
+        $rwinDown  = ([AgentLinguaHotkeyNative]::GetAsyncKeyState(0x5C) -band 0x8000) -ne 0
+        if (-not $ctrlDown -and -not $altDown -and -not $shiftDown -and -not $lwinDown -and -not $rwinDown) { break }
         Start-Sleep -Milliseconds 15
     }
     Start-Sleep -Milliseconds 40
+}
+
+function Wait-TaskPumpingUi {
+    param([Parameter(Mandatory)]$Task)
+    while (-not $Task.IsCompleted) {
+        [System.Windows.Forms.Application]::DoEvents()
+        Start-Sleep -Milliseconds 15
+    }
+    return $Task.GetAwaiter().GetResult()
 }
 
 function Invoke-BridgeTranslate {
@@ -166,19 +366,27 @@ function Invoke-BridgeTranslate {
     } | ConvertTo-Json -Depth 4 -Compress
 
     $req = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Post, $ep.Url)
-    $req.Headers.Add('x-tra-bridge-token', $ep.Token)
-    $req.Content = New-Object System.Net.Http.StringContent($payload, [System.Text.Encoding]::UTF8, 'application/json')
+    try {
+        $req.Headers.Add('x-tra-bridge-token', $ep.Token)
+        $req.Content = New-Object System.Net.Http.StringContent($payload, [System.Text.Encoding]::UTF8, 'application/json')
 
-    $resp = $script:HttpClient.SendAsync($req).GetAwaiter().GetResult()
-    $raw = $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()
-    if (-not $resp.IsSuccessStatusCode) {
-        throw "HTTP $([int]$resp.StatusCode): $raw"
+        $resp = Wait-TaskPumpingUi -Task ($script:HttpClient.SendAsync($req))
+        try {
+            $raw = Wait-TaskPumpingUi -Task ($resp.Content.ReadAsStringAsync())
+            if (-not $resp.IsSuccessStatusCode) {
+                throw "HTTP $([int]$resp.StatusCode): $raw"
+            }
+            $json = $raw | ConvertFrom-Json
+            if (-not $json.ok) {
+                throw "Bridge error: $($json.error)"
+            }
+            return [string]$json.value.text
+        } finally {
+            $resp.Dispose()
+        }
+    } finally {
+        $req.Dispose()
     }
-    $json = $raw | ConvertFrom-Json
-    if (-not $json.ok) {
-        throw "Bridge error: $($json.error)"
-    }
-    return [string]$json.value.text
 }
 
 function Show-TranslationPopup {
@@ -186,6 +394,10 @@ function Show-TranslationPopup {
         [string]$Title,
         [string]$Text
     )
+    if ($null -ne $script:ActivePopup -and -not $script:ActivePopup.IsDisposed) {
+        try { $script:ActivePopup.Close() } catch {}
+    }
+
     $form = New-Object System.Windows.Forms.Form
     $form.Text = $Title
     $form.Size = New-Object System.Drawing.Size(520, 260)
@@ -245,6 +457,11 @@ function Show-TranslationPopup {
     $form.Add_KeyDown({
         if ($_.KeyCode -eq 'Escape') { $form.Close() }
     })
+    $form.Add_FormClosed({
+        if ($script:ActivePopup -eq $form) { $script:ActivePopup = $null }
+        $form.Dispose()
+    })
+    $script:ActivePopup = $form
     $form.Show()
     $box.SelectionLength = 0
 }
@@ -257,21 +474,25 @@ function Invoke-TranslateAction {
     )
     if ($script:Busy) { return }
     $script:Busy = $true
+    $defaultTip = 'AgentLingua (Ctrl+Alt+E: Native->EN | Ctrl+Alt+R: EN->Native)'
+    $prevClipSnap = $null
+    [uint32]$ownedClipSeq = 0
+    $restoreClipboardOnExit = $false
     try {
+        $originFocus = Get-FocusTargetSnapshot
         Wait-ModifiersReleased
 
-        $prevClip = $null
-        try {
-            if ([System.Windows.Forms.Clipboard]::ContainsText()) {
-                $prevClip = [System.Windows.Forms.Clipboard]::GetText()
-            }
-        } catch {}
-
+        $prevClipSnap = Get-ClipboardSnapshot
         $sentinel = '__AGENTLINGUA_CLIP_EMPTY_' + [guid]::NewGuid().ToString('N') + '__'
-        try { [System.Windows.Forms.Clipboard]::SetText($sentinel) } catch {}
+        try {
+            [System.Windows.Forms.Clipboard]::SetText($sentinel)
+            $ownedClipSeq = [AgentLinguaHotkeyNative]::GetClipboardSequenceNumber()
+            $restoreClipboardOnExit = $true
+        } catch {}
 
         [AgentLinguaHotkeyNative]::SendCtrlKey(0x43) # Ctrl+C
         Start-Sleep -Milliseconds 130
+        $ownedClipSeq = [AgentLinguaHotkeyNative]::GetClipboardSequenceNumber()
 
         $captured = ''
         try {
@@ -281,44 +502,82 @@ function Invoke-TranslateAction {
         } catch {}
 
         if (($captured -eq $sentinel -or [string]::IsNullOrWhiteSpace($captured)) -and $SelectAllIfEmpty) {
-            [AgentLinguaHotkeyNative]::SendCtrlKey(0x41) # Ctrl+A
-            Start-Sleep -Milliseconds 90
-            [AgentLinguaHotkeyNative]::SendCtrlKey(0x43) # Ctrl+C
-            Start-Sleep -Milliseconds 130
-            try {
-                if ([System.Windows.Forms.Clipboard]::ContainsText()) {
-                    $captured = [System.Windows.Forms.Clipboard]::GetText()
-                }
-            } catch {}
+            $midFocus = Get-FocusTargetSnapshot
+            if (Test-SameFocusTarget -Before $originFocus -After $midFocus) {
+                [AgentLinguaHotkeyNative]::SendCtrlKey(0x41) # Ctrl+A
+                Start-Sleep -Milliseconds 90
+                [AgentLinguaHotkeyNative]::SendCtrlKey(0x43) # Ctrl+C
+                Start-Sleep -Milliseconds 130
+                $ownedClipSeq = [AgentLinguaHotkeyNative]::GetClipboardSequenceNumber()
+                try {
+                    if ([System.Windows.Forms.Clipboard]::ContainsText()) {
+                        $captured = [System.Windows.Forms.Clipboard]::GetText()
+                    }
+                } catch {}
+            }
         }
 
         if ($captured -eq $sentinel -or [string]::IsNullOrWhiteSpace($captured)) {
-            if ($null -ne $prevClip) {
-                try { [System.Windows.Forms.Clipboard]::SetText($prevClip) } catch {}
-            }
             return
         }
 
+        $script:TrayIcon.Text = "AgentLingua: Translating -> $($TargetLanguage.ToUpper())..."
         $translated = Invoke-BridgeTranslate -Text $captured -TargetLanguage $TargetLanguage
         if ([string]::IsNullOrWhiteSpace($translated)) {
             return
         }
 
-        [System.Windows.Forms.Clipboard]::SetText($translated)
         if ($PasteInPlace) {
+            $currentFocus = Get-FocusTargetSnapshot
+            $currentClipSeq = [AgentLinguaHotkeyNative]::GetClipboardSequenceNumber()
+            $gate = Test-CanPasteInPlace -OriginFocus $originFocus -CurrentFocus $currentFocus -ExpectedClipSeq $ownedClipSeq -CurrentClipSeq $currentClipSeq
+            if (-not $gate.Allowed) {
+                # Focus or clipboard changed while translating: never paste into another window or overwrite user's new clipboard
+                if ($gate.Reason -eq 'focus_changed') {
+                    [void](Restore-ClipboardSnapshot -Snapshot $prevClipSnap -ExpectedSequence $ownedClipSeq)
+                    $restoreClipboardOnExit = $false
+                }
+                $reasonLabel = if ($gate.Reason -eq 'focus_changed') { 'focus changed — preview only' } else { 'clipboard changed — preview only' }
+                Show-TranslationPopup -Title ("AgentLingua (-> {0}, {1})" -f $TargetLanguage.ToUpper(), $reasonLabel) -Text $translated
+                return
+            }
+
+            [System.Windows.Forms.Clipboard]::SetText($translated)
+            $ownedClipSeq = [AgentLinguaHotkeyNative]::GetClipboardSequenceNumber()
             Start-Sleep -Milliseconds 40
+            $finalFocus = Get-FocusTargetSnapshot
+            $finalGate = Test-CanPasteInPlace -OriginFocus $originFocus -CurrentFocus $finalFocus -ExpectedClipSeq $ownedClipSeq -CurrentClipSeq ([AgentLinguaHotkeyNative]::GetClipboardSequenceNumber())
+            if (-not $finalGate.Allowed) {
+                [void](Restore-ClipboardSnapshot -Snapshot $prevClipSnap -ExpectedSequence $ownedClipSeq)
+                $restoreClipboardOnExit = $false
+                Show-TranslationPopup -Title ("AgentLingua (-> {0}, preview only)" -f $TargetLanguage.ToUpper()) -Text $translated
+                return
+            }
             [AgentLinguaHotkeyNative]::SendCtrlKey(0x56) # Ctrl+V
+            Start-Sleep -Milliseconds 220
         } else {
+            # Popup mode: restore user's original clipboard if still owned, unless user clicks Copy inside popup
+            $curSeq = [AgentLinguaHotkeyNative]::GetClipboardSequenceNumber()
+            if (Test-ClipboardOwnedByTra -ExpectedSequence $ownedClipSeq -CurrentSequence $curSeq) {
+                [System.Windows.Forms.Clipboard]::SetText($translated)
+                $ownedClipSeq = [AgentLinguaHotkeyNative]::GetClipboardSequenceNumber()
+                $restoreClipboardOnExit = $false
+            }
             Show-TranslationPopup -Title ("AgentLingua (EN -> {0})" -f $TargetLanguage.ToUpper()) -Text $translated
         }
     } catch {
         $script:TrayIcon.ShowBalloonTip(3000, 'AgentLingua', "Error: $($_.Exception.Message)", [System.Windows.Forms.ToolTipIcon]::Warning)
     } finally {
+        if ($restoreClipboardOnExit -and $null -ne $prevClipSnap) {
+            [void](Restore-ClipboardSnapshot -Snapshot $prevClipSnap -ExpectedSequence $ownedClipSeq)
+        }
+        Dispose-ClipboardSnapshot -Snapshot $prevClipSnap
+        $script:TrayIcon.Text = $defaultTip
         $script:Busy = $false
     }
 }
 
-# Build clean tray icon programmatically (dark slate badge with teal "A")
+# Build clean tray icon programmatically (dark slate badge with teal "A") and free native HICON safely
 $bmp = New-Object System.Drawing.Bitmap(32, 32)
 $gfx = [System.Drawing.Graphics]::FromImage($bmp)
 $gfx.SmoothingMode = 'AntiAlias'
@@ -335,7 +594,10 @@ $bgBrush.Dispose()
 $pen.Dispose()
 $font.Dispose()
 $fgBrush.Dispose()
-$icon = [System.Drawing.Icon]::FromHandle($bmp.GetHicon())
+$hIcon = $bmp.GetHicon()
+$icon = [System.Drawing.Icon]::FromHandle($hIcon).Clone()
+[void][AgentLinguaHotkeyNative]::DestroyIcon($hIcon)
+$bmp.Dispose()
 
 $script:TrayIcon = New-Object System.Windows.Forms.NotifyIcon
 $script:TrayIcon.Icon = $icon
@@ -404,6 +666,17 @@ $msgWin.add_HotkeyPressed({
     }
 })
 
+$stopSignalPath = Join-Path $script:ResolvedDataDir 'hotkey.stop'
+$stopWatchTimer = New-Object System.Windows.Forms.Timer
+$stopWatchTimer.Interval = 500
+$stopWatchTimer.Add_Tick({
+    if (Test-Path -LiteralPath $stopSignalPath) {
+        try { Remove-Item -LiteralPath $stopSignalPath -Force -ErrorAction SilentlyContinue } catch {}
+        [System.Windows.Forms.Application]::ExitThread()
+    }
+})
+$stopWatchTimer.Start()
+
 try {
     if (-not $reg1 -or -not $reg2) {
         $err1 = if (-not $reg1) { 'Ctrl+Alt+E' } else { '' }
@@ -413,13 +686,17 @@ try {
     }
     [System.Windows.Forms.Application]::Run()
 } finally {
+    $stopWatchTimer.Stop()
+    $stopWatchTimer.Dispose()
     if ($reg1) { [void][AgentLinguaHotkeyNative]::UnregisterHotKey($msgWin.Handle, 1) }
     if ($reg2) { [void][AgentLinguaHotkeyNative]::UnregisterHotKey($msgWin.Handle, 2) }
+    if ($null -ne $script:ActivePopup -and -not $script:ActivePopup.IsDisposed) {
+        try { $script:ActivePopup.Close() } catch {}
+    }
     $msgWin.Dispose()
     $script:TrayIcon.Visible = $false
     $script:TrayIcon.Dispose()
     $icon.Dispose()
-    $bmp.Dispose()
     $script:HttpClient.Dispose()
     $mutex.ReleaseMutex()
     $mutex.Dispose()

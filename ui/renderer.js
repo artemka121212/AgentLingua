@@ -97,6 +97,17 @@ const I18N = {
     'dash.customPromptPlaceholder': 'e.g., Keep a formal tone, do not translate React component names or domain terms…',
     'dash.btnSaveSettings': 'Save Translator Settings',
     'dash.btnTestTranslation': 'Test Translation',
+    'dash.btnTestCodex': '🧪 Test Codex Failover',
+    'dash.failoverTitle': '🛡 Failover Chain, 3-Tier Cascade & Live Route Health',
+    'dash.btnClearCache': '🗑 Clear 30d Cache',
+    'dash.btnResetHealth': '↻ Reset Cooldowns',
+    'dash.enableCascadeLabel': '3-Tier Safety Cascade (Fallback Chain → Google AI Pool → Zero-Key Codex GPT-6 Luna)',
+    'dash.autoFallbackLabel': 'Allow Auto-Fallback to Other Configured Providers (opt-in)',
+    'dash.btnAddFallback': '＋ Add Fallback',
+    'dash.backupGoogleKeyLabel': '🔑 Backup Google AI Key (Multi-Key Rotation · DPAPI Encrypted)',
+    'dash.backupGoogleKeyPlaceholder': 'AIza... (optional 2nd Google AI key for instant 429 rotation)',
+    'dash.btnSaveBackupKey': 'Save Key',
+    'dash.btnClearBackupKey': 'Clear',
     'dash.hint': 'Markdown tables, code blocks, file paths, URLs, and identifiers are protected with cryptographic markers (`__CT_...__`). Images and file attachments are forwarded directly to the Agent without being sent to the translator.',
     'econ.activeModelLabel': 'Active upstream model (auto-detected)',
     'econ.period.today': 'Today',
@@ -343,6 +354,17 @@ const I18N = {
     'dash.customPromptPlaceholder': 'Например: Сохраняй деловой тон, не переводи названия таблиц БД и термины React-компонентов…',
     'dash.btnSaveSettings': 'Сохранить настройки переводчика',
     'dash.btnTestTranslation': 'Проверить перевод (Тест)',
+    'dash.btnTestCodex': '🧪 Тест Codex Failover',
+    'dash.failoverTitle': '🛡 Цепочка резерва, 3-уровневый каскад и здоровье маршрутов',
+    'dash.btnClearCache': '🗑 Очистить кэш 30д',
+    'dash.btnResetHealth': '↻ Сбросить паузы',
+    'dash.enableCascadeLabel': '3-уровневый каскад (Цепочка резерва → Пул Google AI → Codex GPT-6 Luna без ключа)',
+    'dash.autoFallbackLabel': 'Авто-переключение на другие добавленные провайдеры (по выбору)',
+    'dash.btnAddFallback': '＋ Добавить резерв',
+    'dash.backupGoogleKeyLabel': '🔑 Резервный ключ Google AI (мультиключ · шифрование DPAPI)',
+    'dash.backupGoogleKeyPlaceholder': 'AIza... (2-й ключ Google AI для мгновенной ротации при 429)',
+    'dash.btnSaveBackupKey': 'Сохранить ключ',
+    'dash.btnClearBackupKey': 'Удалить',
     'dash.hint': 'Таблицы Markdown, блоки кода, пути к файлам, URL и идентификаторы защищены криптографическими маркерами (`__CT_...__`). Изображения и вложения передаются Агенту напрямую.',
     'econ.activeModelLabel': 'Активная модель агента (автоопределение)',
     'econ.period.today': 'Сегодня',
@@ -589,6 +611,17 @@ const I18N = {
     'dash.customPromptPlaceholder': '例如：保持专业语气，不要翻译数据库表名或 React 组件术语…',
     'dash.btnSaveSettings': '保存翻译器设置',
     'dash.btnTestTranslation': '测试翻译',
+    'dash.btnTestCodex': '🧪 测试 Codex 容灾链路',
+    'dash.failoverTitle': '🛡 容灾回退链路、三级级联与实时健康状态',
+    'dash.btnClearCache': '🗑 清空 30 天缓存',
+    'dash.btnResetHealth': '↻ 重置冷却',
+    'dash.enableCascadeLabel': '三级容灾级联（备用链 → Google AI 密钥池 → 零密钥 Codex GPT-6 Luna）',
+    'dash.autoFallbackLabel': '允许自动回退到其他已配置的提供商（可选开启）',
+    'dash.btnAddFallback': '＋ 添加备用模型',
+    'dash.backupGoogleKeyLabel': '🔑 备用 Google AI 密钥（多密钥轮换 · DPAPI 加密）',
+    'dash.backupGoogleKeyPlaceholder': 'AIza...（可选第 2 个 Google AI 密钥，用于 429 即时切换）',
+    'dash.btnSaveBackupKey': '保存密钥',
+    'dash.btnClearBackupKey': '清除',
     'dash.hint': 'Markdown 表格、代码块、文件路径、URL 和标识符均受加密标记 (`__CT_...__`) 保护。图片与附件将直接转发给 智能体。',
     'econ.activeModelLabel': '当前智能体模型（自动检测）',
     'econ.period.today': '今天',
@@ -1216,6 +1249,168 @@ function renderTranslatorLanguages(selectedCode) {
   }
 }
 
+function formatCooldownShort(ms) {
+  const sec = Math.max(1, Math.ceil(Number(ms || 0) / 1000));
+  if (sec < 60) return `${sec}${L('s', 'с', '秒')}`;
+  const min = Math.floor(sec / 60);
+  const rem = sec % 60;
+  return rem ? `${min}${L('m', 'м', '分')} ${rem}${L('s', 'с', '秒')}` : `${min}${L('m', 'м', '分')}`;
+}
+
+function renderFailoverPanel() {
+  const listEl = $('failover-route-list');
+  const subEl = $('failover-effective-sub');
+  const addSel = $('failover-add-select');
+  if (!listEl || !state) return;
+
+  const rh = state.routeHealth || { routes: [], effectiveRoute: null };
+  const routes = Array.isArray(rh.routes) ? rh.routes : [];
+  const fallbacks = Array.isArray(state.translator?.fallbackRoutes) ? state.translator.fallbackRoutes : [];
+  const googleStats = new Map(
+    (Array.isArray(state.translator?.translatorModelStats) ? state.translator.translatorModelStats : []).map(s => [s.model, s])
+  );
+
+  const cachePill = $('failover-cache-pill');
+  if (cachePill) {
+    const cs = state.translator?.cacheStats || { entries: 0, hits: 0 };
+    cachePill.textContent = L(
+      `Cache: ${cs.entries || 0} (${cs.hits || 0} hits)`,
+      `Кэш: ${cs.entries || 0} (${cs.hits || 0} хит.)`,
+      `缓存: ${cs.entries || 0} (${cs.hits || 0} 命中)`
+    );
+    cachePill.className = `failover-pill ${(cs.hits || 0) > 0 ? 'healthy' : 'ready'}`;
+  }
+
+  const tier3Pill = $('failover-tier3-pill');
+  if (tier3Pill) {
+    const ready = state.translator?.codexBackendReady === true;
+    const cascadeOn = state.translator?.enableCascade !== false;
+    tier3Pill.textContent = !cascadeOn
+      ? L('Tier-3 Luna: OFF', 'Tier-3 Luna: ВЫКЛ', '三级 Luna: 关闭')
+      : ready
+        ? L('✓ Tier-3 Luna Ready', '✓ Tier-3 Luna готов', '✓ 三级 Luna 就绪')
+        : L('○ Tier-3 Luna (no auth)', '○ Tier-3 Luna (нет auth)', '○ 三级 Luna (未登录)');
+    tier3Pill.className = `failover-pill ${cascadeOn && ready ? 'healthy' : 'ready'}`;
+  }
+
+  const backupStatus = $('failover-backup-key-status');
+  if (backupStatus) {
+    const has2 = state.translator?.hasCustomApiKey2 === true;
+    backupStatus.textContent = has2
+      ? L('✓ Encrypted key active', '✓ Зашифрованный ключ активен', '✓ 加密备用密钥已启用')
+      : L('Not set', 'Не задан', '未设置');
+    backupStatus.className = `failover-pill ${has2 ? 'healthy' : 'ready'}`;
+  }
+
+  if (subEl) {
+    const eff = rh.effectiveRoute;
+    if (eff) {
+      const via = eff.priority === 0
+        ? L('Primary active', 'Работает основная модель', '主模型活跃')
+        : L(`Auto-failover → Fallback #${eff.priority}`, `Авто-резерв → Резерв #${eff.priority}`, `自动回退 → 备用 #${eff.priority}`);
+      subEl.textContent = `${via}: ${eff.connectionName} · ${eff.model}`;
+    } else {
+      subEl.textContent = L('No active translation route configured.', 'Активный маршрут перевода не настроен.', '尚未配置翻译路由。');
+    }
+  }
+
+  listEl.replaceChildren();
+  if (!routes.length) {
+    listEl.append(element('div', L('Add a translator provider and model to build a failover chain.', 'Добавьте провайдер и модель переводчика.', '请先添加翻译提供商与模型。'), 'muted'));
+  } else {
+    routes.forEach((r, idx) => {
+      const isPrimary = idx === 0;
+      const isCooling = r.status === 'cooldown';
+      const row = element('div', null, `failover-row${isPrimary ? ' primary' : ''}${isCooling ? ' cooldown' : ''}`);
+      const roleLabel = isPrimary ? L('PRIMARY', 'ОСНОВНОЙ', '主路由') : `#${idx}`;
+      row.append(element('span', roleLabel, 'failover-role'));
+
+      const main = element('div', null, 'failover-main');
+      main.append(element('strong', r.model || '—'));
+      const metaParts = [localizeMessage(r.connectionName || r.connectionId)];
+      if (Number.isFinite(r.lastLatencyMs) && r.lastLatencyMs > 0) metaParts.push(`${r.lastLatencyMs} ms`);
+      const gStat = googleStats.get(r.model);
+      if (gStat?.ewmaMs && gStat.samples >= 2) metaParts.push(`EWMA ${gStat.ewmaMs} ms`);
+      if ((r.successCount || 0) > 0 || (r.errorCount || 0) > 0) {
+        metaParts.push(`${r.successCount || 0}✓/${r.errorCount || 0}✕`);
+      }
+      if (r.remainingRequests !== null && r.remainingRequests !== undefined && r.limitRequests) {
+        metaParts.push(`RPD ${r.remainingRequests}/${r.limitRequests}`);
+      }
+      if (r.remainingTokens !== null && r.remainingTokens !== undefined && r.limitTokens) {
+        metaParts.push(`TPM ${r.remainingTokens}/${r.limitTokens}`);
+      }
+      if (r.lastErrorReason && isCooling) metaParts.push(r.lastErrorReason);
+      main.append(element('span', metaParts.join(' · ')));
+      row.append(main);
+
+      let pillText = L('○ Ready', '○ Готов', '○ 就绪');
+      let pillClass = 'ready';
+      if (isCooling) {
+        pillText = `⏳ ${formatCooldownShort(r.cooldownRemainingMs)}`;
+        pillClass = 'cooldown';
+      } else if (r.status === 'healthy') {
+        pillText = L('● Healthy', '● Активен', '● 健康');
+        pillClass = 'healthy';
+      }
+      row.append(element('span', pillText, `failover-pill ${pillClass}`));
+
+      const actions = element('div', null, 'failover-actions');
+      if (!isPrimary) {
+        const fbIndex = idx - 1;
+        if (fbIndex > 0) {
+          const upBtn = element('button', '↑', 'secondary');
+          upBtn.type = 'button';
+          upBtn.title = L('Move up', 'Выше', '上移');
+          upBtn.onclick = () => {
+            const next = fallbacks.slice();
+            [next[fbIndex - 1], next[fbIndex]] = [next[fbIndex], next[fbIndex - 1]];
+            enqueue('saveFallbackRoutes', { fallbackRoutes: next }, () => reload(true));
+          };
+          actions.append(upBtn);
+        }
+        if (fbIndex < fallbacks.length - 1) {
+          const downBtn = element('button', '↓', 'secondary');
+          downBtn.type = 'button';
+          downBtn.title = L('Move down', 'Ниже', '下移');
+          downBtn.onclick = () => {
+            const next = fallbacks.slice();
+            [next[fbIndex], next[fbIndex + 1]] = [next[fbIndex + 1], next[fbIndex]];
+            enqueue('saveFallbackRoutes', { fallbackRoutes: next }, () => reload(true));
+          };
+          actions.append(downBtn);
+        }
+        const delBtn = element('button', '✕', 'quiet');
+        delBtn.type = 'button';
+        delBtn.title = L('Remove fallback', 'Удалить резерв', '移除备用');
+        delBtn.onclick = () => {
+          const next = fallbacks.filter((_, i) => i !== fbIndex);
+          enqueue('saveFallbackRoutes', { fallbackRoutes: next }, () => reload(true));
+        };
+        actions.append(delBtn);
+      }
+      row.append(actions);
+      listEl.append(row);
+    });
+  }
+
+  if (addSel && document.activeElement !== addSel) {
+    const prevVal = addSel.value;
+    const used = new Set(routes.map(r => `${r.connectionId}::${r.model}`));
+    const opts = [element('option', L('Select backup provider & model…', 'Выберите резервную модель…', '选择备用提供商和模型…'))];
+    opts[0].value = '';
+    const sourceModels = state.models.filter(m => m.enabled).length ? state.models.filter(m => m.enabled) : state.models;
+    for (const m of sourceModels) {
+      if (used.has(`${m.connectionId}::${m.id}`)) continue;
+      const o = element('option', `${localizeMessage(m.connectionName)} — ${m.id}`);
+      o.value = JSON.stringify([m.connectionId, m.id]);
+      opts.push(o);
+    }
+    addSel.replaceChildren(...opts);
+    if (prevVal && [...addSel.options].some(o => o.value === prevVal)) addSel.value = prevVal;
+  }
+}
+
 function renderDashboard() {
   if (!state) return;
   const t = state.translator || {};
@@ -1230,6 +1425,8 @@ function renderDashboard() {
   $('translator-auto-language').checked = t.autoLanguage !== false;
   if ($('translator-show-indicators')) $('translator-show-indicators').checked = t.showIndicators === true;
   if ($('translator-auto-attach')) $('translator-auto-attach').checked = t.antigravityAutoAttach !== false;
+  if ($('translator-enable-cascade')) $('translator-enable-cascade').checked = t.enableCascade !== false;
+  if ($('translator-auto-fallback')) $('translator-auto-fallback').checked = t.autoFallback === true;
   const agyModeVal = ['cdp_native', 'translate', 'native'].includes(t.antigravityOutputMode) ? t.antigravityOutputMode : 'native';
   if ($('antigravity-output-mode') && document.activeElement !== $('antigravity-output-mode')) {
     $('antigravity-output-mode').value = agyModeVal;
@@ -1398,6 +1595,7 @@ function renderDashboard() {
     }
   }
 
+  renderFailoverPanel();
   editing = wasEditing;
 }
 
@@ -1601,14 +1799,26 @@ function renderEconomics() {
     $('econ-trw-model-meta').textContent = `${trModel} ($${trInRate} / $${trOutRate} per 1M)`;
   }
   if ($('econ-trw-calls-badge')) {
-    $('econ-trw-calls-badge').textContent = `${trUsage.callsCount || 0} ${L('translations', 'перев.', '次翻译')}`;
+    const cacheHits = Number(trUsage.cacheHitsCount || 0);
+    const cacheSuffix = cacheHits > 0 ? ` · ${cacheHits} ${L('cache ($0)', 'кэш ($0)', '缓存 ($0)')}` : '';
+    $('econ-trw-calls-badge').textContent = `${trUsage.callsCount || 0} ${L('translations', 'перев.', '次翻译')}${cacheSuffix}`;
   }
   if ($('econ-trw-cost')) {
     $('econ-trw-cost').textContent = formatUsd(trUsage.costUsd || 0, 5);
   }
   if ($('econ-trw-tokens')) {
+    const srcTag =
+      trUsage.unknownUsageCallsCount > 0
+        ? ` · ${L('partial/unknown', 'часть неизв.', '部分未知')}`
+        : trUsage.estimatedUsageCallsCount > 0 && trUsage.apiUsageCallsCount > 0
+          ? ` · ${L('API+est.', 'API+оценка', 'API+估算')}`
+          : trUsage.estimatedUsageCallsCount > 0
+            ? ` · ${L('est.', 'оценка', '估算')}`
+            : trUsage.apiUsageCallsCount > 0
+              ? ' · API'
+              : '';
     $('econ-trw-tokens').textContent =
-      `${(trUsage.totalTokens || 0).toLocaleString(uiLocale())} ${tokUnit} (${(trUsage.inputTokens || 0).toLocaleString(uiLocale())} / ${(trUsage.outputTokens || 0).toLocaleString(uiLocale())})`;
+      `${(trUsage.totalTokens || 0).toLocaleString(uiLocale())} ${tokUnit} (${(trUsage.inputTokens || 0).toLocaleString(uiLocale())} / ${(trUsage.outputTokens || 0).toLocaleString(uiLocale())})${srcTag}`;
   }
   if ($('econ-trw-avg')) {
     $('econ-trw-avg').textContent =
@@ -2299,10 +2509,12 @@ function renderProviderHub() {
       const created = await enqueue('addPresetConnection', { presetId: p.id, apiKey: apiKey.trim(), primary: true }, async res => {
         connectionId = res.id;
         await reload(true);
-        if (res.modelsCount > 0) {
-          notify(L(`Connected ${res.name} (${res.modelsCount} models).`, `Подключён ${res.name} (моделей: ${res.modelsCount}).`, `已连接 ${res.name}（${res.modelsCount} 个模型）。`));
-        } else if (res.refreshError) {
-          notify(L(`Created ${res.name}. Enter key/URL and click Refresh Models.`, `Создан ${res.name}. Укажите ключ/URL и нажмите «Загрузить модели».`, `已创建 ${res.name}，请填写密钥后刷新模型。`));
+        if (res.activated && res.modelsCount > 0) {
+          notify(L(`Connected & activated ${res.name} (${res.modelsCount} models).`, `Подключён и активирован ${res.name} (моделей: ${res.modelsCount}).`, `已连接并启用 ${res.name}（${res.modelsCount} 个模型）。`));
+        } else if (res.activationStatus === 'failed' || res.refreshError) {
+          notify(L(`Created ${res.name} (activation failed: ${res.refreshError || 'refresh error'}). Previous route kept active.`, `Создан ${res.name} (активация не выполнена: ${res.refreshError || 'ошибка загрузки'}). Предыдущий маршрут сохранён.`, `已创建 ${res.name}（启用失败，保留原路由）。`));
+        } else if (res.activationStatus === 'pending_model') {
+          notify(L(`Created ${res.name} (pending model selection). Enter key/URL and click Refresh Models.`, `Создан ${res.name} (ожидает выбора модели). Укажите ключ/URL и нажмите «Загрузить модели».`, `已创建 ${res.name}（等待选择模型），请填写密钥后刷新模型。`));
         } else {
           notify(L(`Created ${res.name}.`, `Создан провайдер: ${res.name}.`, `已创建 ${res.name}。`));
         }
@@ -2339,7 +2551,7 @@ function renderRecommendationBox() {
   box.append(head);
   if (recommendingModels) return;
 
-  if (rec.best) {
+  if (rec.best && !rec.best.disqualified) {
     const win = element('div', null, 'recommend-winner');
     const info = element('div', null, 'recommend-row-main');
     info.append(
@@ -2348,6 +2560,7 @@ function renderRecommendationBox() {
     );
     const applyBtn = element('button', L('Apply Best Model', 'Выбрать лучшую', '一键应用最佳模型'), 'primary');
     applyBtn.type = 'button';
+    applyBtn.disabled = Boolean(rec.best.disqualified);
     applyBtn.onclick = async () => {
       await enqueue('applyRecommendedModel', { connectionId, model: rec.best.id, makePrimary: true }, async () => {
         await reload(true);
@@ -2356,6 +2569,12 @@ function renderRecommendationBox() {
     };
     win.append(info, applyBtn);
     box.append(win);
+  } else {
+    const none = element('div', null, 'recommend-winner');
+    none.append(
+      element('span', L('No qualifying online models found.', 'Подходящих доступных моделей не найдено.', '未找到可用的推荐模型。'))
+    );
+    box.append(none);
   }
 
   const list = element('div', null, 'recommend-list');
@@ -3014,14 +3233,15 @@ function saveTranslator(overrideEnabled = undefined, overrideOutputMode = undefi
       enabled: enabledVal,
       antigravityOutputMode: modeVal,
       antigravityAutoAttach: $('translator-auto-attach') ? $('translator-auto-attach').checked : true,
+      enableCascade: $('translator-enable-cascade') ? $('translator-enable-cascade').checked : true,
+      autoFallback: $('translator-auto-fallback') ? $('translator-auto-fallback').checked : (state?.translator?.autoFallback === true),
       autoLanguage: $('translator-auto-language').checked,
       showIndicators: $('translator-show-indicators') ? $('translator-show-indicators').checked : false,
       instructions: $('translator-instructions') ? $('translator-instructions').value : '',
       connectionId: pair?.[0] || state?.translator?.connectionId || state?.selectedId || null,
       model: pair?.[1] || state?.translator?.model || '',
       effort: $('translator-effort').value,
-      targetLanguage: $('translator-language').value || 'ru',
-      timeoutMs: 120000
+      targetLanguage: $('translator-language').value || 'ru'
     },
     () => Promise.all([reload(), pollLiveChat(true)])
   ).catch(() => {
@@ -3204,6 +3424,104 @@ $('dash-test-translator').onclick = async () => {
     renderProbeResult();
   }
 };
+
+if ($('dash-test-codex')) {
+  $('dash-test-codex').onclick = async () => {
+    probeResult = { pending: true };
+    renderProbeResult();
+    try {
+      const res = await enqueue('testCodexPipeline', {});
+      const statusParts = [
+        res?.liveOk ? L('Live: OK', 'Сеть: OK', '在线: OK') : L('Live: FAIL', 'Сеть: СБОЙ', '在线: 失败'),
+        res?.cacheUsed ? L('Cache: HIT', 'Кэш: ХИТ', '缓存: 命中') : L('Cache: bypassed', 'Кэш: обойдён', '缓存: 已绕过'),
+        res?.usedFallback ? L('Route: fallback', 'Маршрут: резерв', '路由: 备用') : L('Route: primary', 'Маршрут: основной', '路由: 主路由'),
+        res?.codexRouted ? L('Codex: routed', 'Codex: подключён', 'Codex: 已接入') : L('Codex: NOT routed', 'Codex: НЕ подключён', 'Codex: 未接入')
+      ];
+      probeResult = {
+        success: Boolean(res?.ok && res?.liveOk && res?.placeholdersOk),
+        detail: `[${statusParts.join(' · ')}] ${res?.detail || res?.error || ''}`.trim()
+      };
+      renderProbeResult();
+      await reload(true);
+    } catch (err) {
+      probeResult = { success: false, detail: err.message };
+      renderProbeResult();
+      await reload(true);
+    }
+  };
+}
+
+if ($('dash-reset-health')) {
+  $('dash-reset-health').onclick = () => {
+    enqueue('resetRouteHealth', {}, async () => {
+      await reload(true);
+      notify(L('All route cooldowns reset.', 'Паузы всех провайдеров сброшены.', '所有路由冷却已重置。'));
+    });
+  };
+}
+
+if ($('dash-clear-cache')) {
+  $('dash-clear-cache').onclick = () => {
+    enqueue('clearTranslationCache', {}, async () => {
+      await reload(true);
+      notify(
+        L(
+          '30-day global translation cache cleared (conversation & native history are kept separately).',
+          'Глобальный 30-дневный кэш переводов очищен (история диалогов и нативная история хранятся отдельно).',
+          '已清空 30 天全局翻译缓存（对话与本地历史记录单独保留）。'
+        )
+      );
+    });
+  };
+}
+
+if ($('translator-enable-cascade')) {
+  $('translator-enable-cascade').onchange = () => saveTranslator();
+}
+if ($('translator-auto-fallback')) {
+  $('translator-auto-fallback').onchange = () => saveTranslator();
+}
+
+if ($('dash-save-backup-key')) {
+  $('dash-save-backup-key').onclick = () => {
+    const inp = $('failover-backup-key-input');
+    const key = String(inp?.value || '').trim();
+    if (!key) {
+      notify(L('Enter a backup Google AI API key first.', 'Сначала введите резервный ключ Google AI.', '请先输入备用 Google AI 密钥。'));
+      return;
+    }
+    enqueue('saveBackupGoogleKey', { apiKey: key }, async () => {
+      if (inp) inp.value = '';
+      await reload(true);
+      notify(L('Backup Google AI key encrypted and saved.', 'Резервный ключ Google AI зашифрован и сохранён.', '备用 Google AI 密钥已加密保存。'));
+    });
+  };
+}
+
+if ($('dash-clear-backup-key')) {
+  $('dash-clear-backup-key').onclick = () => {
+    enqueue('clearBackupGoogleKey', {}, async () => {
+      const inp = $('failover-backup-key-input');
+      if (inp) inp.value = '';
+      await reload(true);
+      notify(L('Backup Google AI key removed.', 'Резервный ключ Google AI удалён.', '已移除备用 Google AI 密钥。'));
+    });
+  };
+}
+
+if ($('dash-add-fallback')) {
+  $('dash-add-fallback').onclick = () => {
+    const val = $('failover-add-select')?.value;
+    if (!val) return;
+    try {
+      const [cid, model] = JSON.parse(val);
+      const current = Array.isArray(state?.translator?.fallbackRoutes) ? state.translator.fallbackRoutes.slice() : [];
+      if (current.some(x => x.connectionId === cid && x.model === model)) return;
+      current.push({ connectionId: cid, model, effort: '' });
+      enqueue('saveFallbackRoutes', { fallbackRoutes: current }, () => reload(true));
+    } catch {}
+  };
+}
 
 if ($('dash-native-attach')) {
   $('dash-native-attach').onclick = async () => {

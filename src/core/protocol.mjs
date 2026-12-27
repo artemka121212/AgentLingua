@@ -233,6 +233,19 @@ export function toAnthropic(body) {
 export async function* sseEvents(stream) {
   const decoder = new TextDecoder();
   let buffer = '';
+  const parseBlock = block => {
+    const data = block
+      .split('\n')
+      .filter(l => l.startsWith('data:'))
+      .map(l => l.slice(5).trimStart())
+      .join('\n');
+    if (data && data !== '[DONE]') {
+      try {
+        return JSON.parse(data);
+      } catch {}
+    }
+    return null;
+  };
   for await (const chunk of stream) {
     buffer += typeof chunk === 'string' ? chunk : decoder.decode(chunk, { stream: true });
     buffer = buffer.replace(/\r\n/g, '\n');
@@ -240,17 +253,15 @@ export async function* sseEvents(stream) {
     while ((end = buffer.indexOf('\n\n')) >= 0) {
       const block = buffer.slice(0, end);
       buffer = buffer.slice(end + 2);
-      const data = block
-        .split('\n')
-        .filter(l => l.startsWith('data:'))
-        .map(l => l.slice(5).trimStart())
-        .join('\n');
-      if (data && data !== '[DONE]') {
-        try {
-          yield JSON.parse(data);
-        } catch {}
-      }
+      const parsed = parseBlock(block);
+      if (parsed !== null) yield parsed;
     }
+  }
+  buffer += decoder.decode();
+  buffer = buffer.replace(/\r\n/g, '\n');
+  if (buffer.trim()) {
+    const parsed = parseBlock(buffer);
+    if (parsed !== null) yield parsed;
   }
 }
 

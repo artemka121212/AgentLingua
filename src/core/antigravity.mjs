@@ -573,10 +573,13 @@ export async function executeAntigravityGatewayAction({
         apiKeys: route.apiKeys,
         model: route.model,
         effort: route.effort || settings.effort || '',
+        fallbackRoutes: route.fallbackRoutes || [],
         instructions: settings.instructions || '',
         timeoutMs: settings.timeoutMs || 90000,
+        dataDir,
         fetchImpl
       });
+      const actualModel = res.model || route.model;
       const durationMs = Date.now() - t0;
       const sourceLang =
         res.sourceLanguage && res.sourceLanguage !== 'und'
@@ -620,7 +623,7 @@ export async function executeAntigravityGatewayAction({
             sourceLanguage: sourceLang,
             targetLanguage: resolveTargetLanguage(settings, t, rawText) || settings.targetLanguage || 'ru',
             model: String(payload.modelName || ''),
-            translatorModel: res.model || route.model,
+            translatorModel: actualModel,
             state: 'waiting_agent',
             userDurationMs: durationMs,
             at: nowIso,
@@ -636,7 +639,7 @@ export async function executeAntigravityGatewayAction({
             direction: 'user->agent',
             sourceLanguage: sourceLang,
             targetLanguage: 'en',
-            model: res.model || route.model,
+            model: actualModel,
             durationMs,
             originalPreview: rawText.slice(0, 400),
             translatedPreview: res.text.slice(0, 400),
@@ -658,7 +661,7 @@ export async function executeAntigravityGatewayAction({
       }
       if (economics && !res.passthrough) {
         economics.recordTranslatorCall({
-          model: route.model,
+          model: actualModel,
           inputTokens: countTokens(rawText),
           outputTokens: countTokens(res.text),
           direction: 'user->agent',
@@ -673,7 +676,7 @@ export async function executeAntigravityGatewayAction({
         sourceLanguage: sourceLang,
         targetLanguage: 'en',
         showIndicators: settings.showIndicators !== false,
-        model: route.model,
+        model: actualModel,
         durationMs
       };
     } catch (err) {
@@ -715,8 +718,10 @@ export async function executeAntigravityGatewayAction({
         apiKeys: route.apiKeys,
         model: route.model,
         effort: route.effort || settings.effort || '',
+        fallbackRoutes: route.fallbackRoutes || [],
         instructions: settings.instructions || '',
         timeoutMs: 45000,
+        dataDir,
         fetchImpl
       });
       if (!r.passthrough) {
@@ -923,10 +928,13 @@ export async function executeAntigravityGatewayAction({
         apiKeys: route.apiKeys,
         model: route.model,
         effort: route.effort || settings.effort || '',
+        fallbackRoutes: route.fallbackRoutes || [],
         instructions: settings.instructions || '',
         timeoutMs: settings.timeoutMs || 120000,
+        dataDir,
         fetchImpl
       });
+      const actualModel = res.model || route.model;
       const durationMs = Date.now() - t0;
       const nowIso = new Date().toISOString();
       const footer =
@@ -968,7 +976,7 @@ export async function executeAntigravityGatewayAction({
             replyTranslated: res.text,
             targetLanguage: targetLang,
             model: effectiveModel,
-            translatorModel: route.model,
+            translatorModel: actualModel,
             state: 'done',
             passthrough: Boolean(res.passthrough),
             replyDurationMs: durationMs,
@@ -987,7 +995,7 @@ export async function executeAntigravityGatewayAction({
             direction: 'agent->user',
             sourceLanguage: 'en',
             targetLanguage: targetLang,
-            model: route.model,
+            model: actualModel,
             durationMs,
             originalPreview: rawReplyEn.slice(0, 400),
             translatedPreview: res.text.slice(0, 400),
@@ -1037,7 +1045,7 @@ export async function executeAntigravityGatewayAction({
         economics.recordTurn({
           threadId: threadKey,
           model: effectiveModel,
-          translatorModel: route.model,
+          translatorModel: actualModel,
           turnContext,
           apiUsage:
             inUncached + inCached + outTokens > 0
@@ -1056,7 +1064,7 @@ export async function executeAntigravityGatewayAction({
         });
         if (!res.passthrough) {
           economics.recordTranslatorCall({
-            model: route.model,
+            model: actualModel,
             inputTokens: countTokens(rawReplyEn),
             outputTokens: countTokens(res.text),
             direction: 'agent->user',
@@ -1072,7 +1080,7 @@ export async function executeAntigravityGatewayAction({
         formattedMarkdown,
         sourceLanguage: 'en',
         targetLanguage: targetLang,
-        model: route.model,
+        model: actualModel,
         durationMs,
         enOutputTokens: enOutTok,
         virtualOutputTokens: ruOutTok,
@@ -1259,10 +1267,13 @@ export async function executeAntigravityGatewayAction({
       apiKeys: route.apiKeys,
       model: route.model,
       effort: route.effort || settings.effort || '',
+      fallbackRoutes: route.fallbackRoutes || [],
       instructions: settings.instructions || '',
       timeoutMs: settings.timeoutMs || 120000,
+      dataDir,
       fetchImpl
     });
+    const actualModel = res.model || route.model;
     const durationMs = Date.now() - t0;
     const nowIso = new Date().toISOString();
     const enOutTok = countTokens(sourceReply);
@@ -1299,7 +1310,7 @@ export async function executeAntigravityGatewayAction({
           replyEn: sourceReply,
           replyTranslated: res.text,
           targetLanguage: targetLang,
-          translatorModel: res.model || route.model,
+          translatorModel: actualModel,
           state: 'done',
           passthrough: Boolean(res.passthrough),
           replyDurationMs: durationMs,
@@ -1768,14 +1779,18 @@ export function installAntigravityPlugin({
   };
 }
 
-export function configureAntigravityShortcuts({ dryRun = false } = {}) {
+export function configureAntigravityShortcuts({ dryRun = false, roots = null } = {}) {
   if (process.platform !== 'win32') {
     return { supported: false, found: 0, updated: 0, shortcuts: [] };
   }
+  const psEsc = s => String(s).replace(/'/g, "''");
+  const rootsExpr = Array.isArray(roots) && roots.length > 0
+    ? `@(${roots.map(r => `'${psEsc(path.resolve(r))}'`).join(', ')}) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }`
+    : "@([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs')) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }";
   const psScript = [
     "$ErrorActionPreference = 'Stop'",
     `$isDry = ${dryRun ? '$true' : '$false'}`,
-    "$roots = @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs')) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }",
+    `$roots = ${rootsExpr}`,
     "$shell = New-Object -ComObject WScript.Shell",
     '$items = @()',
     'foreach ($root in $roots) {',
@@ -1788,11 +1803,14 @@ export function configureAntigravityShortcuts({ dryRun = false } = {}) {
     "          $items += @{ path = $link.FullName; status = 'already_configured'; args = $args }",
     '        } else {',
     "          $nextArgs = if ($args.Trim().Length -gt 0) { $args.Trim() + ' --remote-debugging-port=0' } else { '--remote-debugging-port=0' }",
+    "          $nextStatus = if ($isDry) { 'would_update' } else { 'updated' }",
     '          if (-not $isDry) { $sc.Arguments = $nextArgs; $sc.Save() }',
-    "          $items += @{ path = $link.FullName; status = (if ($isDry) { 'would_update' } else { 'updated' }); args = $nextArgs }",
+    '          $items += @{ path = $link.FullName; status = $nextStatus; args = $nextArgs }',
     '        }',
     '      }',
-    '    } catch {}',
+    '    } catch {',
+    "      $items += @{ path = $link.FullName; status = 'error'; error = [string]$_.Exception.Message }",
+    '    }',
     '  }',
     '}',
     'ConvertTo-Json -InputObject $items -Compress -Depth 4'
@@ -1810,7 +1828,8 @@ export function configureAntigravityShortcuts({ dryRun = false } = {}) {
   const parsed = raw ? JSON.parse(raw) : [];
   const shortcuts = Array.isArray(parsed) ? parsed : [parsed];
   const updated = shortcuts.filter(s => s?.status === 'updated' || s?.status === 'would_update').length;
-  return { supported: true, found: shortcuts.length, updated, shortcuts };
+  const errors = shortcuts.filter(s => s?.status === 'error');
+  return { supported: true, found: shortcuts.length, updated, errors, shortcuts };
 }
 
 export function uninstallAntigravityPlugin({

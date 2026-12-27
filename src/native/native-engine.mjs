@@ -3,6 +3,7 @@ import path from 'node:path';
 import { jsonRead, writeJSON } from '../core/lib.mjs';
 import {
   detectLanguage,
+  hasTargetLanguage,
   isAutonomousOrcaDispatch,
   readTranslatorSettings,
   readTranslatorState,
@@ -220,6 +221,9 @@ export class NativeHistoryIndex {
     this.outputByLangText = new Map();
     this.outputByTranslated = new Map();
     this.userOriginals = new Map();
+    this._outBuckets = new Map();
+    this._revBuckets = new Map();
+    this._userBuckets = new Map();
     this.rebuild(records);
   }
 
@@ -235,12 +239,38 @@ export class NativeHistoryIndex {
     return hashKey(JSON.stringify([conversationId, translated]));
   }
 
+  _pushBucket(bucketMap, indexMap, k, record, valueFn) {
+    let list = bucketMap.get(k);
+    if (!list) {
+      list = [];
+      bucketMap.set(k, list);
+    }
+    list.push(record);
+    indexMap.set(k, valueFn(list));
+  }
+
+  _evictFromBucket(bucketMap, indexMap, k, oldRecord, valueFn) {
+    const list = bucketMap.get(k);
+    if (!list) return;
+    const idx = list.indexOf(oldRecord);
+    if (idx >= 0) list.splice(idx, 1);
+    if (list.length === 0) {
+      bucketMap.delete(k);
+      indexMap.delete(k);
+    } else {
+      indexMap.set(k, valueFn(list));
+    }
+  }
+
   rebuild(records = []) {
     this.records = [];
     this.byKey.clear();
     this.outputByLangText.clear();
     this.outputByTranslated.clear();
     this.userOriginals.clear();
+    this._outBuckets.clear();
+    this._revBuckets.clear();
+    this._userBuckets.clear();
     for (const rec of Array.isArray(records) ? records : []) {
       if (rec && typeof rec === 'object' && rec.key) this.add(rec);
     }
@@ -250,17 +280,42 @@ export class NativeHistoryIndex {
     this.records.push(record);
     this.byKey.set(record.key, record);
     if (record.direction === 'output') {
-      this.outputByLangText.set(this._outKey(record.targetLanguage, record.original), record);
-      this.outputByTranslated.set(this._revOutKey(record.conversationId, record.translated), record);
-      this.outputByTranslated.set(this._revOutKey('*', record.translated), record);
+      const outK = this._outKey(record.targetLanguage, record.original);
+      this._pushBucket(this._outBuckets, this.outputByLangText, outK, record, list => list[list.length - 1]);
+      const revK = this._revOutKey(record.conversationId, record.translated);
+      this._pushBucket(this._revBuckets, this.outputByTranslated, revK, record, list => list[list.length - 1]);
     } else if (record.direction === 'input') {
-      this.userOriginals.set(this._userKey(record.conversationId, record.translated), record.original);
-      this.userOriginals.set(this._userKey('*', record.translated), record.original);
+      const userK = this._userKey(record.conversationId, record.translated);
+      this._pushBucket(this._userBuckets, this.userOriginals, userK, record, list => list[list.length - 1].original);
     }
     if (this.records.length > MAX_HISTORY_RECORDS) {
       const evicted = this.records.splice(0, this.records.length - MAX_HISTORY_RECORDS);
       for (const old of evicted) {
         if (this.byKey.get(old.key) === old) this.byKey.delete(old.key);
+        if (old.direction === 'output') {
+          this._evictFromBucket(
+            this._outBuckets,
+            this.outputByLangText,
+            this._outKey(old.targetLanguage, old.original),
+            old,
+            list => list[list.length - 1]
+          );
+          this._evictFromBucket(
+            this._revBuckets,
+            this.outputByTranslated,
+            this._revOutKey(old.conversationId, old.translated),
+            old,
+            list => list[list.length - 1]
+          );
+        } else if (old.direction === 'input') {
+          this._evictFromBucket(
+            this._userBuckets,
+            this.userOriginals,
+            this._userKey(old.conversationId, old.translated),
+            old,
+            list => list[list.length - 1].original
+          );
+        }
       }
     }
   }
@@ -274,17 +329,22 @@ export class NativeHistoryIndex {
   }
 
   getUserOriginal(conversationId, translated) {
-    return (
-      this.userOriginals.get(this._userKey(conversationId, translated)) ??
-      this.userOriginals.get(this._userKey('*', translated))
-    );
+    const userK = this._userKey(conversationId, translated);
+    const list = this._userBuckets.get(userK);
+    if (!list || list.length === 0) return undefined;
+    const firstOrig = list[0].original;
+    if (list.some(r => r.original !== firstOrig)) return undefined;
+    return firstOrig;
   }
 
   findMappedOutputOriginal(conversationId, translatedText) {
-    const rec =
-      this.outputByTranslated.get(this._revOutKey(conversationId, translatedText)) ??
-      this.outputByTranslated.get(this._revOutKey('*', translatedText));
-    return rec?.original ?? null;
+    const revK = this._revOutKey(conversationId, translatedText);
+    const list = this._revBuckets.get(revK);
+    if (!list || list.length === 0) return null;
+    const firstOrig = list[0].original;
+    // Ambiguous duplicate translations mapping to distinct originals must not guess
+    if (list.some(r => r.original !== firstOrig)) return null;
+    return firstOrig ?? null;
   }
 
   clear() {
@@ -293,6 +353,9 @@ export class NativeHistoryIndex {
     this.outputByLangText.clear();
     this.outputByTranslated.clear();
     this.userOriginals.clear();
+    this._outBuckets.clear();
+    this._revBuckets.clear();
+    this._userBuckets.clear();
   }
 }
 
@@ -618,7 +681,7 @@ export class NativeCdpBridge {
     return false;
   }
 
-  _recordStateAndEconomics({ convId, direction, original, translated, sourceLang, targetLang, model, durationMs, passthrough, agentModel }) {
+  _recordStateAndEconomics({ convId, direction, original, translated, sourceLang, targetLang, model, durationMs, passthrough, agentModel, cached = false, usageRecordedAtTransport = false }) {
     const nowIso = new Date().toISOString();
     const threadKey = `antigravity:${convId}`;
     const meta = this._threadRecord(convId);
@@ -677,20 +740,34 @@ export class NativeCdpBridge {
     });
 
     if (this.economics && !passthrough) {
-      this.economics.recordTranslatorCall({
-        model,
-        inputTokens: countTokens(original),
-        outputTokens: countTokens(translated),
-        direction: direction === 'input' ? 'user->agent' : 'agent->user',
-        threadId: threadKey,
-        at: nowIso
-      });
+      if (usageRecordedAtTransport) {
+        // Already recorded per actual provider attempt at the transport boundary
+      } else if (cached) {
+        this.economics.recordTranslatorCacheHit?.({
+          model,
+          direction: direction === 'input' ? 'user->agent' : 'agent->user',
+          threadId: threadKey,
+          at: nowIso
+        });
+      } else {
+        this.economics.recordTranslatorCall({
+          model,
+          inputTokens: countTokens(original),
+          outputTokens: countTokens(translated),
+          usageSource: 'estimated',
+          direction: direction === 'input' ? 'user->agent' : 'agent->user',
+          threadId: threadKey,
+          at: nowIso
+        });
+      }
     }
   }
 
   async _executeTranslation({ cleanInput, direction, convId, targetLanguage, key, route, settings, agentModel, onActivity }) {
     const circuitKey = `${route.connectionId || route.connection?.id || 'default'}:${route.model}`;
     const t0 = Date.now();
+    const threadKey = `antigravity:${convId}`;
+    let usageRecordedAtTransport = false;
     try {
       onActivity?.();
       const res = await translateText({
@@ -701,9 +778,34 @@ export class NativeCdpBridge {
         apiKeys: route.apiKeys,
         model: route.model,
         effort: route.effort || settings.effort || '',
+        fallbackRoutes: route.fallbackRoutes || [],
         instructions: settings.instructions || '',
         timeoutMs: settings.timeoutMs || 120_000,
-        fetchImpl: this.fetchImpl
+        dataDir: this.dataDir,
+        fetchImpl: this.fetchImpl,
+        direction: direction === 'input' ? 'user->agent' : 'agent->user',
+        threadId: threadKey,
+        onUsage: ev => {
+          if (!this.economics) return;
+          usageRecordedAtTransport = true;
+          if (ev.cached) {
+            this.economics.recordTranslatorCacheHit?.({
+              model: ev.model || route.model,
+              direction: ev.direction || (direction === 'input' ? 'user->agent' : 'agent->user'),
+              threadId: ev.threadId || threadKey
+            });
+          } else {
+            this.economics.recordTranslatorCall({
+              model: ev.model || route.model,
+              connectionId: ev.connectionId || route.connectionId || '',
+              inputTokens: ev.inputTokens,
+              outputTokens: ev.outputTokens,
+              usageSource: ev.usageSource || 'api',
+              direction: ev.direction || (direction === 'input' ? 'user->agent' : 'agent->user'),
+              threadId: ev.threadId || threadKey
+            });
+          }
+        }
       });
       onActivity?.();
       const durationMs = Date.now() - t0;
@@ -722,8 +824,12 @@ export class NativeCdpBridge {
 
       const translated = String(res.text || '').trim();
       if (!translated) throw new Error('Translator returned an empty response.');
+      if (!hasTargetLanguage(translated, targetLanguage)) {
+        throw new Error(`Translator returned prose not in target language (${targetLanguage}). Submission blocked.`);
+      }
       const passthrough = Boolean(res.passthrough || translated === cleanInput);
 
+      const actualModel = res.model || route.model;
       const record = {
         key,
         at: new Date().toISOString(),
@@ -733,7 +839,7 @@ export class NativeCdpBridge {
         translated,
         sourceLanguage: sourceLang,
         targetLanguage,
-        model: route.model,
+        model: actualModel,
         passthrough
       };
       this.historyIndex.add(record);
@@ -746,10 +852,12 @@ export class NativeCdpBridge {
         translated,
         sourceLang,
         targetLang: targetLanguage,
-        model: route.model,
+        model: actualModel,
         durationMs,
         passthrough,
-        agentModel
+        agentModel,
+        cached: Boolean(res.cached),
+        usageRecordedAtTransport
       });
 
       return toOutcome(record);
@@ -867,10 +975,24 @@ export class NativeCdpBridge {
 
     const key = this._cacheKey(convId, direction, cleanInput, targetLanguage, route, settings);
     const directHit = this.historyIndex.getByKey(key);
-    if (directHit && !forceRetry) return toOutcome(directHit);
+    if (directHit && !forceRetry && hasTargetLanguage(directHit.translated, targetLanguage)) {
+      this.economics?.recordTranslatorCacheHit?.({
+        model: directHit.model || route.model,
+        direction: direction === 'input' ? 'user->agent' : 'agent->user',
+        threadId: `antigravity:${convId}`
+      });
+      return toOutcome(directHit);
+    }
     if (direction === 'output' && !forceRetry) {
       const fallbackHit = this.historyIndex.getOutputFallback(targetLanguage, cleanInput);
-      if (fallbackHit) return toOutcome(fallbackHit);
+      if (fallbackHit && hasTargetLanguage(fallbackHit.translated, targetLanguage)) {
+        this.economics?.recordTranslatorCacheHit?.({
+          model: fallbackHit.model || route.model,
+          direction: 'agent->user',
+          threadId: `antigravity:${convId}`
+        });
+        return toOutcome(fallbackHit);
+      }
     }
 
     if (direction === 'output' && !forceRetry) {

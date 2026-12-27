@@ -2,11 +2,17 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   jsonRead,
+  readJsonConfigStrict,
   writeJSON,
+  atomicWrite,
+  hasManagedClaudeTranslate,
+  hasManagedOpenCodeTranslate,
+  recordInstallBackup,
+  readBaselineForClient,
   patchCodexTranslate,
   stripCodexTranslate,
   translateBridgeConfig,
@@ -24,7 +30,10 @@ import {
 import {
   readTranslatorSettings,
   saveTranslatorSettings,
+  hasStoredCustomApiKey,
+  hasStoredBackupApiKey,
   clearGlobalTranslationCache,
+  getGlobalTranslationCacheStats,
   getGoogleAiModelStats
 } from './core/translator.mjs';
 import {
@@ -73,6 +82,8 @@ Usage:
   node src/cli.mjs status                   Show translator status, auth, plugin & all client proxy states
   node src/cli.mjs on | off                 Enable or disable translation
   node src/cli.mjs clear-cache              Clear 30-day persistent global translation cache
+  node src/cli.mjs hotkey-start             Start Windows global hotkey tray (Ctrl+Alt+E / Ctrl+Alt+R)
+  node src/cli.mjs hotkey-stop              Stop Windows global hotkey tray helper
   node src/cli.mjs install-all              Install across Antigravity, Codex, Grok, Claude, Kimi, OpenCode & Autostart
   node src/cli.mjs uninstall-all            Remove proxy/hooks from all clients and restore backups
   node src/cli.mjs install-antigravity      Install standalone tra-translator plugin
@@ -116,12 +127,10 @@ function backupOnce(srcPath, bakPath) {
 }
 
 function installCodexClient({ dataDir, codexHome, port, force = false }) {
-  createTranslatorBridge({ bridgeDir: dataDir, codexHome });
   fs.mkdirSync(codexHome, { recursive: true });
   const cfgPath = path.join(codexHome, 'config.toml');
-  const backupPath = path.join(dataDir, 'codex-config.pre-tra.toml.bak');
+  const legacyBackupPath = path.join(dataDir, 'codex-config.pre-tra.toml.bak');
   const current = fs.existsSync(cfgPath) ? fs.readFileSync(cfgPath, 'utf8') : '';
-  if (current && !fs.existsSync(backupPath)) fs.writeFileSync(backupPath, current, 'utf8');
   const gatewayUrl = `http://127.0.0.1:${port}/v1`;
   const nextToml = patchCodexTranslate(
     current,
@@ -129,36 +138,67 @@ function installCodexClient({ dataDir, codexHome, port, force = false }) {
     force,
     [gatewayUrl, 'http://127.0.0.1:3210/v1', 'http://localhost:3210/v1']
   );
-  fs.writeFileSync(cfgPath, nextToml, 'utf8');
-  return { cfgPath, gatewayUrl, backupPath };
+  createTranslatorBridge({ bridgeDir: dataDir, codexHome });
+  const bak = recordInstallBackup(dataDir, 'codex', {
+    targetPath: cfgPath,
+    snapshotName: 'codex-config.toml',
+    rawContent: current,
+    installed: { openai_base_url: gatewayUrl },
+    legacyMirrorPath: current ? legacyBackupPath : null
+  });
+  atomicWrite(cfgPath, nextToml);
+  return { cfgPath, gatewayUrl, backupPath: bak.snapshotPath };
 }
 
 function uninstallCodexClient({ dataDir, codexHome, port }) {
   const cfgPath = path.join(codexHome, 'config.toml');
   if (!fs.existsSync(cfgPath)) return { cfgPath, existed: false };
-  const backupPath = path.join(dataDir, 'codex-config.pre-tra.toml.bak');
-  const baseline = fs.existsSync(backupPath) ? fs.readFileSync(backupPath, 'utf8') : '';
+  const baseInfo = readBaselineForClient(dataDir, 'codex', {
+    snapshotName: 'codex-config.toml',
+    legacyPaths: [
+      path.join(dataDir, 'codex-config.pre-tra.toml.bak'),
+      path.join(dataDir, 'codex-baseline.toml')
+    ]
+  });
+  const baseline = baseInfo.raw || '';
   const current = fs.readFileSync(cfgPath, 'utf8');
-  const restored = stripCodexTranslate(current, baseline, [`http://127.0.0.1:${port}/v1`]);
-  fs.writeFileSync(cfgPath, restored, 'utf8');
-  return { cfgPath, existed: true };
+  const knownUrls = [`http://127.0.0.1:${port}/v1`];
+  if (baseInfo.entry?.installed?.openai_base_url) knownUrls.push(baseInfo.entry.installed.openai_base_url);
+  const restored = stripCodexTranslate(current, baseline, knownUrls);
+  if (restored === current) return { cfgPath, existed: true, changed: false };
+  atomicWrite(cfgPath, restored);
+  return { cfgPath, existed: true, changed: true };
 }
 
 function installGrokClient({ dataDir, grokHome, port }) {
   const cfgPath = path.join(grokHome, 'config.toml');
   if (!fs.existsSync(cfgPath)) return { cfgPath, skipped: true };
-  const backupPath = path.join(dataDir, 'grok-config.pre-tra.toml.bak');
-  backupOnce(cfgPath, backupPath);
+  const rawCfg = fs.readFileSync(cfgPath, 'utf8');
+  const legacyBackupPath = path.join(dataDir, 'grok-config.pre-tra.toml.bak');
   const proxyUrl = `http://127.0.0.1:${port}/grok/v1`;
-  const nextToml = patchGrokTranslate(fs.readFileSync(cfgPath, 'utf8'), proxyUrl);
-  fs.writeFileSync(cfgPath, nextToml, 'utf8');
+  const nextToml = patchGrokTranslate(rawCfg, proxyUrl);
+  recordInstallBackup(dataDir, 'grok', {
+    targetPath: cfgPath,
+    snapshotName: 'grok-config.toml',
+    rawContent: rawCfg,
+    installed: { cli_chat_proxy_base_url: proxyUrl },
+    legacyMirrorPath: legacyBackupPath
+  });
+  atomicWrite(cfgPath, nextToml);
 
   const modelsCachePath = path.join(grokHome, 'models_cache.json');
   if (fs.existsSync(modelsCachePath)) {
+    const rawCache = fs.readFileSync(modelsCachePath, 'utf8');
     const cacheBak = path.join(dataDir, 'grok-models_cache.pre-tra.json.bak');
-    backupOnce(modelsCachePath, cacheBak);
-    const patchedCache = patchGrokModelsCache(fs.readFileSync(modelsCachePath, 'utf8'), proxyUrl);
-    fs.writeFileSync(modelsCachePath, patchedCache, 'utf8');
+    recordInstallBackup(dataDir, 'grok-models-cache', {
+      targetPath: modelsCachePath,
+      snapshotName: 'grok-models_cache.json',
+      rawContent: rawCache,
+      installed: { proxyUrl },
+      legacyMirrorPath: cacheBak
+    });
+    const patchedCache = patchGrokModelsCache(rawCache, proxyUrl);
+    atomicWrite(modelsCachePath, patchedCache);
   }
   return { cfgPath, proxyUrl, skipped: false };
 }
@@ -166,74 +206,119 @@ function installGrokClient({ dataDir, grokHome, port }) {
 function uninstallGrokClient({ dataDir, grokHome }) {
   const cfgPath = path.join(grokHome, 'config.toml');
   if (fs.existsSync(cfgPath)) {
-    const backupPath = path.join(dataDir, 'grok-config.pre-tra.toml.bak');
-    const baseline = fs.existsSync(backupPath) ? fs.readFileSync(backupPath, 'utf8') : '';
-    const restored = stripGrokTranslate(fs.readFileSync(cfgPath, 'utf8'), baseline);
-    fs.writeFileSync(cfgPath, restored, 'utf8');
+    const baseInfo = readBaselineForClient(dataDir, 'grok', {
+      snapshotName: 'grok-config.toml',
+      legacyPaths: [path.join(dataDir, 'grok-config.pre-tra.toml.bak')]
+    });
+    const baseline = baseInfo.raw || '';
+    const current = fs.readFileSync(cfgPath, 'utf8');
+    const restored = stripGrokTranslate(current, baseline);
+    if (restored !== current) atomicWrite(cfgPath, restored);
   }
   const modelsCachePath = path.join(grokHome, 'models_cache.json');
   if (fs.existsSync(modelsCachePath)) {
-    const restoredCache = stripGrokModelsCache(fs.readFileSync(modelsCachePath, 'utf8'));
-    fs.writeFileSync(modelsCachePath, restoredCache, 'utf8');
+    const currentCache = fs.readFileSync(modelsCachePath, 'utf8');
+    const restoredCache = stripGrokModelsCache(currentCache);
+    if (restoredCache !== currentCache) atomicWrite(modelsCachePath, restoredCache);
   }
   return { cfgPath };
 }
 
 function installClaudeClient({ dataDir, claudeHome, port }) {
   const cfgPath = path.join(claudeHome, 'settings.json');
-  if (!fs.existsSync(cfgPath)) return { cfgPath, skipped: true };
-  const backupPath = path.join(dataDir, 'claude-settings.pre-tra.json.bak');
-  backupOnce(cfgPath, backupPath);
+  const parsed = readJsonConfigStrict(cfgPath);
+  if (!parsed.exists) return { cfgPath, skipped: true };
   const proxyUrl = `http://127.0.0.1:${port}/anthropic`;
-  const nextObj = patchClaudeTranslate(jsonRead(cfgPath, {}), proxyUrl);
+  const nextObj = patchClaudeTranslate(parsed.data, proxyUrl);
+  recordInstallBackup(dataDir, 'claude', {
+    targetPath: cfgPath,
+    snapshotName: 'claude-settings.json',
+    rawContent: parsed.raw,
+    before: { ANTHROPIC_BASE_URL: parsed.data?.env?.ANTHROPIC_BASE_URL ?? null },
+    installed: { ANTHROPIC_BASE_URL: proxyUrl },
+    legacyMirrorPath: path.join(dataDir, 'claude-settings.pre-tra.json.bak')
+  });
   writeJSON(cfgPath, nextObj);
   return { cfgPath, proxyUrl, skipped: false };
 }
 
 function uninstallClaudeClient({ dataDir, claudeHome }) {
   const cfgPath = path.join(claudeHome, 'settings.json');
-  if (!fs.existsSync(cfgPath)) return { cfgPath, existed: false };
-  const backupPath = path.join(dataDir, 'claude-settings.pre-tra.json.bak');
-  const baseline = fs.existsSync(backupPath) ? jsonRead(backupPath, null) : null;
-  const restored = stripClaudeTranslate(jsonRead(cfgPath, {}), baseline);
+  const parsed = readJsonConfigStrict(cfgPath);
+  if (!parsed.exists) return { cfgPath, existed: false, changed: false };
+  const baseInfo = readBaselineForClient(dataDir, 'claude', {
+    snapshotName: 'claude-settings.json',
+    legacyPaths: [path.join(dataDir, 'claude-settings.pre-tra.json.bak')]
+  });
+  const installedUrl = baseInfo.entry?.installed?.ANTHROPIC_BASE_URL || null;
+  if (!hasManagedClaudeTranslate(parsed.data, installedUrl)) {
+    return { cfgPath, existed: true, changed: false };
+  }
+  let baseline = null;
+  if (baseInfo.path) {
+    baseline = readJsonConfigStrict(baseInfo.path).data;
+  }
+  backupOnce(cfgPath, path.join(dataDir, 'claude-settings.pre-uninstall.json.bak'));
+  const restored = stripClaudeTranslate(parsed.data, baseline, installedUrl);
   writeJSON(cfgPath, restored);
-  return { cfgPath, existed: true };
+  return { cfgPath, existed: true, changed: true };
 }
 
 function installKimiClient({ dataDir, kimiHome, port }) {
   const cfgPath = path.join(kimiHome, 'config.toml');
   if (!fs.existsSync(cfgPath)) return { cfgPath, skipped: true };
-  const backupPath = path.join(dataDir, 'kimi-config.pre-tra.toml.bak');
-  backupOnce(cfgPath, backupPath);
-  const patched = patchKimiTranslate(fs.readFileSync(cfgPath, 'utf8'), port);
-  fs.writeFileSync(cfgPath, patched, 'utf8');
+  const raw = fs.readFileSync(cfgPath, 'utf8');
+  const patched = patchKimiTranslate(raw, port);
+  recordInstallBackup(dataDir, 'kimi', {
+    targetPath: cfgPath,
+    snapshotName: 'kimi-config.toml',
+    rawContent: raw,
+    installed: { port },
+    legacyMirrorPath: path.join(dataDir, 'kimi-config.pre-tra.toml.bak')
+  });
+  atomicWrite(cfgPath, patched);
   return { cfgPath, skipped: false };
 }
 
 function uninstallKimiClient({ kimiHome }) {
   const cfgPath = path.join(kimiHome, 'config.toml');
-  if (!fs.existsSync(cfgPath)) return { cfgPath, existed: false };
-  const restored = stripKimiTranslate(fs.readFileSync(cfgPath, 'utf8'));
-  fs.writeFileSync(cfgPath, restored, 'utf8');
-  return { cfgPath, existed: true };
+  if (!fs.existsSync(cfgPath)) return { cfgPath, existed: false, changed: false };
+  const raw = fs.readFileSync(cfgPath, 'utf8');
+  const restored = stripKimiTranslate(raw);
+  if (restored === raw) return { cfgPath, existed: true, changed: false };
+  atomicWrite(cfgPath, restored);
+  return { cfgPath, existed: true, changed: true };
 }
 
 function installOpenCodeClient({ dataDir, openCodeHome, port }) {
   const cfgPath = path.join(openCodeHome, 'opencode.json');
-  if (!fs.existsSync(cfgPath)) return { cfgPath, skipped: true };
-  const backupPath = path.join(dataDir, 'opencode.pre-tra.json.bak');
-  backupOnce(cfgPath, backupPath);
-  const nextObj = patchOpenCodeTranslate(jsonRead(cfgPath, {}), port);
+  const parsed = readJsonConfigStrict(cfgPath);
+  if (!parsed.exists) return { cfgPath, skipped: true };
+  const nextObj = patchOpenCodeTranslate(parsed.data, port);
+  recordInstallBackup(dataDir, 'opencode', {
+    targetPath: cfgPath,
+    snapshotName: 'opencode.json',
+    rawContent: parsed.raw,
+    installed: { port },
+    legacyMirrorPath: path.join(dataDir, 'opencode.pre-tra.json.bak')
+  });
   writeJSON(cfgPath, nextObj);
   return { cfgPath, skipped: false };
 }
 
-function uninstallOpenCodeClient({ openCodeHome }) {
+function uninstallOpenCodeClient({ dataDir, openCodeHome }) {
   const cfgPath = path.join(openCodeHome, 'opencode.json');
-  if (!fs.existsSync(cfgPath)) return { cfgPath, existed: false };
-  const restored = stripOpenCodeTranslate(jsonRead(cfgPath, {}));
+  const parsed = readJsonConfigStrict(cfgPath);
+  if (!parsed.exists) return { cfgPath, existed: false, changed: false };
+  if (!hasManagedOpenCodeTranslate(parsed.data)) {
+    return { cfgPath, existed: true, changed: false };
+  }
+  if (dataDir) {
+    backupOnce(cfgPath, path.join(dataDir, 'opencode.pre-uninstall.json.bak'));
+  }
+  const restored = stripOpenCodeTranslate(parsed.data);
   writeJSON(cfgPath, restored);
-  return { cfgPath, existed: true };
+  return { cfgPath, existed: true, changed: true };
 }
 
 function installAutostart({ port, dataDir }) {
@@ -353,22 +438,157 @@ async function main() {
     return;
   }
 
-  if (cmd === 'stop') {
-    const pidFile = path.join(dataDir, 'server.pid');
-    if (!fs.existsSync(pidFile)) {
-      console.log('TRA Translator daemon is not running (no server.pid).');
-      return;
-    }
-    const pid = Number(fs.readFileSync(pidFile, 'utf8').trim());
-    if (Number.isInteger(pid) && pid > 0) {
-      try {
-        process.kill(pid);
-        console.log(`Stopped TRA Translator daemon (PID ${pid}).`);
-      } catch (err) {
-        console.log(`Could not stop PID ${pid}: ${err.message}`);
+function inspectProcessIdentity(pid) {
+  try {
+    if (process.platform === 'win32') {
+      const ps = [
+        "$ErrorActionPreference = 'Stop'",
+        `$p = Get-CimInstance Win32_Process -Filter "ProcessId=${pid}"`,
+        'if (-not $p) { Write-Output "NOT_FOUND"; exit 0 }',
+        'ConvertTo-Json -InputObject @{ pid = [int]$p.ProcessId; name = [string]$p.Name; commandLine = [string]$p.CommandLine; creationDate = if ($p.CreationDate) { $p.CreationDate.ToUniversalTime().ToString("o") } else { $null } } -Compress'
+      ].join('; ');
+      const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], {
+        encoding: 'utf8',
+        windowsHide: true,
+        timeout: 5000
+      });
+      if (r.error || r.status !== 0) {
+        return { state: 'error', error: r.error?.message || (r.stderr || r.stdout || 'inspect failed').trim() };
       }
+      const txt = String(r.stdout || '').trim();
+      if (!txt || txt === 'NOT_FOUND') return { state: 'not_found' };
+      return { state: 'found', info: JSON.parse(txt) };
     }
-    fs.rmSync(pidFile, { force: true });
+    const r = spawnSync('ps', ['-p', String(pid), '-o', 'comm=,args='], {
+      encoding: 'utf8',
+      timeout: 5000
+    });
+    if (r.error) return { state: 'error', error: r.error.message };
+    const txt = String(r.stdout || '').trim();
+    if (r.status !== 0 || !txt) return { state: 'not_found' };
+    const [name, ...rest] = txt.split(/\s+/);
+    return { state: 'found', info: { pid, name, commandLine: rest.join(' ') || txt, creationDate: null } };
+  } catch (err) {
+    return { state: 'error', error: err.message };
+  }
+}
+
+function isVerifiedTraDaemonProcess(info, { gatewayInfo, dataDir }) {
+  if (!info) return false;
+  const name = String(info.name || '').toLowerCase();
+  const cmd = String(info.commandLine || '');
+  if (!/^node(?:\.exe)?$/i.test(name) && !/\bnode(?:\.exe)?\b/i.test(cmd)) return false;
+  if (!/(?:^|[\s"'\\/])server\.mjs(?:$|[\s"'])/i.test(cmd)) return false;
+  if (gatewayInfo?.scriptPath) {
+    const normCmd = cmd.replace(/\\/g, '/').toLowerCase();
+    const normScript = String(gatewayInfo.scriptPath).replace(/\\/g, '/').toLowerCase();
+    if (!normCmd.includes(normScript) && !normCmd.includes('server.mjs')) return false;
+  }
+  if (dataDir && /--data-dir/i.test(cmd)) {
+    const normCmd = cmd.replace(/\\/g, '/').toLowerCase();
+    const normDataDir = path.resolve(dataDir).replace(/\\/g, '/').toLowerCase();
+    if (!normCmd.includes(normDataDir)) return false;
+  }
+  if (gatewayInfo?.startedAt && info.creationDate) {
+    const startedMs = Date.parse(gatewayInfo.startedAt);
+    const createdMs = Date.parse(info.creationDate);
+    if (Number.isFinite(startedMs) && Number.isFinite(createdMs) && Math.abs(startedMs - createdMs) > 120000) {
+      return false;
+    }
+  }
+  return true;
+}
+
+async function stopDaemonSafely({ dataDir, port }) {
+  const pidFile = path.join(dataDir, 'server.pid');
+  const infoFile = path.join(dataDir, 'gateway.json');
+  const gatewayInfo = jsonRead(infoFile, null);
+  const hasPidFile = fs.existsSync(pidFile);
+  if (!hasPidFile && !gatewayInfo) {
+    return { stopped: false, reason: 'not_running', message: 'TRA Translator daemon is not running (no server.pid).' };
+  }
+
+  // 1. Prefer authenticated graceful shutdown over HTTP
+  const gwPort = Number(gatewayInfo?.port || port);
+  if (gatewayInfo?.adminToken && Number.isInteger(gwPort) && gwPort > 0) {
+    try {
+      const headers = {
+        'content-type': 'application/json',
+        host: `127.0.0.1:${gwPort}`,
+        'x-tra-bridge-token': String(gatewayInfo.adminToken)
+      };
+      if (gatewayInfo.instanceId) headers['x-tra-instance-id'] = String(gatewayInfo.instanceId);
+      const r = await fetch(`http://127.0.0.1:${gwPort}/api/shutdown`, {
+        method: 'POST',
+        headers,
+        signal: AbortSignal.timeout(2500)
+      });
+      if (r.ok) {
+        const body = await r.json().catch(() => null);
+        if (body?.ok) {
+          if (hasPidFile) {
+            try { fs.rmSync(pidFile, { force: true }); } catch {}
+          }
+          return { stopped: true, method: 'graceful_http', pid: body.pid ?? gatewayInfo.pid ?? null, message: `Stopped TRA Translator daemon gracefully (PID ${body.pid ?? gatewayInfo.pid ?? 'unknown'}).` };
+        }
+      }
+    } catch {}
+  }
+
+  // 2. Fallback termination ONLY after verifying PID ownership & identity
+  const pidRaw = hasPidFile ? fs.readFileSync(pidFile, 'utf8').trim() : String(gatewayInfo?.pid || '');
+  const pid = Number(pidRaw);
+  if (!Number.isInteger(pid) || pid <= 0) {
+    return { stopped: false, reason: 'invalid_pid', uncertain: true, message: `Invalid server.pid content; kept ${pidFile} for inspection.` };
+  }
+  if (gatewayInfo?.pid && Number(gatewayInfo.pid) !== pid) {
+    return { stopped: false, reason: 'pid_mismatch', uncertain: true, message: `server.pid (${pid}) does not match gateway.json (${gatewayInfo.pid}); refusing to signal and preserving diagnostic files.` };
+  }
+
+  const probe = inspectProcessIdentity(pid);
+  if (probe.state === 'not_found') {
+    if (hasPidFile) fs.rmSync(pidFile, { force: true });
+    return { stopped: false, reason: 'stale_pid', message: `Removed stale server.pid (PID ${pid} is no longer running).` };
+  }
+  if (probe.state !== 'found') {
+    return { stopped: false, reason: 'unverifiable', uncertain: true, message: `Refused to terminate PID ${pid}: unable to verify process identity (${probe.error}). Preserved server.pid.` };
+  }
+  if (!isVerifiedTraDaemonProcess(probe.info, { gatewayInfo, dataDir })) {
+    return { stopped: false, reason: 'reused_pid', uncertain: true, message: `Refused to terminate PID ${pid}: running process (${probe.info?.name || 'unknown'}) does not match TRA Translator daemon. Preserved server.pid.` };
+  }
+
+  try {
+    process.kill(pid);
+    if (hasPidFile) fs.rmSync(pidFile, { force: true });
+    return { stopped: true, method: 'verified_signal', pid, message: `Stopped verified TRA Translator daemon (PID ${pid}).` };
+  } catch (err) {
+    return { stopped: false, reason: 'kill_failed', uncertain: true, message: `Could not stop verified PID ${pid}: ${err.message}. Preserved server.pid.` };
+  }
+}
+
+function captureSnapshotState(filePath) {
+  if (!fs.existsSync(filePath)) return { path: filePath, existed: false, isDir: false, content: null };
+  const stat = fs.statSync(filePath);
+  if (stat.isDirectory()) return { path: filePath, existed: true, isDir: true, content: null };
+  return { path: filePath, existed: true, isDir: false, content: fs.readFileSync(filePath) };
+}
+
+function restoreSnapshotState(snap) {
+  if (!snap) return;
+  if (!snap.existed) {
+    if (fs.existsSync(snap.path)) fs.rmSync(snap.path, { recursive: true, force: true });
+    return;
+  }
+  if (!snap.isDir && snap.content !== null) {
+    fs.mkdirSync(path.dirname(snap.path), { recursive: true });
+    atomicWrite(snap.path, snap.content);
+  }
+}
+
+  if (cmd === 'stop') {
+    const res = await stopDaemonSafely({ dataDir, port });
+    console.log(res.message);
+    if (res.uncertain) process.exitCode = 1;
     return;
   }
 
@@ -388,7 +608,79 @@ async function main() {
 
   if (cmd === 'clear-cache') {
     clearGlobalTranslationCache(dataDir);
-    console.log(`Cleared global translation cache in ${dataDir}`);
+    const gw = jsonRead(path.join(dataDir, 'gateway.json'), null);
+    if (gw?.port && gw?.adminToken) {
+      try {
+        await fetch(`http://127.0.0.1:${gw.port}/api/bridge/action`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            host: `127.0.0.1:${gw.port}`,
+            'x-tra-bridge-token': String(gw.adminToken)
+          },
+          body: JSON.stringify({ action: 'clearTranslationCache', payload: {} }),
+          signal: AbortSignal.timeout(1500)
+        });
+      } catch {}
+    }
+    console.log(`Cleared global translation cache in ${dataDir} (conversation history retained separately)`);
+    return;
+  }
+
+  if (cmd === 'hotkey-start') {
+    if (process.platform !== 'win32') {
+      console.error('Global hotkey tray helper (scripts/TranslateHotkey.ps1) is Windows-only.');
+      process.exitCode = 1;
+      return;
+    }
+    const hotkeyScript = path.join(traRoot, 'scripts', 'TranslateHotkey.ps1');
+    if (!fs.existsSync(hotkeyScript)) {
+      console.error(`Hotkey script not found: ${hotkeyScript}`);
+      process.exitCode = 1;
+      return;
+    }
+    await ensureDaemonStarted({ port, dataDir });
+    const child = spawn(
+      'powershell.exe',
+      [
+        '-STA',
+        '-NoProfile',
+        '-NonInteractive',
+        '-WindowStyle',
+        'Hidden',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-File',
+        hotkeyScript,
+        '-DataDir',
+        dataDir,
+        '-DefaultPort',
+        String(port)
+      ],
+      { cwd: traRoot, detached: true, windowsHide: true, stdio: 'ignore' }
+    );
+    child.unref();
+    console.log(`Started AgentLingua Hotkey Tray (PID ${child.pid || 'detached'}) — Ctrl+Alt+E (Native->EN), Ctrl+Alt+R (EN->Native).`);
+    return;
+  }
+
+  if (cmd === 'hotkey-stop') {
+    if (process.platform !== 'win32') return;
+    const stopFile = path.join(dataDir, 'hotkey.stop');
+    try { fs.writeFileSync(stopFile, String(Date.now()), 'utf8'); } catch {}
+    const psEsc = s => String(s).replace(/'/g, "''");
+    const normDataDir = path.resolve(dataDir);
+    const cmdStr =
+      `$targetDir = '${psEsc(normDataDir)}'; ` +
+      "Get-CimInstance Win32_Process -Filter \"Name='powershell.exe'\" | " +
+      "Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like '*-File*TranslateHotkey.ps1*' -and $_.CommandLine -like ('*' + $targetDir + '*') } | " +
+      'ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }';
+    execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmdStr], {
+      windowsHide: true,
+      stdio: 'ignore'
+    });
+    try { fs.rmSync(stopFile, { force: true }); } catch {}
+    console.log('Stopped AgentLingua Hotkey Tray helper (if running).');
     return;
   }
 
@@ -499,7 +791,13 @@ async function main() {
 
   if (cmd === 'uninstall-claude') {
     const res = uninstallClaudeClient({ dataDir, claudeHome });
-    console.log(res.existed ? `Restored Claude settings at ${res.cfgPath}` : 'No ~/.claude/settings.json found.');
+    if (!res.existed) {
+      console.log('No ~/.claude/settings.json found.');
+    } else if (!res.changed) {
+      console.log(`No TRA-managed Claude setting found in ${res.cfgPath}; file left untouched.`);
+    } else {
+      console.log(`Restored Claude settings at ${res.cfgPath}`);
+    }
     return;
   }
 
@@ -522,8 +820,14 @@ async function main() {
   }
 
   if (cmd === 'uninstall-opencode') {
-    const res = uninstallOpenCodeClient({ openCodeHome });
-    console.log(res.existed ? `Restored OpenCode config at ${res.cfgPath}` : 'No ~/.config/opencode/opencode.json found.');
+    const res = uninstallOpenCodeClient({ dataDir, openCodeHome });
+    if (!res.existed) {
+      console.log('No ~/.config/opencode/opencode.json found.');
+    } else if (!res.changed) {
+      console.log(`No TRA-managed OpenCode provider found in ${res.cfgPath}; file left untouched.`);
+    } else {
+      console.log(`Restored OpenCode config at ${res.cfgPath}`);
+    }
     return;
   }
 
@@ -540,49 +844,140 @@ async function main() {
   }
 
   if (cmd === 'install-all') {
-    createTranslatorBridge({ bridgeDir: dataDir, codexHome });
-    const agyRes = installAntigravityPlugin({
-      pluginsRoot: path.join(geminiDir, 'config', 'plugins'),
-      sourceRoot: traRoot,
-      dataDir,
-      geminiDir,
-      exposeMcpTools: Boolean(flags['with-mcp'])
-    });
-    const codexRes = installCodexClient({ dataDir, codexHome, port, force: Boolean(flags.force) });
-    const grokRes = installGrokClient({ dataDir, grokHome, port });
-    const claudeRes = installClaudeClient({ dataDir, claudeHome, port });
-    const kimiRes = installKimiClient({ dataDir, kimiHome, port });
-    const openCodeRes = installOpenCodeClient({ dataDir, openCodeHome, port });
-    const autostartRes = installAutostart({ port, dataDir });
-    console.log(
-      JSON.stringify(
-        {
-          antigravity: agyRes,
-          codex: codexRes,
-          grok: grokRes,
-          claude: claudeRes,
-          kimi: kimiRes,
-          openCode: openCodeRes,
-          autostart: autostartRes
-        },
-        null,
-        2
-      )
-    );
-    return;
+    // Phase 1: Pre-flight validation across all selected destinations before writing anything
+    const gatewayUrl = `http://127.0.0.1:${port}/v1`;
+    const codexCfgPath = path.join(codexHome, 'config.toml');
+    if (fs.existsSync(codexCfgPath)) {
+      const currentCodex = fs.readFileSync(codexCfgPath, 'utf8');
+      patchCodexTranslate(
+        currentCodex,
+        translateBridgeConfig(gatewayUrl),
+        Boolean(flags.force),
+        [gatewayUrl, 'http://127.0.0.1:3210/v1', 'http://localhost:3210/v1']
+      );
+    }
+    const claudeCfgPath = path.join(claudeHome, 'settings.json');
+    if (fs.existsSync(claudeCfgPath)) readJsonConfigStrict(claudeCfgPath);
+    const openCodeCfgPath = path.join(openCodeHome, 'opencode.json');
+    if (fs.existsSync(openCodeCfgPath)) readJsonConfigStrict(openCodeCfgPath);
+    const grokCfgPath = path.join(grokHome, 'config.toml');
+    if (fs.existsSync(grokCfgPath)) fs.readFileSync(grokCfgPath, 'utf8');
+    const kimiCfgPath = path.join(kimiHome, 'config.toml');
+    if (fs.existsSync(kimiCfgPath)) fs.readFileSync(kimiCfgPath, 'utf8');
+
+    // Phase 2: Journal snapshots & commit transactionally
+    const pluginsRoot = path.join(geminiDir, 'config', 'plugins');
+    const pluginDir = path.join(pluginsRoot, 'tra-translator');
+    const pluginDirExisted = fs.existsSync(pluginDir);
+    const pluginBackupTmp = pluginDirExisted ? path.join(dataDir, `.install-rollback-plugin-${Date.now()}`) : null;
+    if (pluginDirExisted) fs.cpSync(pluginDir, pluginBackupTmp, { recursive: true });
+
+    const rollbackActions = [];
+    const journalFile = p => {
+      const snap = captureSnapshotState(p);
+      rollbackActions.push(() => restoreSnapshotState(snap));
+    };
+
+    try {
+      journalFile(path.join(geminiDir, 'GEMINI.md'));
+      rollbackActions.push(() => {
+        if (pluginDirExisted && pluginBackupTmp && fs.existsSync(pluginBackupTmp)) {
+          fs.rmSync(pluginDir, { recursive: true, force: true });
+          fs.cpSync(pluginBackupTmp, pluginDir, { recursive: true });
+        } else if (!pluginDirExisted) {
+          fs.rmSync(pluginDir, { recursive: true, force: true });
+        }
+      });
+
+      createTranslatorBridge({ bridgeDir: dataDir, codexHome });
+      const agyRes = installAntigravityPlugin({
+        pluginsRoot,
+        sourceRoot: traRoot,
+        dataDir,
+        geminiDir,
+        exposeMcpTools: Boolean(flags['with-mcp'])
+      });
+
+      journalFile(codexCfgPath);
+      const codexRes = installCodexClient({ dataDir, codexHome, port, force: Boolean(flags.force) });
+
+      journalFile(grokCfgPath);
+      journalFile(path.join(grokHome, 'models_cache.json'));
+      const grokRes = installGrokClient({ dataDir, grokHome, port });
+
+      journalFile(claudeCfgPath);
+      const claudeRes = installClaudeClient({ dataDir, claudeHome, port });
+
+      journalFile(kimiCfgPath);
+      const kimiRes = installKimiClient({ dataDir, kimiHome, port });
+
+      journalFile(openCodeCfgPath);
+      const openCodeRes = installOpenCodeClient({ dataDir, openCodeHome, port });
+
+      journalFile(startupCmdPath());
+      const autostartRes = installAutostart({ port, dataDir });
+
+      if (pluginBackupTmp && fs.existsSync(pluginBackupTmp)) {
+        fs.rmSync(pluginBackupTmp, { recursive: true, force: true });
+      }
+      console.log(
+        JSON.stringify(
+          {
+            antigravity: agyRes,
+            codex: codexRes,
+            grok: grokRes,
+            claude: claudeRes,
+            kimi: kimiRes,
+            openCode: openCodeRes,
+            autostart: autostartRes
+          },
+          null,
+          2
+        )
+      );
+      return;
+    } catch (err) {
+      const rollbackErrors = [];
+      for (let i = rollbackActions.length - 1; i >= 0; i--) {
+        try {
+          rollbackActions[i]();
+        } catch (rbErr) {
+          rollbackErrors.push(rbErr.message);
+        }
+      }
+      if (pluginBackupTmp && fs.existsSync(pluginBackupTmp)) {
+        try { fs.rmSync(pluginBackupTmp, { recursive: true, force: true }); } catch {}
+      }
+      if (rollbackErrors.length > 0) {
+        throw new Error(`${err.message} (rollback warnings: ${rollbackErrors.join('; ')})`);
+      }
+      throw err;
+    }
   }
 
   if (cmd === 'uninstall-all') {
-    const agyRes = uninstallAntigravityPlugin({
-      pluginsRoot: path.join(geminiDir, 'config', 'plugins'),
-      geminiDir
-    });
-    const codexRes = uninstallCodexClient({ dataDir, codexHome, port });
-    const grokRes = uninstallGrokClient({ dataDir, grokHome });
-    const claudeRes = uninstallClaudeClient({ dataDir, claudeHome });
-    const kimiRes = uninstallKimiClient({ kimiHome });
-    const openCodeRes = uninstallOpenCodeClient({ openCodeHome });
-    const autostartRes = uninstallAutostart();
+    const errors = [];
+    const runStep = (name, fn) => {
+      try {
+        return fn();
+      } catch (err) {
+        errors.push({ step: name, error: err.message });
+        return { error: err.message, skipped: true };
+      }
+    };
+    const agyRes = runStep('antigravity', () =>
+      uninstallAntigravityPlugin({
+        pluginsRoot: path.join(geminiDir, 'config', 'plugins'),
+        geminiDir
+      })
+    );
+    const codexRes = runStep('codex', () => uninstallCodexClient({ dataDir, codexHome, port }));
+    const grokRes = runStep('grok', () => uninstallGrokClient({ dataDir, grokHome }));
+    const claudeRes = runStep('claude', () => uninstallClaudeClient({ dataDir, claudeHome }));
+    const kimiRes = runStep('kimi', () => uninstallKimiClient({ kimiHome }));
+    const openCodeRes = runStep('openCode', () => uninstallOpenCodeClient({ dataDir, openCodeHome }));
+    const autostartRes = runStep('autostart', () => uninstallAutostart());
+    if (errors.length > 0) process.exitCode = 1;
     console.log(
       JSON.stringify(
         {
@@ -592,7 +987,8 @@ async function main() {
           claude: claudeRes,
           kimi: kimiRes,
           openCode: openCodeRes,
-          autostart: autostartRes
+          autostart: autostartRes,
+          ...(errors.length > 0 ? { errors } : {})
         },
         null,
         2
@@ -697,9 +1093,13 @@ async function main() {
             targetLanguage: settings.targetLanguage,
             showIndicators: settings.showIndicators,
             enableCascade: settings.enableCascade !== false,
-            hasCustomApiKey: Boolean(settings.customApiKey || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY),
-            hasCustomApiKey2: Boolean(settings.customApiKey2 || settings.providerKeys?.['google-ai-2']),
-            googleAiModelStats: getGoogleAiModelStats()
+            autoFallback: settings.autoFallback === true,
+            hasCustomApiKey: hasStoredCustomApiKey(settings),
+            hasCustomApiKey2: hasStoredBackupApiKey(settings),
+            codexBackendReady: liveHealth?.codexBackendReady ?? false,
+            cacheStats: liveHealth?.cacheStats || getGlobalTranslationCacheStats(dataDir),
+            effectiveRoute: liveHealth?.effectiveRoute || null,
+            googleAiModelStats: liveHealth?.googleAiModelStats || getGoogleAiModelStats()
           },
           antigravityNativeCdp: liveHealth?.nativeCdp || null,
           antigravityDirectAuth: {

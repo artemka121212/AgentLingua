@@ -82,15 +82,25 @@ export const PROVIDER_PRESETS = [
     kind: 'chat_completions',
     baseUrl: 'https://api.groq.com/openai/v1',
     requiresKey: true,
-    recommended: true,
-    descRu: 'Сверхбыстрый инференс открытых моделей с авто-ротацией (GPT-OSS-120B/20B, Qwen3.8).',
-    descEn: 'Ultra-fast inference with automatic fast-model rotation (GPT-OSS-120B/20B, Qwen3.8).',
+    descRu: 'Сверхбыстрый инференс открытых моделей с авто-ротацией (Qwen 3.8 27B, GPT-OSS 120B/20B; на Free Tier 100 RPD / 8k TPM — отлично работает в связке с Google AI).',
+    descEn: 'Ultra-fast open-model inference with auto-rotation (Qwen 3.8 27B, GPT-OSS 120B/20B; Free Tier has 100 RPD / 8k TPM — pairs best with Google AI failover).',
     keyPlaceholder: 'gsk_...',
     curatedModels: [
+      { id: 'qwen/qwen3.8-27b', name: 'Qwen 3.8 27B (Groq)', context: 131072, owned_by: 'groq' },
       { id: 'openai/gpt-oss-120b', name: 'GPT-OSS 120B (Groq)', context: 131072, owned_by: 'groq' },
-      { id: 'openai/gpt-oss-20b', name: 'GPT-OSS 20B (Groq)', context: 131072, owned_by: 'groq' },
-      { id: 'qwen/qwen3.8-27b', name: 'Qwen 3.8 27B (Groq)', context: 131072, owned_by: 'groq' }
+      { id: 'openai/gpt-oss-20b', name: 'GPT-OSS 20B (Groq)', context: 131072, owned_by: 'groq' }
     ]
+  },
+  {
+    id: 'numes',
+    category: 'api',
+    name: 'Numes AI',
+    kind: 'chat_completions',
+    baseUrl: 'https://api.numes.ai/api/v1',
+    requiresKey: true,
+    descRu: 'OpenAI-совместимый шлюз Numes AI (включая бесплатный DeepSeek).',
+    descEn: 'OpenAI-compatible Numes AI gateway (including free DeepSeek).',
+    keyPlaceholder: 'sk-...'
   },
   {
     id: 'custom_openai',
@@ -162,7 +172,7 @@ export const PROVIDER_PRESETS = [
     kind: 'codex_backend',
     baseUrl: 'https://chatgpt.com/backend-api/codex/responses',
     requiresKey: false,
-    descRu: 'Прямой вызов Codex Backend (`gpt-6-luna`) через `~/.codex/auth.json` без API-ключа (также Tier-3 страховка каскада).',
+    descRu: 'Прямой вызов Codex Backend (`gpt-6-luna`) через `~/.codex/auth.json` без API-ключа (также финальная Tier-3 страховка каскада).',
     descEn: 'Direct Codex Backend (`gpt-6-luna`) via `~/.codex/auth.json` with zero API key (also serves as Tier-3 cascade safety net).',
     curatedModels: [
       { id: 'gpt-6-luna', name: 'GPT-6 Luna (Codex Backend)', context: 400000, owned_by: 'openai-codex' },
@@ -563,6 +573,6 @@ export function recommendBestModels(models = [], { kind = '', baseUrl = '', live
     return a.id.localeCompare(b.id);
   });
 
-  const best = candidates.find(c => !c.disqualified) || candidates[0] || null;
+  const best = candidates.find(c => !c.disqualified) || null;
   return { best, candidates };
 }

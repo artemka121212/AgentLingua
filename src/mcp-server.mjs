@@ -1,6 +1,7 @@
 import path from 'node:path';
 import readline from 'node:readline';
 import { createTranslatorBridge, defaultBridgeDataDir } from './bridge.mjs';
+import { sanitizePublicTranslatorSettings } from './core/translator.mjs';
 
 function parseCliDataDir(argv) {
   for (let i = 0; i < argv.length; i++) {
@@ -63,8 +64,8 @@ const TOOLS = [
 
 async function handleCall(name, args = {}) {
   if (name === 'translator_status') return await bridge.dispatchAction('status', {});
-  if (name === 'translator_toggle') return await bridge.dispatchAction('toggle', { enabled: Boolean(args.enabled) });
-  if (name === 'translator_configure') return await bridge.dispatchAction('configure', args);
+  if (name === 'translator_toggle') return sanitizePublicTranslatorSettings(await bridge.dispatchAction('toggle', { enabled: Boolean(args.enabled) }));
+  if (name === 'translator_configure') return sanitizePublicTranslatorSettings(await bridge.dispatchAction('configure', args));
   if (name === 'translator_translate') {
     return await bridge.dispatchAction('translateText', {
       text: String(args.text || ''),
@@ -76,6 +77,9 @@ async function handleCall(name, args = {}) {
 }
 
 const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+rl.on('close', () => {
+  try { bridge.close?.(); } catch {}
+});
 rl.on('line', async line => {
   const trimmed = line.trim();
   if (!trimmed) return;
@@ -96,7 +100,7 @@ rl.on('line', async line => {
       reply({
         protocolVersion: '2024-11-05',
         capabilities: { tools: {} },
-        serverInfo: { name: 'tra-translator', version: '1.1.0' }
+        serverInfo: { name: 'tra-translator', version: '1.3.0' }
       });
       return;
     }

@@ -1889,3 +1889,130 @@ footer {
   font-size: 11.5px;
   white-space: nowrap;
 }
+.failover-box {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #17191d;
+  border: 1px solid #2b3038;
+}
+.failover-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.failover-sub {
+  font-size: 11.5px;
+  margin-top: 2px;
+}
+.failover-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.failover-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #1f2228;
+  border: 1px solid #2e333c;
+  font-size: 12px;
+}
+.failover-row.primary {
+  border-color: #2c6d4e;
+  background: #172720;
+}
+.failover-row.cooldown {
+  border-color: #7c4d19;
+  background: #271f16;
+}
+.failover-role {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #2b303a;
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+.failover-row.primary .failover-role {
+  background: #194d35;
+  color: #4aca89;
+}
+.failover-main {
+  min-width: 0;
+}
+.failover-main strong {
+  display: block;
+  color: #f3f4f6;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.failover-main span {
+  display: block;
+  font-size: 11px;
+  color: var(--tra-muted);
+}
+.failover-pill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.failover-pill.healthy {
+  background: #133929;
+  color: #4aca89;
+  border: 1px solid #236347;
+}
+.failover-pill.ready {
+  background: #242830;
+  color: #cbd5e1;
+  border: 1px solid #3a404d;
+}
+.failover-pill.cooldown {
+  background: #3d2810;
+  color: #fbbf24;
+  border: 1px solid #784f18;
+}
+.failover-actions {
+  display: flex;
+  gap: 4px;
+}
+.failover-actions button,
+.small-btn {
+  padding: 4px 8px;
+  font-size: 11.5px;
+  border-radius: 6px;
+}
+.failover-add-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  align-items: center;
+}
+.failover-add-row select,
+.failover-add-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.failover-backup-row {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #2b3038;
+}
+.failover-backup-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: #cbd5e1;
+}

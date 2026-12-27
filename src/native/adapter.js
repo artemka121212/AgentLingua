@@ -486,6 +486,15 @@
     if (signal?.aborted) throw Error('Translation cancelled.');
     const translated = typeof result === 'string' ? result : result?.text;
     if (typeof translated !== 'string' || !translated.trim()) throw Error('Translator returned an empty response. Submission blocked.');
+    if (direction === 'input') {
+      const proseOnly = translated
+        .replace(/```[\s\S]*?```/g, ' ')
+        .replace(/`[^`\r\n]+`/g, ' ')
+        .replace(/https?:\/\/[^\s<>)"'`]+/gi, ' ');
+      if (/[а-яёіїєґўәғқңөұүһ\u0370-\u03ff\u0530-\u058f\u0590-\u05ff\u0600-\u06ff\u0900-\u09ff\u0e00-\u0e7f\u10a0-\u10ff\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/i.test(proseOnly)) {
+        throw Error('Translator returned non-English prose. Submission blocked; draft retained for retry.');
+      }
+    }
     if (result?.receipt && translated !== value) onReceipt?.(result.receipt);
     return { text: translated, partialFallback: Boolean(result?.partialFallback), pending: Boolean(result?.pending) };
   };

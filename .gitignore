@@ -4,13 +4,16 @@ node_modules/
 *.pid
 *.bak
 *.dpapi
+*.enc
 .env
 .env.*
 antigravity-auth.json
 bridge-token.json
 gateway.json
+install-backups.json
 token-economics.json
 translation-cache.json
+translation-cache.meta.json
 translator-state.json
 translator.json
 native-history.json

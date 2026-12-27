@@ -162,8 +162,9 @@ export function buildCloudCodeEnvelope({
   };
 }
 
-export function parseCloudCodeSseText(rawSseText) {
+export function parseCloudCodeSseResult(rawSseText) {
   const chunks = [];
+  let usage = null;
   const normalized = String(rawSseText || '').replace(/\r\n/g, '\n');
   for (const line of normalized.split('\n')) {
     if (!line.startsWith('data:')) continue;
@@ -176,6 +177,7 @@ export function parseCloudCodeSseText(rawSseText) {
       continue;
     }
     const resp = parsed?.response || parsed;
+    if (resp?.usageMetadata) usage = resp.usageMetadata;
     const candidates = Array.isArray(resp?.candidates) ? resp.candidates : [];
     for (const cand of candidates) {
       const parts = Array.isArray(cand?.content?.parts) ? cand.content.parts : [];
@@ -187,7 +189,11 @@ export function parseCloudCodeSseText(rawSseText) {
       }
     }
   }
-  return chunks.join('');
+  return { text: chunks.join(''), usage };
+}
+
+export function parseCloudCodeSseText(rawSseText) {
+  return parseCloudCodeSseResult(rawSseText).text;
 }
 
 export async function discoverAntigravityProjectId({
@@ -301,7 +307,8 @@ export async function callAntigravityDirect({
   timeoutMs = 120000,
   fetchImpl = fetch,
   signal,
-  authOverride = null
+  authOverride = null,
+  returnMeta = false
 }) {
   const combinedSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs);
   let creds = authOverride || (await getValidAntigravityCredentials({ dataDir, fetchImpl, signal: combinedSignal }));
@@ -326,6 +333,7 @@ export async function callAntigravityDirect({
 
   let lastStatus = 500;
   let lastErrorText = '';
+  let lastHeaders = null;
   for (const baseUrl of ANTIGRAVITY_RUNTIME_BASE_URLS) {
     let res = await sendAttempt(baseUrl, creds);
     if (res.status === 401 && creds.refreshToken && !authOverride) {
@@ -336,14 +344,17 @@ export async function callAntigravityDirect({
       const contentType = res.headers.get('content-type') || '';
       const rawBody = await res.text();
       if (contentType.includes('text/event-stream') || /^\s*data:/m.test(rawBody)) {
-        return parseCloudCodeSseText(rawBody);
+        const parsedRes = parseCloudCodeSseResult(rawBody);
+        return returnMeta ? { text: parsedRes.text, usage: parsedRes.usage, headers: res.headers } : parsedRes.text;
       }
       const json = JSON.parse(rawBody);
       const resp = json?.response || json;
       const parts = resp?.candidates?.[0]?.content?.parts || [];
-      return parts.filter(p => p?.thought !== true && typeof p?.text === 'string').map(p => p.text).join('');
+      const text = parts.filter(p => p?.thought !== true && typeof p?.text === 'string').map(p => p.text).join('');
+      return returnMeta ? { text, usage: resp?.usageMetadata || null, headers: res.headers } : text;
     }
     lastStatus = res.status;
+    lastHeaders = res.headers;
     lastErrorText = await res.text().catch(() => '');
     if (res.status === 400 || res.status === 403 || res.status === 404) {
       break;
@@ -351,6 +362,8 @@ export async function callAntigravityDirect({
   }
   const err = new Error(`translator_http_${lastStatus}${lastErrorText ? ': ' + lastErrorText.slice(0, 200) : ''}`);
   err.status = lastStatus;
+  err.headers = lastHeaders;
+  err.errorBody = lastErrorText.slice(0, 500);
   throw err;
 }
 

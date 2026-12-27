@@ -11,7 +11,7 @@ import {
   uninstallAntigravityPlugin,
   antigravityPluginStatus
 } from '../src/core/antigravity.mjs';
-import { translateText, protect, restore, saveTranslatorSettings } from '../src/core/translator.mjs';
+import { translateText, protect, restore, readTranslatorSettings, saveTranslatorSettings } from '../src/core/translator.mjs';
 import { normalizeURL } from '../src/core/lib.mjs';
 
 test('TRA standalone bridge translates Codex /v1/responses via Antigravity Direct 3.5 Lite, enforces neutrality, and fails closed', async () => {
@@ -298,6 +298,69 @@ test('Google AI API (google_ai) translates via generativelanguage.googleapis.com
     assert.equal(hookRes.text, 'Check system status');
     assert.ok(hookRouteUrl.includes('/v1beta/models/gemini-3.1-flash-lite:streamGenerateContent?alt=sse'));
     assert.ok(!hookRouteUrl.includes('/v1beta/v1/'));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('translateText fails over across priority fallbackRoutes on HTTP 429', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tra-fallback-test-'));
+  try {
+    const saved = saveTranslatorSettings(tmp, {
+      enabled: true,
+      connectionId: 'conn_groq',
+      model: 'openai/gpt-oss-20b',
+      fallbackRoutes: [
+        { connectionId: 'conn_groq', model: 'qwen/qwen3.8-27b', effort: '' },
+        { connectionId: 'conn_google', model: 'gemini-3.1-flash-lite', effort: 'none' }
+      ]
+    });
+    assert.equal(saved.fallbackRoutes.length, 2);
+    const reloaded = readTranslatorSettings(tmp);
+    assert.equal(reloaded.fallbackRoutes[1].model, 'gemini-3.1-flash-lite');
+
+    const attempts = [];
+    const res = await translateText({
+      text: 'Hello world',
+      targetLanguage: 'ru',
+      connection: { id: 'conn_groq', kind: 'chat_completions', baseURL: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-20b' },
+      apiKey: 'gsk_test',
+      model: 'openai/gpt-oss-20b',
+      fallbackRoutes: [
+        {
+          connection: { id: 'conn_groq', kind: 'chat_completions', baseURL: 'https://api.groq.com/openai/v1', model: 'qwen/qwen3.8-27b' },
+          apiKey: 'gsk_test',
+          model: 'qwen/qwen3.8-27b',
+          effort: ''
+        },
+        {
+          connection: { id: 'conn_google', kind: 'google_ai', baseURL: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-3.1-flash-lite' },
+          apiKey: 'AIzaTest',
+          model: 'gemini-3.1-flash-lite',
+          effort: 'none'
+        }
+      ],
+      fetchImpl: async (url, init = {}) => {
+        const body = JSON.parse(String(init.body || '{}'));
+        attempts.push({ url: String(url), model: body.model || '' });
+        if (attempts.length === 1) {
+          return new Response('rate limited', { status: 429 });
+        }
+        return new Response(
+          JSON.stringify({
+            choices: [{ message: { content: JSON.stringify({ sourceLanguage: 'en', parts: ['Привет мир'] }) } }]
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        );
+      }
+    });
+    assert.equal(res.translated, true);
+    assert.equal(res.text, 'Привет мир');
+    assert.equal(res.model, 'qwen/qwen3.8-27b');
+    assert.deepEqual(
+      attempts.map(a => a.model),
+      ['openai/gpt-oss-20b', 'qwen/qwen3.8-27b']
+    );
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

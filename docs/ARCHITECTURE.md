@@ -34,32 +34,39 @@ Before sending text to the translator model, `protect()` (`src/core/translator.m
 ## 3. Client Architectures: Multi-Client HTTP Proxy vs. Google Antigravity
 
 ### A. HTTP-Proxied Clients (`src/bridge.mjs`)
-- **ChatGPT / Codex Desktop & CLI (`/v1/responses`):** Full input translation, cached EN assistant restoration, SSE/JSON reply translation, `request_user_input` question localization, and Orca Swarm dispatch preservation.
+- **ChatGPT / Codex Desktop & CLI (`0.180+`, `/v1/responses`):**
+  - Full input translation (`RU → EN`), **surgical line-level system-context sanitization** (preserves 99%+ of English `AGENTS.md` / `<skills_instructions>` byte-for-byte for 95% OpenAI Prompt Cache hits), and 1:1 cached EN assistant restoration.
+  - **Progressive pipelined SSE reply translation:** translates completed top-level paragraphs in parallel while upstream OpenAI is still streaming, emits incremental `output_text.delta` events with continuous 4s keepalives, suppresses footer badges on intermediate `phase: "commentary"` bubbles, and caches the full combined EN ↔ Native pair for Turn 2 Prompt Cache restoration.
+  - **Shared Quota-Aware Failover (`src/core/route-health.mjs`):** inspects HTTP `Retry-After`, Groq/OpenAI `x-ratelimit-reset-*` / `x-ratelimit-remaining-*`, and RPD/TPM error bodies to place exhausted routes into automatic cooldown and switch immediately (`0 ms` retry penalty) to the next healthy backup provider across `fallbackRoutes`.
+  - Localizes `request_user_input` questions, preserves Orca Swarm dispatches, and returns `426 Upgrade Required` on WebSocket upgrade probes for instant HTTP SSE fallback.
 - **Grok CLI (`/grok/v1` + `/xai/v1`):** Rewrites `/models` `base_url`, handles both array and string `body.input`.
 - **Anthropic Claude Code (`/anthropic/v1/messages`):** Preserves thinking blocks + cryptographic `signature` deltas, translates `text` and `AskUserQuestion` payloads.
 - **Kimi Code & OpenCode (`/upstream/<host>/...`):** Proxies OpenAI-compatible Chat Completions streams while keeping reasoning blocks untouched.
 
-### B. Google Antigravity (IDE, 2.0, `agy`) — Native CDP (`cdp_native`) + Hooks
-Antigravity runs inference natively via Google rather than through a local `/v1/responses` `base_url`. Integration uses two complementary mechanisms (`plugins/tra-translator/` + `src/native/`):
+### B. Google Antigravity (IDE, 2.0, `agy`) — Hooks (`native`, default) & Native CDP (`cdp_native`)
+Antigravity runs inference natively via Google rather than through a local `/v1/responses` `base_url`. Integration supports three modes via `install-antigravity --mode <native|translate|cdp_native>` (`plugins/tra-translator/` + `src/native/`):
 
-1. **Native CDP Mode (`antigravityOutputMode`: `"cdp_native"`, default)**:
+1. **Hook + Sidecar Modes (`antigravityOutputMode`: `"native"` default, or `"translate"`)**:
+   - Files written: `plugins/tra-translator/plugin.json`, `hooks.json` (`SessionStart`, `PreInvocation`, `PreToolUse`, `PostInvocation`), `rules/AGENTS.md`, managed `~/.gemini/GEMINI.md` block, and `sidecars/tra_dashboard/*`.
+   - `PreInvocation` injects `[ENGLISH PROMPT SUMMARY]`, `PreToolUse` localizes `ask_question`, and in `"translate"` mode `tra_dashboard` (`SIDECAR_UI_ENTRYPOINT_AUX_PANE`) mirrors `PLANNER_RESPONSE` in the target language without polluting the LLM's context window.
+2. **Native CDP Mode (`antigravityOutputMode`: `"cdp_native"`, opt-in via `--mode cdp_native`)**:
+   - Files written: `plugins/tra-translator/plugin.json`, `hooks.json` (`SessionStart` only), and `sidecars/tra_dashboard/*` (`rules/AGENTS.md` and the managed `~/.gemini/GEMINI.md` block are removed for zero context leak).
    - On `SessionStart`, `src/agy-hook.mjs` starts `src/server.mjs` (`127.0.0.1:24131`) and triggers `nativeReconcile` (`antigravityAutoAttach: true`).
    - `src/native/cdp.mjs` reads `DevToolsActivePort` (Antigravity launched with `--remote-debugging-port=0`), and `src/native/attach.mjs` verifies runtime compatibility (`__JETSKI_LS_CLIENT_DECORATOR__`, `sendUserCascadeMessage`, `streamAgentStateUpdates`, `StepSchema` codec), injects `bootstrap.mjs` + `footers.js` + `adapter.js`, and binds `__AGT_BINDING__` so only text crosses between the renderer and Node.
-   - **In-place translation:** `adapter.js` intercepts outgoing `sendUserCascadeMessage` (`Native → EN` via `gemini-3.1-flash-lite`) while displaying your original native text from `NativeHistoryIndex`, and translates incoming `plannerResponse`, `notifyUser`, and `askQuestion` steps (`EN → Native`) in-place via `handleDisplayBatch` + `__AGT_PUSH__` (`CdpPushBatcher`), guarded by `TranslatorCircuitBreaker` and `FailureCooldownCache`.
-2. **Legacy Hook + Sidecar Modes (`"native"` / `"translate"`)**:
-   - `PreInvocation` injects `[ENGLISH PROMPT SUMMARY]`, `PreToolUse` localizes `ask_question`, and `tra_dashboard` (`SIDECAR_UI_ENTRYPOINT_AUX_PANE`) optionally mirrors `PLANNER_RESPONSE` in Russian (`"translate"` mode) without polluting the LLM's context window.
+   - **In-place translation:** `adapter.js` intercepts outgoing `sendUserCascadeMessage` (`Native → EN`) while displaying your original native text from `NativeHistoryIndex`, and translates incoming `plannerResponse`, `notifyUser`, and `askQuestion` steps (`EN → Native`) in-place via `handleDisplayBatch` + `__AGT_PUSH__` (`CdpPushBatcher`), guarded by `TranslatorCircuitBreaker` and `FailureCooldownCache`.
 
 ---
 
-## 4. 3-Tier Reliability Cascade, 30-Day Cache & Backends
+## 4. Quota-Aware Failover Cascade, 30-Day Cache & Backends
 
-- **3-Tier Failover Cascade (`src/core/translator.mjs`, `src/bridge.mjs`):**
-  1. **Tier 1 (Primary Provider + Pool Rotation):** Groq rotates fast models (`openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`); Google AI rotates fast non-thinking Gemini models across all configured API keys with EWMA latency demotion and per-`(key, model)` HTTP 429/5xx cooldowns.
-  2. **Tier 2 (Google AI Free-Key Pool):** Automatic fallback to any saved non-cooled Google AI keys (`providerKeys`, `customApiKey2`, `GEMINI_API_KEY`) if the primary provider suffers rate limits or outages.
-  3. **Tier 3 (Codex Backend `gpt-6-luna`):** Final zero-key safety net via `chatgpt.com/backend-api/codex/responses` using `~/.codex/auth.json` (`effort: "none"`).
-- **30-Day Persistent Global Cache & In-Flight Deduplication:** `translation-cache.json` stores up to 3,000 LRU entries across all threads (0 ms / 0 tokens on repeated prose), while `inFlightTranslations` deduplicates concurrent identical requests.
-- **Direct Antigravity Cloud Code OAuth & Custom Endpoints:** `src/core/antigravity-direct.mjs` authenticates independently with Google OAuth2 PKCE (`<tra-root>/.local/antigravity-auth.json`), and any OpenAI/OmniRoute/Anthropic provider can be stored encrypted via DPAPI (`Credential.ps1`) or AES-256-GCM.
-- **`/raw/*` Bypass:** Prefixing any proxy route with `/raw` (e.g., `/raw/v1/responses`) or sending `x-agentlingua-bypass: 1` forwards requests verbatim without translation.
+- **Unified Multi-Tier Failover (`src/core/route-health.mjs`, `src/core/translator.mjs`, `src/bridge.mjs`):**
+  1. **Primary + Pool Rotation:** Header-aware `RouteHealthManager` tracks `Retry-After`, Groq/OpenAI `x-ratelimit-*`, proactive 0-remaining cooldowns, Google `retryDelay`, EWMA latency demotion, and slow-model filtering across multi-key Google AI (`apiKeys`) and fast Groq pools (`qwen/qwen3.8-27b`, `openai/gpt-oss-120b`, `openai/gpt-oss-20b`).
+  2. **Explicit `fallbackRoutes` (+ opt-in `autoFallback`):** User-ordered multi-provider chain configured directly in the Dashboard UI (`0 ms` skip over cooling routes; automatic addition of extra saved providers is opt-in via `autoFallback: true`).
+  3. **Tier-2 Google AI Pool Cascade:** Automatic fallback to any healthy Google AI keys (DPAPI/AES encrypted or env) when the primary provider suffers rate limits or outages.
+  4. **Tier-3 Codex Backend (`gpt-6-luna`, Zero Key):** Final safety net via `chatgpt.com/backend-api/codex/responses` using `~/.codex/auth.json` (`effort: "none"`, escalating to `"low"` on validation retry).
+- **Debounced 30-Day Persistent Global Cache & In-Flight Deduplication:** `translation-cache.json` stores up to 3,000 validated LRU entries (`<= 24 KB` each) with debounced burst flushes (`0 ms` / `0 tokens` on repeated prose), while `inFlightTranslations` deduplicates concurrent identical calls.
+- **Direct Antigravity Cloud Code OAuth & Encrypted Custom Endpoints:** `src/core/antigravity-direct.mjs` authenticates via Google OAuth2 PKCE, and provider/backup keys are stored encrypted via Windows DPAPI (`Credential.ps1`) or AES-256-GCM.
+- **`/raw/*` Bypass & Smart `codex_exec` Guard:** Prefixing any proxy route with `/raw` (e.g., `/raw/v1/responses`), passing `x-agentlingua-bypass: 1`, `originator: orca_*`, or pure-English headless `codex exec` runs forwards verbatim without translation, while human non-English `codex exec` prompts still translate cleanly.
 
 ---
 

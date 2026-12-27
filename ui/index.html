@@ -141,9 +141,49 @@
           <div class="button-row">
             <button id="dash-apply-translator" class="primary" data-i18n="dash.btnSaveSettings">Save Translator Settings</button>
             <button id="dash-test-translator" class="secondary" data-i18n="dash.btnTestTranslation">⚡ Test Translation (Probe Model)</button>
+            <button id="dash-test-codex" class="secondary" data-i18n="dash.btnTestCodex">🧪 Test Codex Failover</button>
             <button id="dash-open-providers" type="button" class="secondary accent-btn" data-i18n="dash.btnOpenProviders">🔌 Провайдеры и подбор модели</button>
           </div>
           <p id="dash-probe-result" class="muted" style="margin-top:10px;margin-bottom:0;"></p>
+
+          <div id="failover-health-box" class="failover-box">
+            <div class="failover-head">
+              <div>
+                <strong data-i18n="dash.failoverTitle">🛡 Failover Chain, 3-Tier Cascade &amp; Live Route Health</strong>
+                <div id="failover-effective-sub" class="muted failover-sub"></div>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                <span id="failover-cache-pill" class="failover-pill ready">Cache: 0</span>
+                <span id="failover-tier3-pill" class="failover-pill ready">Tier-3 Luna</span>
+                <button id="dash-clear-cache" type="button" class="secondary small-btn" data-i18n="dash.btnClearCache" title="Clears the 30-day translation cache only; conversation &amp; native history are kept separately.">🗑 Clear 30d Cache</button>
+                <button id="dash-reset-health" type="button" class="secondary small-btn" data-i18n="dash.btnResetHealth">↻ Reset Cooldowns</button>
+              </div>
+            </div>
+            <label class="toggle" style="margin:6px 0 6px 0;">
+              <input id="translator-enable-cascade" type="checkbox" checked />
+              <span data-i18n="dash.enableCascadeLabel">3-Tier Safety Cascade (Fallback Chain → Google AI Pool → Zero-Key Codex GPT-6 Luna)</span>
+            </label>
+            <label class="toggle" style="margin:0 0 10px 0;">
+              <input id="translator-auto-fallback" type="checkbox" />
+              <span data-i18n="dash.autoFallbackLabel">Allow Auto-Fallback to Other Configured Providers (opt-in)</span>
+            </label>
+            <div id="failover-route-list" class="failover-list"></div>
+            <div class="failover-add-row">
+              <select id="failover-add-select" aria-label="Add fallback route"></select>
+              <button id="dash-add-fallback" type="button" class="secondary small-btn" data-i18n="dash.btnAddFallback">＋ Add Fallback</button>
+            </div>
+            <div class="failover-backup-row">
+              <div class="failover-backup-head">
+                <span data-i18n="dash.backupGoogleKeyLabel">🔑 Backup Google AI Key (Multi-Key Rotation · DPAPI Encrypted)</span>
+                <span id="failover-backup-key-status" class="failover-pill ready">Not set</span>
+              </div>
+              <div class="failover-add-row" style="margin-top:6px;">
+                <input id="failover-backup-key-input" type="password" autocomplete="off" data-i18n-placeholder="dash.backupGoogleKeyPlaceholder" placeholder="AIza... (optional 2nd Google AI key for instant 429 rotation)" />
+                <button id="dash-save-backup-key" type="button" class="secondary small-btn" data-i18n="dash.btnSaveBackupKey">Save Key</button>
+                <button id="dash-clear-backup-key" type="button" class="quiet small-btn" data-i18n="dash.btnClearBackupKey">Clear</button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="editor translator-card">

@@ -239,44 +239,226 @@ export function patchCodexTranslate(original, generated, managed = false, knownG
   return generated.trim() + (body ? '\n' + body + '\n' : '\n');
 }
 
+export function isTraClaudeProxyUrl(url) {
+  return /^http:\/\/(?:127\.0\.0\.1|localhost):\d+\/anthropic\/?$/i.test(String(url || '').trim());
+}
+
+export function isTraGrokProxyUrl(url) {
+  const cleaned = String(url || '').trim().replace(/^["']|["']$/g, '');
+  return /^http:\/\/(?:127\.0\.0\.1|localhost):\d+\/grok\/v1\/?$/i.test(cleaned);
+}
+
+export function hasManagedClaudeTranslate(settingsObj, installedUrl = null) {
+  const url = String(settingsObj?.env?.ANTHROPIC_BASE_URL || '').trim();
+  if (!url) return false;
+  if (installedUrl && url.replace(/\/+$/, '') === String(installedUrl).trim().replace(/\/+$/, '')) return true;
+  return isTraClaudeProxyUrl(url);
+}
+
+export function hasManagedOpenCodeTranslate(jsonObj) {
+  for (const prov of Object.values(jsonObj?.provider || {})) {
+    const url = prov?.options?.baseURL;
+    if (typeof url === 'string' && /^http:\/\/(?:127\.0\.0\.1|localhost):\d+\/upstream\/[^/\s]+/i.test(url.trim())) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function readJsonConfigStrict(filePath) {
+  if (!fs.existsSync(filePath)) {
+    return { exists: false, data: null, raw: null };
+  }
+  let raw;
+  try {
+    raw = fs.readFileSync(filePath, 'utf8');
+  } catch (err) {
+    throw new Error(`Failed to read JSON config at ${filePath}: ${err.message}`);
+  }
+  const cleaned = raw.replace(/^\uFEFF/, '');
+  if (!cleaned.trim() || cleaned.includes('\0')) {
+    throw new Error(`Refusing to modify ${filePath}: file is empty or contains NUL bytes. Original file left untouched.`);
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch (err) {
+    throw new Error(`Refusing to modify ${filePath}: invalid strict JSON (${err.message}). Original file left untouched.`);
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error(`Refusing to modify ${filePath}: top-level JSON value must be an object. Original file left untouched.`);
+  }
+  return { exists: true, data: parsed, raw };
+}
+
+export function preTraBackupDir(dataDir) {
+  return path.join(dataDir, 'pre-tra-backups');
+}
+
+export function readInstallBackupManifest(dataDir) {
+  const manifestPath = path.join(dataDir, 'install-backups.json');
+  const data = jsonRead(manifestPath, null);
+  if (data && typeof data === 'object' && data.clients && typeof data.clients === 'object') {
+    return data;
+  }
+  return { version: 1, clients: {} };
+}
+
+export function recordInstallBackup(dataDir, clientKey, {
+  targetPath,
+  snapshotName,
+  rawContent,
+  before = null,
+  installed = null,
+  legacyMirrorPath = null
+}) {
+  const backupDir = preTraBackupDir(dataDir);
+  fs.mkdirSync(backupDir, { recursive: true });
+  const snapshotPath = path.join(backupDir, snapshotName);
+  const manifestPath = path.join(dataDir, 'install-backups.json');
+  const manifest = readInstallBackupManifest(dataDir);
+  const existing = manifest.clients[clientKey];
+
+  if (!existing && typeof rawContent === 'string' && !fs.existsSync(snapshotPath)) {
+    atomicWrite(snapshotPath, rawContent);
+  }
+  if (legacyMirrorPath && typeof rawContent === 'string' && !fs.existsSync(legacyMirrorPath)) {
+    atomicWrite(legacyMirrorPath, rawContent);
+  }
+
+  manifest.clients[clientKey] = {
+    targetPath: path.resolve(targetPath),
+    snapshotName,
+    snapshotPath,
+    backedUpAt: existing?.backedUpAt || new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    before: existing?.before ?? before,
+    installed
+  };
+  writeJSON(manifestPath, manifest);
+  return { snapshotPath, manifestPath, entry: manifest.clients[clientKey] };
+}
+
+export function readBaselineForClient(dataDir, clientKey, { snapshotName = null, legacyPaths = [] } = {}) {
+  const manifest = readInstallBackupManifest(dataDir);
+  const entry = manifest.clients?.[clientKey] || null;
+  const candidates = [];
+  if (entry?.snapshotPath) candidates.push(entry.snapshotPath);
+  if (snapshotName) candidates.push(path.join(preTraBackupDir(dataDir), snapshotName));
+  for (const lp of legacyPaths) {
+    if (lp) candidates.push(lp);
+  }
+  for (const candidate of candidates) {
+    if (candidate && fs.existsSync(candidate)) {
+      return {
+        raw: fs.readFileSync(candidate, 'utf8'),
+        path: candidate,
+        entry
+      };
+    }
+  }
+  return { raw: null, path: null, entry };
+}
+
+function extractCodexBaselineDetails(baselineConfig, knownGatewayUrls = []) {
+  const text = String(baselineConfig || '').replace(/\0+/g, '');
+  if (!text.trim() || hasCodexTranslateBridge(text, knownGatewayUrls)) {
+    return {
+      openaiBaseUrl: null,
+      omniModelProvider: null,
+      omniModelCatalog: null,
+      omniSections: []
+    };
+  }
+  const lines = text.split(/\r?\n/);
+  let inRoot = true;
+  let openaiBaseUrl = null;
+  let omniModelProvider = null;
+  let omniModelCatalog = null;
+  let capturingOmni = false;
+  const omniSections = [];
+
+  for (const line of lines) {
+    if (/^\s*\[/.test(line)) {
+      inRoot = false;
+      capturingOmni = /^\s*\[model_providers\.omniroute_bridge(?:\]|\.)/.test(line);
+      if (capturingOmni) omniSections.push(line);
+      continue;
+    }
+    if (capturingOmni) {
+      omniSections.push(line);
+      continue;
+    }
+    if (inRoot) {
+      const m = /^\s*([A-Za-z_]+)\s*=\s*(.+)$/.exec(line);
+      if (!m) continue;
+      const key = m[1];
+      const val = m[2].trim();
+      if (key === 'openai_base_url') openaiBaseUrl = val;
+      if (key === 'model_provider' && /omniroute_bridge/.test(val)) omniModelProvider = line;
+      if (key === 'model_catalog_json' && /omniroute/i.test(val)) omniModelCatalog = line;
+    }
+  }
+  while (omniSections.length > 0 && !omniSections[omniSections.length - 1].trim()) {
+    omniSections.pop();
+  }
+  return { openaiBaseUrl, omniModelProvider, omniModelCatalog, omniSections };
+}
+
 export function stripCodexTranslate(original, baselineConfig = '', knownGatewayUrls = []) {
   original = String(original || '').replace(/\0+/g, '');
   baselineConfig = String(baselineConfig || '').replace(/\0+/g, '');
   const isCRLF = original.includes('\r\n') || baselineConfig.includes('\r\n');
   const eol = isCRLF ? '\r\n' : '\n';
 
-  let fallbackOpenaiBaseUrl = null;
-  if (baselineConfig) {
-    const rootPart = baselineConfig.split(/^\s*\[/m)[0];
-    if (!hasCodexTranslateBridge(baselineConfig, knownGatewayUrls)) {
-      fallbackOpenaiBaseUrl = /^\s*openai_base_url\s*=\s*(.+)$/m.exec(rootPart)?.[1]?.trim() ?? null;
-    }
-  }
+  const baselineDetails = extractCodexBaselineDetails(baselineConfig, knownGatewayUrls);
+  const fallbackOpenaiBaseUrl = baselineDetails.openaiBaseUrl;
 
-  const isOurBridge = hasCodexTranslateBridge(original, knownGatewayUrls);
   const lines = original.split(/\r?\n/);
   let inRoot = true;
   const kept = [];
   let baseUrlRestored = false;
+  let removedTraManaged = false;
+  let hasRootModelProvider = false;
+  let hasRootModelCatalog = false;
+  let hasOmniSection = false;
 
   for (const line of lines) {
-    if (line.trim() === '# Generated by codex-translate') continue;
+    if (line.trim() === '# Generated by codex-translate') {
+      continue;
+    }
     if (/^\s*\[/.test(line)) {
-      if (inRoot && fallbackOpenaiBaseUrl && !baseUrlRestored) {
-        kept.push('openai_base_url = ' + fallbackOpenaiBaseUrl);
-        baseUrlRestored = true;
+      if (inRoot && removedTraManaged) {
+        if (fallbackOpenaiBaseUrl && !baseUrlRestored) {
+          kept.push('openai_base_url = ' + fallbackOpenaiBaseUrl);
+          baseUrlRestored = true;
+        }
+        if (baselineDetails.omniModelProvider && !hasRootModelProvider) {
+          kept.push(baselineDetails.omniModelProvider);
+          hasRootModelProvider = true;
+        }
+        if (baselineDetails.omniModelCatalog && !hasRootModelCatalog) {
+          kept.push(baselineDetails.omniModelCatalog);
+          hasRootModelCatalog = true;
+        }
       }
       inRoot = false;
+      if (/^\s*\[model_providers\.omniroute_bridge(?:\]|\.)/.test(line)) {
+        hasOmniSection = true;
+      }
     }
     if (inRoot) {
       const key = /^\s*([A-Za-z_]+)\s*=/.exec(line)?.[1];
+      if (key === 'model_provider') hasRootModelProvider = true;
+      if (key === 'model_catalog_json') hasRootModelCatalog = true;
       if (key === 'openai_base_url') {
         const lineUrl = /^\s*openai_base_url\s*=\s*["']([^"']+)["']/.exec(line)?.[1]?.trim() ?? '';
-        if (!isOurBridge && !isOwnTranslateBridgeUrl(lineUrl, knownGatewayUrls) && !fallbackOpenaiBaseUrl) {
+        if (!isOwnTranslateBridgeUrl(lineUrl, knownGatewayUrls)) {
           kept.push(line);
           baseUrlRestored = true;
           continue;
         }
+        removedTraManaged = true;
         if (fallbackOpenaiBaseUrl && !baseUrlRestored) {
           kept.push('openai_base_url = ' + fallbackOpenaiBaseUrl);
           baseUrlRestored = true;
@@ -287,11 +469,35 @@ export function stripCodexTranslate(original, baselineConfig = '', knownGatewayU
     kept.push(line);
   }
 
-  if (fallbackOpenaiBaseUrl && !baseUrlRestored) {
-    kept.unshift('openai_base_url = ' + fallbackOpenaiBaseUrl);
+  if (removedTraManaged) {
+    const rootInserts = [];
+    if (fallbackOpenaiBaseUrl && !baseUrlRestored) {
+      rootInserts.push('openai_base_url = ' + fallbackOpenaiBaseUrl);
+    }
+    if (baselineDetails.omniModelProvider && !hasRootModelProvider) {
+      rootInserts.push(baselineDetails.omniModelProvider);
+    }
+    if (baselineDetails.omniModelCatalog && !hasRootModelCatalog) {
+      rootInserts.push(baselineDetails.omniModelCatalog);
+    }
+    if (rootInserts.length > 0) {
+      const firstSectionIdx = kept.findIndex(l => /^\s*\[/.test(l));
+      if (firstSectionIdx >= 0) {
+        kept.splice(firstSectionIdx, 0, ...rootInserts);
+      } else {
+        kept.unshift(...rootInserts);
+      }
+    }
+    if (baselineDetails.omniSections.length > 0 && !hasOmniSection) {
+      if (kept.length > 0 && kept[kept.length - 1].trim() !== '') {
+        // Keep tight layout if baseline had tight layout, otherwise preserve section boundary
+      }
+      kept.push(...baselineDetails.omniSections);
+    }
   }
 
-  return kept.join(eol).replace(/(\r?\n){3,}/g, eol + eol).trim() + eol;
+  const trimmed = kept.join(eol).replace(/(\r?\n){3,}/g, eol + eol).trim();
+  return trimmed ? trimmed + eol : eol;
 }
 
 export function patchGrokTranslate(original, grokProxyUrl) {
@@ -340,7 +546,7 @@ export function stripGrokTranslate(original, baselineConfig = '') {
   let baselineUrl = null;
   if (baselineConfig) {
     const m = /\[endpoints\][\s\S]*?^\s*cli_chat_proxy_base_url\s*=\s*(.+)$/im.exec(String(baselineConfig));
-    if (m && !/127\.0\.0\.1|localhost/i.test(m[1])) baselineUrl = m[1].trim();
+    if (m && !isTraGrokProxyUrl(m[1])) baselineUrl = m[1].trim();
   }
 
   const lines = text.split(/\r?\n/);
@@ -397,13 +603,16 @@ export function patchClaudeTranslate(settingsObj, anthropicProxyUrl) {
   return next;
 }
 
-export function stripClaudeTranslate(settingsObj, baselineObj = null) {
+export function stripClaudeTranslate(settingsObj, baselineObj = null, installedUrl = null) {
   const next = settingsObj && typeof settingsObj === 'object' ? structuredClone(settingsObj) : {};
   const baselineUrl = baselineObj?.env?.ANTHROPIC_BASE_URL;
   if (next.env && typeof next.env === 'object') {
-    if (baselineUrl && !/127\.0\.0\.1|localhost/i.test(String(baselineUrl))) {
+    if (!hasManagedClaudeTranslate(next, installedUrl)) {
+      return next;
+    }
+    if (baselineUrl && !isTraClaudeProxyUrl(baselineUrl)) {
       next.env.ANTHROPIC_BASE_URL = baselineUrl;
-    } else if (/127\.0\.0\.1:\d+\/anthropic|localhost:\d+\/anthropic/i.test(String(next.env.ANTHROPIC_BASE_URL || ''))) {
+    } else {
       delete next.env.ANTHROPIC_BASE_URL;
     }
     if (Object.keys(next.env).length === 0 && (!baselineObj || baselineObj.env === undefined)) {
@@ -714,6 +923,23 @@ function readPosixCredential(file) {
     return decrypted.toString('utf8');
   } catch {
     throw Error('Credential helper failed. Reconfigure for this Windows user.');
+  }
+}
+
+export function protectEncryptedSecret(file, plainText) {
+  return protectPosixCredential(file, plainText);
+}
+
+export function readEncryptedSecret(file) {
+  return readPosixCredential(file);
+}
+
+export function isEncryptedSecretFile(file) {
+  if (!file || !fs.existsSync(file)) return false;
+  try {
+    return fs.readFileSync(file, 'utf8').startsWith(AES_CREDENTIAL_PREFIX);
+  } catch {
+    return false;
   }
 }
 

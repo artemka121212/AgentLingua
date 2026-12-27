@@ -11,6 +11,10 @@ import { ProtocolError } from './core/protocol.mjs';
 import {
   readTranslatorSettings,
   saveTranslatorSettings,
+  sanitizePublicTranslatorSettings,
+  readProtectedTranslatorSecret,
+  hasStoredCustomApiKey,
+  hasStoredBackupApiKey,
   readTranslatorState,
   isCompactionRequest,
   isAutoReviewRequest,
@@ -19,7 +23,9 @@ import {
   isInternalHelperRequest,
   isTranslatorSelfCall,
   getGoogleAiModelStats,
+  getGlobalTranslationCacheStats,
   clearGlobalTranslationCache,
+  flushGlobalTranslationCache,
   translateText,
   translateRequestInput,
   translateResponsesSseStream,
@@ -34,6 +40,7 @@ import {
 import { TokenEconomicsEngine, countTokens } from './core/economics.mjs';
 import { executeAntigravityGatewayAction, syncAntigravityOutputRule, defaultGeminiDir } from './core/antigravity.mjs';
 import { readAntigravityAuth, stripAntigravityPrefix } from './core/antigravity-direct.mjs';
+import { getRouteHealthManager } from './core/route-health.mjs';
 import { NativeCdpBridge } from './native/index.mjs';
 import { createDashboardController } from './dashboard.mjs';
 
@@ -165,6 +172,7 @@ export function createTranslatorBridge({
   });
 
   const economics = new TokenEconomicsEngine({ dataDir, codexHome: resolvedCodexHome });
+  const routeHealth = getRouteHealthManager(dataDir);
   const nativeCdp = new NativeCdpBridge({
     dataDir,
     resolveRoute: settings => resolveTranslatorRoute(settings),
@@ -181,6 +189,8 @@ export function createTranslatorBridge({
     adminToken,
     economics,
     nativeBridge: nativeCdp,
+    routeHealth,
+    resolveRoute: settings => resolveTranslatorRoute(settings),
     fetchImpl,
     antigravityDirectModels: ANTIGRAVITY_DIRECT_MODELS,
     defaultPort: DEFAULT_BRIDGE_PORT,
@@ -202,43 +212,56 @@ export function createTranslatorBridge({
   });
   dashboard.bootstrap();
 
-  async function resolveTranslatorRoute(settings = readTranslatorSettings(dataDir)) {
-    const state = dashboard.loadState();
-    const connId = settings.connectionId || state.selected || 'antigravity-direct';
-    const stateConn = state.connections?.[connId] || null;
-    const rawModel = settings.model || stateConn?.model || 'gemini-3.5-flash-lite';
+  function buildSharedBridgeMeta(state, settings) {
     const pKeys = settings?.providerKeys && typeof settings.providerKeys === 'object' ? settings.providerKeys : {};
     const isGoogleKeyFormat = k => /^(?:AIza|AQ\.)/i.test(String(k || '').trim());
     const stateGoogleKeys = Object.values(state.connections || {})
       .filter(c => c?.kind === 'google_ai')
       .map(c => dashboard.resolveConnectionSecret(c, settings))
       .filter(Boolean);
+    const encryptedBackupKey = dashboard.resolveGoogleBackupSecret ? dashboard.resolveGoogleBackupSecret(settings) : '';
+    const googleProvKey = readProtectedTranslatorSecret(settings, 'provider', { connectionId: 'google-ai' });
+    const googleProvKey2 = readProtectedTranslatorSecret(settings, 'provider', { connectionId: 'google-ai-2' });
+    const primaryGoogleCandidate = readProtectedTranslatorSecret(settings, 'primary', {
+      connectionId: settings.legacyKeyConnectionId || settings.connectionId || 'custom-openai',
+      baseUrl: settings.customBaseUrl || ''
+    });
     const googleFallbackKeys = [
-      pKeys['google-ai'],
-      pKeys['google-ai-2'],
       ...stateGoogleKeys,
-      isGoogleKeyFormat(settings.customApiKey) ? settings.customApiKey : '',
-      isGoogleKeyFormat(settings.customApiKey2) ? settings.customApiKey2 : '',
+      encryptedBackupKey,
+      googleProvKey,
+      googleProvKey2,
+      isGoogleKeyFormat(primaryGoogleCandidate) ? primaryGoogleCandidate : '',
       process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || ''
     ]
       .map(k => String(k || '').trim())
       .filter((k, idx, arr) => k && arr.indexOf(k) === idx);
     const isLiveFetch = fetchImpl === fetch;
-    const sharedBridgeMeta = {
-      cacheDataDir: dataDir,
-      codexHome: resolvedCodexHome,
-      enableCascade: settings.enableCascade !== false && !translatorBaseUrl && isLiveFetch,
-      googleFallbackKeys
+    return {
+      isLiveFetch,
+      pKeys,
+      googleFallbackKeys,
+      sharedBridgeMeta: {
+        cacheDataDir: dataDir,
+        codexHome: resolvedCodexHome,
+        enableCascade: settings.enableCascade !== false && !translatorBaseUrl && isLiveFetch,
+        googleFallbackKeys
+      }
     };
+  }
 
+  function resolveSingleTranslatorRoute({ connId, rawModel, effort, state, settings, bridgeMeta = null }) {
+    const stateConn = state.connections?.[connId] || null;
+    const meta = bridgeMeta || buildSharedBridgeMeta(state, settings);
     const resolvedKind = translatorMode || stateConn?.kind || settings.customKind || '';
+
     if (!translatorBaseUrl && (connId === 'codex-backend' || resolvedKind === 'codex_backend')) {
-      const cleanModel = String(settings.model || stateConn?.model || 'gpt-6-luna').trim() || 'gpt-6-luna';
+      const cleanModel = String(rawModel || stateConn?.model || 'gpt-6-luna').trim() || 'gpt-6-luna';
       const baseURL = 'https://chatgpt.com/backend-api/codex/responses';
       return {
         connectionId: connId || 'codex-backend',
         connection: {
-          ...sharedBridgeMeta,
+          ...meta.sharedBridgeMeta,
           id: connId || 'codex-backend',
           name: stateConn?.name || 'Codex Backend (GPT-6 Luna)',
           kind: 'codex_backend',
@@ -282,18 +305,20 @@ export function createTranslatorBridge({
         kind === 'native_cli'
           ? ''
           : (translatorApiKey ??
-              ((stateConn ? dashboard.resolveConnectionSecret(stateConn, settings) : '') ||
-                String(pKeys[connId] || settings.customApiKey || '').trim()));
+              (stateConn
+                ? dashboard.resolveConnectionSecret(stateConn, settings)
+                : (readProtectedTranslatorSecret(settings, 'provider', { connectionId: connId }) ||
+                   readProtectedTranslatorSecret(settings, 'primary', { connectionId: connId, baseUrl: baseURL }))));
       const apiKeys =
         kind === 'google_ai'
-          ? [primaryKey, ...googleFallbackKeys].filter((k, idx, arr) => k && arr.indexOf(k) === idx)
+          ? [primaryKey, ...meta.googleFallbackKeys].filter((k, idx, arr) => k && arr.indexOf(k) === idx)
           : undefined;
       const resolvedKey = kind === 'google_ai' ? (apiKeys?.[0] || primaryKey) : primaryKey;
       const cleanModel = kind === 'google_ai' ? stripAntigravityPrefix(rawModel || 'gemini-3.1-flash-lite') : rawModel;
       return {
         connectionId: connId,
         connection: {
-          ...sharedBridgeMeta,
+          ...meta.sharedBridgeMeta,
           id: connId,
           name: stateConn?.name || (kind === 'google_ai' ? 'Google AI (Gemini API)' : 'Custom OpenAI-Compatible Endpoint'),
           kind,
@@ -301,7 +326,7 @@ export function createTranslatorBridge({
           baseUrl: baseURL,
           model: cleanModel,
           ...(apiKeys ? { apiKeys } : {}),
-          rotateModels: !translatorBaseUrl && settings.rotateModels !== false && isLiveFetch,
+          rotateModels: !translatorBaseUrl && settings.rotateModels !== false && meta.isLiveFetch && !(Array.isArray(settings.fallbackRoutes) && settings.fallbackRoutes.length > 0),
           ...(Array.isArray(settings.rotationModels) && settings.rotationModels.length
             ? { rotationModels: settings.rotationModels }
             : {})
@@ -309,7 +334,7 @@ export function createTranslatorBridge({
         apiKey: resolvedKey,
         ...(apiKeys ? { apiKeys } : {}),
         model: cleanModel,
-        effort: typeof settings.effort === 'string' ? settings.effort : stateConn?.effort || ''
+        effort: typeof effort === 'string' ? effort : stateConn?.effort || ''
       };
     }
 
@@ -317,7 +342,7 @@ export function createTranslatorBridge({
     return {
       connectionId: 'antigravity-direct',
       connection: {
-        ...sharedBridgeMeta,
+        ...meta.sharedBridgeMeta,
         id: 'antigravity-direct',
         name: 'Antigravity Direct (Cloud Code · Zero OmniRoute)',
         kind: 'antigravity_direct',
@@ -329,6 +354,84 @@ export function createTranslatorBridge({
       model: cleanModel,
       effort: 'none'
     };
+  }
+
+  async function resolveTranslatorRoute(settings = readTranslatorSettings(dataDir)) {
+    const state = dashboard.loadState();
+    const bridgeMeta = buildSharedBridgeMeta(state, settings);
+    const connId = settings.connectionId || state.selected || 'antigravity-direct';
+    const stateConn = state.connections?.[connId] || null;
+    const rawModel = settings.model || stateConn?.model || 'gemini-3.5-flash-lite';
+    const primary = resolveSingleTranslatorRoute({
+      connId,
+      rawModel,
+      effort: settings.effort,
+      state,
+      settings,
+      bridgeMeta
+    });
+    const fallbackRoutes = [];
+    const seen = new Set([`${primary.connectionId}:${primary.model}`]);
+    for (const fb of Array.isArray(settings.fallbackRoutes) ? settings.fallbackRoutes : []) {
+      const fbConnId = fb?.connectionId || connId;
+      if (fbConnId !== 'antigravity-direct' && fbConnId !== 'codex-backend' && !state.connections?.[fbConnId]) continue;
+      const fbConn = state.connections?.[fbConnId] || null;
+      const fbModel = fb?.model || fbConn?.model || '';
+      if (!fbModel) continue;
+      const key = `${fbConnId}:${fbModel}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      fallbackRoutes.push(
+        resolveSingleTranslatorRoute({
+          connId: fbConnId,
+          rawModel: fbModel,
+          effort: typeof fb.effort === 'string' ? fb.effort : fbConn?.effort || '',
+          state,
+          settings,
+          bridgeMeta
+        })
+      );
+    }
+    // Opt-in auto-fallback: only append additional configured connections when the user
+    // explicitly opted into BOTH enableCascade and autoFallback.
+    if (settings.autoFallback === true && settings.enableCascade !== false && !translatorBaseUrl) {
+      const auth = readAntigravityAuth(dataDir);
+      const hasAgyAuth = Boolean(auth?.refreshToken || auth?.accessToken || authOverride);
+      const codexAuth = jsonRead(path.join(resolvedCodexHome, 'auth.json'), null);
+      const hasCodexAuth = Boolean(codexAuth?.tokens?.access_token || codexAuth?.OPENAI_API_KEY);
+      for (const [otherId, otherConn] of Object.entries(state.connections || {})) {
+        if (!otherConn || otherId === connId) continue;
+        if (otherConn.kind === 'antigravity_direct' && !hasAgyAuth) continue;
+        if (otherConn.kind === 'codex_backend' && !hasCodexAuth) continue;
+        const otherModel = otherConn.model || otherConn.models?.find(m => m.eligible)?.id || '';
+        if (!otherModel) continue;
+        const otherBase = otherConn.baseURL || otherConn.baseUrl || '';
+        if (otherConn.kind !== 'antigravity_direct' && otherConn.kind !== 'codex_backend' && !otherBase) continue;
+        const key = `${otherId}:${otherModel}`;
+        if (seen.has(key)) continue;
+        const resolved = resolveSingleTranslatorRoute({
+          connId: otherId,
+          rawModel: otherModel,
+          effort: otherConn.effort || '',
+          state,
+          settings,
+          bridgeMeta
+        });
+        const isLocal = /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])/i.test(String(resolved.connection?.baseURL || ''));
+        if (
+          resolved.connection?.kind !== 'antigravity_direct' &&
+          resolved.connection?.kind !== 'codex_backend' &&
+          resolved.connection?.kind !== 'native_cli' &&
+          !isLocal &&
+          !resolved.apiKey
+        ) {
+          continue;
+        }
+        seen.add(key);
+        fallbackRoutes.push(resolved);
+      }
+    }
+    return { ...primary, fallbackRoutes };
   }
 
   function parseProxyRoute(pathname, search = '') {
@@ -486,8 +589,16 @@ export function createTranslatorBridge({
         targetLanguage: settings.targetLanguage,
         showIndicators: Boolean(settings.showIndicators),
         enableCascade: settings.enableCascade !== false,
-        hasCustomApiKey: Boolean(settings.customApiKey || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY),
-        hasCustomApiKey2: Boolean(settings.customApiKey2 || settings.providerKeys?.['google-ai-2']),
+        autoFallback: settings.autoFallback === true,
+        hasCustomApiKey: hasStoredCustomApiKey(settings),
+        hasCustomApiKey2: hasStoredBackupApiKey(settings),
+        codexBackendReady: Boolean(
+          (() => {
+            const c = jsonRead(path.join(resolvedCodexHome, 'auth.json'), null);
+            return c?.tokens?.access_token || c?.OPENAI_API_KEY;
+          })()
+        ),
+        cacheStats: getGlobalTranslationCacheStats(dataDir),
         translatorModelStats: getGoogleAiModelStats(),
         antigravityDirectAuth: Boolean(auth?.refreshToken || auth?.accessToken),
         antigravityEmail: auth?.email || null,
@@ -519,7 +630,7 @@ export function createTranslatorBridge({
       if (saved.enabled && saved.antigravityOutputMode === 'cdp_native' && saved.antigravityAutoAttach !== false) {
         void nativeCdp.reconcile({ startup: false }).catch(() => undefined);
       }
-      return saved;
+      return sanitizePublicTranslatorSettings(saved);
     }
 
     if (action === 'configure') {
@@ -535,7 +646,7 @@ export function createTranslatorBridge({
       if (saved.enabled && saved.antigravityOutputMode === 'cdp_native' && saved.antigravityAutoAttach !== false) {
         void nativeCdp.reconcile({ startup: false }).catch(() => undefined);
       }
-      return saved;
+      return sanitizePublicTranslatorSettings(saved);
     }
 
     if (action === 'translateText') {
@@ -548,8 +659,30 @@ export function createTranslatorBridge({
         apiKeys: route.apiKeys,
         model: route.model,
         effort: route.effort,
+        fallbackRoutes: route.fallbackRoutes || [],
+        dataDir,
+        routeHealth,
         fetchImpl
       });
+    }
+
+    if (action === 'clearTranslationCache') {
+      clearGlobalTranslationCache(dataDir);
+      return { cleared: true, cacheStats: getGlobalTranslationCacheStats(dataDir) };
+    }
+
+    if (action === 'routeHealth') {
+      const route = await resolveTranslatorRoute();
+      const chain = route ? [route, ...(route.fallbackRoutes || [])] : [];
+      return routeHealth.getChainReport(chain);
+    }
+
+    if (action === 'resetRouteHealth') {
+      if (payload?.key) routeHealth.resetRoute(String(payload.key));
+      else routeHealth.resetAll();
+      const route = await resolveTranslatorRoute();
+      const chain = route ? [route, ...(route.fallbackRoutes || [])] : [];
+      return routeHealth.getChainReport(chain);
     }
 
     throw new Error(`Unsupported bridge action: ${action}`);
@@ -573,6 +706,9 @@ export function createTranslatorBridge({
       const settings = readTranslatorSettings(dataDir);
       const state = readTranslatorState(dataDir);
       const auth = readAntigravityAuth(dataDir);
+      const resolvedRoute = await resolveTranslatorRoute(settings).catch(() => null);
+      const healthChain = resolvedRoute ? [resolvedRoute, ...(resolvedRoute.fallbackRoutes || [])] : [];
+      const routeHealthReport = routeHealth.getChainReport(healthChain);
       res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
       res.end(
         JSON.stringify({
@@ -583,6 +719,17 @@ export function createTranslatorBridge({
           antigravityOutputMode: settings.antigravityOutputMode || 'native',
           translatorEnabled: Boolean(settings.enabled),
           activeModel: settings.model || 'gemini-3.5-flash-lite',
+          enableCascade: settings.enableCascade !== false,
+          codexBackendReady: Boolean(
+            (() => {
+              const c = jsonRead(path.join(resolvedCodexHome, 'auth.json'), null);
+              return c?.tokens?.access_token || c?.OPENAI_API_KEY;
+            })()
+          ),
+          cacheStats: getGlobalTranslationCacheStats(dataDir),
+          effectiveRoute: routeHealthReport.effectiveRoute,
+          routeHealth: routeHealthReport.routes,
+          googleAiModelStats: getGoogleAiModelStats(),
           targetLanguage: settings.targetLanguage || 'ru',
           antigravityDirectAuth: Boolean(auth?.refreshToken || auth?.accessToken),
           nativeCdp: nativeCdp.getStatus(),
@@ -755,6 +902,65 @@ export function createTranslatorBridge({
         nativeMetadata?.reasoning_effort ||
         '';
 
+      const turnUsageAcc = {
+        inputTokens: 0,
+        outputTokens: 0,
+        totalTokens: 0,
+        costUsd: 0,
+        callsCount: 0,
+        cacheHits: 0,
+        lastModel: ''
+      };
+      const handleTurnTranslatorUsage = ev => {
+        if (!ev) return;
+        try {
+          if (ev.cached) {
+            turnUsageAcc.cacheHits += 1;
+            economics.recordTranslatorCacheHit?.({
+              model: ev.model || tRoute?.model || '',
+              direction: ev.direction || 'proxy',
+              threadId: ev.threadId || threadId
+            });
+            return;
+          }
+          const rec = economics.recordTranslatorCall({
+            model: ev.model || tRoute?.model || '',
+            connectionId: ev.connectionId || '',
+            inputTokens: ev.inputTokens,
+            outputTokens: ev.outputTokens,
+            usageSource: ev.usageSource || 'api',
+            direction: ev.direction || 'proxy',
+            threadId: ev.threadId || threadId
+          });
+          if (rec) {
+            turnUsageAcc.callsCount += 1;
+            turnUsageAcc.inputTokens += rec.inputTokens;
+            turnUsageAcc.outputTokens += rec.outputTokens;
+            turnUsageAcc.totalTokens += rec.totalTokens;
+            turnUsageAcc.costUsd += rec.costUsd;
+            if (rec.model) turnUsageAcc.lastModel = rec.model;
+          }
+        } catch {}
+      };
+      const resolveTurnRoute = async settingsArg => {
+        const resolved = await resolveTranslatorRoute(settingsArg);
+        if (!resolved) return resolved;
+        return {
+          ...resolved,
+          connection: resolved.connection
+            ? { ...resolved.connection, onUsage: handleTurnTranslatorUsage }
+            : resolved.connection,
+          fallbackRoutes: Array.isArray(resolved.fallbackRoutes)
+            ? resolved.fallbackRoutes.map(fb => ({
+                ...fb,
+                connection: fb.connection
+                  ? { ...fb.connection, onUsage: handleTurnTranslatorUsage }
+                  : fb.connection
+              }))
+            : []
+        };
+      };
+
       const rawRequestBody = shouldTranslateInput && !isHelperOrReview ? structuredClone(body) : null;
       let turnContext = null;
       if (shouldTranslateInput) {
@@ -763,7 +969,7 @@ export function createTranslatorBridge({
             body,
             threadId,
             dataDir,
-            resolveRoute: resolveTranslatorRoute,
+            resolveRoute: resolveTurnRoute,
             fetchImpl,
             signal: controller.signal
           });
@@ -785,41 +991,34 @@ export function createTranslatorBridge({
         }
       }
 
-      const onTurnCompleted = ({ usage, replyEnText, replyNativeText }) => {
+      const onTurnCompleted = ({ usage, replyEnText, replyNativeText, translatorModel }) => {
         try {
-          const enc = economics.getPricing()?.encoding || 'o200k_base';
-          const userTransTokens = turnContext?.currentTurnUserTransTokens || 0;
-          const replyTransTokens =
-            replyEnText && replyNativeText && replyEnText !== replyNativeText
-              ? countTokens(replyEnText, enc) + countTokens(replyNativeText, enc)
-              : 0;
-          const totalTransTok = userTransTokens + replyTransTokens;
-          if (totalTransTok > 0) {
-            economics.recordTranslatorCall({
-              model: tRoute?.model || '',
-              inputTokens: Math.ceil(totalTransTok / 2),
-              outputTokens: Math.floor(totalTransTok / 2),
-              direction: 'proxy',
-              threadId
-            });
-          }
+          const effectiveTranslatorModel = turnUsageAcc.lastModel || translatorModel || tRoute?.model || '';
           economics.recordTurn({
             threadId,
             model: body.model || '',
             reasoningEffort: requestEffort,
-            translatorModel: tRoute?.model || '',
+            translatorModel: effectiveTranslatorModel,
             turnContext,
             apiUsage: usage || null,
             replyEnText,
             replyNativeText,
-            translatorTokens: totalTransTok
+            translatorTokens: turnUsageAcc.totalTokens,
+            translatorInputTokens: turnUsageAcc.inputTokens,
+            translatorOutputTokens: turnUsageAcc.outputTokens,
+            translatorCostOverride: turnUsageAcc.costUsd
           });
         } catch {}
       };
 
       const forwardHeaders = buildForwardHeaders(req.headers);
       forwardHeaders['content-type'] = 'application/json';
-      forwardHeaders.accept = isStreaming ? 'text/event-stream' : 'application/json';
+      forwardHeaders.accept =
+        body.stream === true
+          ? 'text/event-stream'
+          : body.stream === false
+            ? 'application/json'
+            : 'application/json, text/event-stream';
 
       const targetUrl = resolveBaseUpstreamUrl(req, routeInfo);
       const upstreamRes = await fetchImpl(targetUrl, {
@@ -839,25 +1038,26 @@ export function createTranslatorBridge({
         return true;
       }
 
-      const contentType = upstreamRes.headers.get('content-type') || '';
-      const isSse = isStreaming || contentType.includes('text/event-stream');
+      const contentType = String(upstreamRes.headers.get('content-type') || '');
+      const contentTypeLower = contentType.toLowerCase();
+      const isExplicitSse = contentTypeLower.includes('text/event-stream');
+      const isExplicitJson = contentTypeLower.includes('application/json') || contentTypeLower.includes('+json');
       const onHeartbeat = () => {
         if (!res.writableEnded) res.write(heartbeatLine);
       };
 
-      if (!isSse) {
-        const rawRespText = await upstreamRes.text();
-        if (/^\s*(?:event:|data:)/m.test(rawRespText)) {
-          res.writeHead(upstreamRes.status, {
-            'content-type': 'text/event-stream',
-            'cache-control': 'no-cache',
-            connection: 'keep-alive'
-          });
+      const sendSseResponse = async streamSource => {
+        res.writeHead(upstreamRes.status, {
+          'content-type': 'text/event-stream',
+          'cache-control': 'no-cache',
+          connection: 'keep-alive'
+        });
+        try {
           if (shouldTranslateOutput) {
-            await translateSseFn([rawRespText], {
+            await translateSseFn(streamSource, {
               threadId,
               dataDir,
-              resolveRoute: resolveTranslatorRoute,
+              resolveRoute: resolveTurnRoute,
               fetchImpl,
               signal: controller.signal,
               onTurnCompleted,
@@ -873,58 +1073,66 @@ export function createTranslatorBridge({
                 }
               }
             });
+            if (!res.writableEnded) res.end();
+          } else if (Array.isArray(streamSource)) {
+            for (const part of streamSource) {
+              if (!res.writableEnded) res.write(part);
+            }
+            if (!res.writableEnded) res.end();
           } else {
-            res.write(rawRespText);
+            await pipeline(Readable.fromWeb(streamSource), res, { signal: controller.signal });
           }
-          if (!res.writableEnded) res.end();
-          return true;
+        } catch (err) {
+          if (!res.writableEnded) {
+            try {
+              res.destroy(err);
+            } catch {
+              try { res.end(); } catch {}
+            }
+          }
+          throw err;
         }
-        const json = JSON.parse(rawRespText);
-        const finalJson = shouldTranslateOutput
-          ? await translateJsonFn(json, {
-              threadId,
-              dataDir,
-              resolveRoute: resolveTranslatorRoute,
-              fetchImpl,
-              signal: controller.signal,
-              onTurnCompleted
-            })
-          : json;
-        res.writeHead(upstreamRes.status, { 'content-type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify(finalJson));
+        return true;
+      };
+
+      if (isExplicitSse) {
+        return await sendSseResponse(upstreamRes.body);
+      }
+
+      const rawRespText = await upstreamRes.text();
+      if (!isExplicitJson && /^\s*(?:event:|data:)/m.test(rawRespText)) {
+        return await sendSseResponse([rawRespText]);
+      }
+
+      let json;
+      try {
+        if (!rawRespText.trim()) throw new Error('Empty upstream response body');
+        json = JSON.parse(rawRespText);
+      } catch (err) {
+        res.writeHead(502, { 'content-type': 'application/json; charset=utf-8' });
+        res.end(
+          JSON.stringify({
+            error: {
+              message: `Upstream returned an unreadable or empty response (${err.message})`,
+              type: 'invalid_upstream_response'
+            }
+          })
+        );
         return true;
       }
 
-      res.writeHead(upstreamRes.status, {
-        'content-type': 'text/event-stream',
-        'cache-control': 'no-cache',
-        connection: 'keep-alive'
-      });
-
-      if (shouldTranslateOutput) {
-        await translateSseFn(upstreamRes.body, {
-          threadId,
-          dataDir,
-          resolveRoute: resolveTranslatorRoute,
-          fetchImpl,
-          signal: controller.signal,
-          onTurnCompleted,
-          onHeartbeat,
-          writeSse: (typeOrEv, maybeEv) => {
-            if (res.writableEnded) return;
-            if (maybeEv !== undefined) res.write(`event: ${typeOrEv}\ndata: ${JSON.stringify(maybeEv)}\n\n`);
-            else res.write(`event: ${typeOrEv.type}\ndata: ${JSON.stringify(typeOrEv)}\n\n`);
-          },
-          writeChunk: objOrDone => {
-            if (!res.writableEnded) {
-              res.write(`data: ${typeof objOrDone === 'string' ? objOrDone : JSON.stringify(objOrDone)}\n\n`);
-            }
-          }
-        });
-        if (!res.writableEnded) res.end();
-      } else {
-        await pipeline(Readable.fromWeb(upstreamRes.body), res, { signal: controller.signal });
-      }
+      const finalJson = shouldTranslateOutput
+        ? await translateJsonFn(json, {
+            threadId,
+            dataDir,
+            resolveRoute: resolveTurnRoute,
+            fetchImpl,
+            signal: controller.signal,
+            onTurnCompleted
+          })
+        : json;
+      res.writeHead(upstreamRes.status, { 'content-type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify(finalJson));
       return true;
     };
 
@@ -1046,6 +1254,7 @@ export function createTranslatorBridge({
     getSnapshot: dashboard.getSnapshot,
     handleHttpRequest,
     close: () => {
+      flushGlobalTranslationCache(dataDir);
       nativeCdp.close();
       dashboard.close();
     }

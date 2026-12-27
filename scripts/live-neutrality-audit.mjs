@@ -8,9 +8,9 @@ import { createTranslatorBridge, defaultBridgeDataDir } from '../src/bridge.mjs'
 const dataDir = defaultBridgeDataDir();
 const tmpStateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tra-live-audit-'));
 
-// Copy authenticated credentials and active translator settings into isolated audit state dir
-// so the live audit verifies real gemini-3.5-flash-lite without polluting user stats/state.
-for (const fname of ['antigravity-auth.json', 'translator.json']) {
+// Copy authenticated credentials, state.json, and active translator settings into isolated audit state dir
+// so the live audit verifies the active provider (Google AI / Groq / Antigravity Direct) without polluting user stats/state.
+for (const fname of ['antigravity-auth.json', 'translator.json', 'state.json']) {
   const src = path.join(dataDir, fname);
   if (fs.existsSync(src)) {
     fs.copyFileSync(src, path.join(tmpStateDir, fname));

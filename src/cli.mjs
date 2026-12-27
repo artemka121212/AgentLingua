@@ -81,6 +81,9 @@ Usage:
   node src/cli.mjs stop                     Stop standalone daemon
   node src/cli.mjs status                   Show translator status, auth, plugin & all client proxy states
   node src/cli.mjs on | off                 Enable or disable translation
+  node src/cli.mjs auto-fallback on | off   Enable or disable hands-free failover to all configured providers
+  node src/cli.mjs cascade on | off         Enable or disable Tier-2/Tier-3 safety cascade (Google AI / Codex)
+  node src/cli.mjs reset-cooldowns          Clear route cooldowns on the running daemon immediately
   node src/cli.mjs clear-cache              Clear 30-day persistent global translation cache
   node src/cli.mjs hotkey-start             Start Windows global hotkey tray (Ctrl+Alt+E / Ctrl+Alt+R)
   node src/cli.mjs hotkey-stop              Stop Windows global hotkey tray helper
@@ -592,17 +595,70 @@ function restoreSnapshotState(snap) {
     return;
   }
 
+  async function pushDaemonAction(action, payload = {}, timeoutMs = 2000) {
+    const gw = jsonRead(path.join(dataDir, 'gateway.json'), null);
+    const livePort = Number(gw?.port || port);
+    const token = gw?.adminToken || jsonRead(path.join(dataDir, 'bridge-token.json'), null)?.adminToken || '';
+    if (!token || !livePort) return { notified: false };
+    try {
+      const res = await fetch(`http://127.0.0.1:${livePort}/api/bridge/action`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          host: `127.0.0.1:${livePort}`,
+          'x-tra-bridge-token': String(token)
+        },
+        body: JSON.stringify({ action, payload }),
+        signal: AbortSignal.timeout(timeoutMs)
+      });
+      if (!res.ok) return { notified: false };
+      const body = await res.json();
+      return { notified: Boolean(body?.ok), value: body?.value };
+    } catch {
+      return { notified: false };
+    }
+  }
+
   if (cmd === 'on' || cmd === 'off') {
     createTranslatorBridge({ bridgeDir: dataDir, codexHome });
     const enabled = cmd === 'on';
     const next = saveTranslatorSettings(dataDir, { enabled });
-    syncAntigravityOutputRule({
-      pluginsRoot: path.join(geminiDir, 'config', 'plugins'),
-      geminiDir,
-      enabled: next.enabled,
-      outputMode: next.antigravityOutputMode || 'native'
-    });
+    if (flags['gemini-dir'] || process.env.TRA_GEMINI_DIR || path.resolve(dataDir) === path.resolve(defaultBridgeDataDir())) {
+      syncAntigravityOutputRule({
+        pluginsRoot: path.join(geminiDir, 'config', 'plugins'),
+        geminiDir,
+        enabled: next.enabled,
+        outputMode: next.antigravityOutputMode || 'native'
+      });
+    }
+    await pushDaemonAction('toggle', { enabled });
     console.log(`TRA Translator is now ${next.enabled ? 'ENABLED' : 'DISABLED'} (model: ${next.model}).`);
+    return;
+  }
+
+  if (cmd === 'auto-fallback' || cmd === 'cascade') {
+    const modeArg = String(rest[0] || '').trim().toLowerCase();
+    if (modeArg !== 'on' && modeArg !== 'off') {
+      throw new Error(`Usage: node src/cli.mjs ${cmd} on | off`);
+    }
+    const enabled = modeArg === 'on';
+    const patch = cmd === 'auto-fallback' ? { autoFallback: enabled } : { enableCascade: enabled };
+    const next = saveTranslatorSettings(dataDir, patch);
+    const pushed = await pushDaemonAction('configure', patch);
+    const label = cmd === 'auto-fallback' ? 'Auto-Fallback (all configured providers)' : 'Safety Cascade (Tier-2/Tier-3)';
+    console.log(
+      `${label} is now ${enabled ? 'ENABLED' : 'DISABLED'} (enableCascade=${next.enableCascade !== false}, autoFallback=${next.autoFallback === true}${pushed.notified ? ', live daemon updated' : ''}).`
+    );
+    return;
+  }
+
+  if (cmd === 'reset-cooldowns') {
+    const pushed = await pushDaemonAction('resetRouteHealth', {});
+    if (pushed.notified) {
+      console.log(JSON.stringify({ reset: true, routeHealth: pushed.value }, null, 2));
+    } else {
+      console.log('Daemon is not running; cooldowns are in-memory and start clean on next launch.');
+    }
     return;
   }
 

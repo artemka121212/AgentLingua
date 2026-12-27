@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createTranslatorBridge, defaultBridgeDataDir } from '../src/bridge.mjs';
+import { antigravityPluginStatus } from '../src/core/antigravity.mjs';
 
 const dataDir = defaultBridgeDataDir();
 const tmpStateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tra-live-audit-'));
@@ -15,6 +16,10 @@ for (const fname of ['antigravity-auth.json', 'translator.json', 'state.json']) 
   if (fs.existsSync(src)) {
     fs.copyFileSync(src, path.join(tmpStateDir, fname));
   }
+}
+const credsSrc = path.join(dataDir, 'credentials');
+if (fs.existsSync(credsSrc)) {
+  fs.cpSync(credsSrc, path.join(tmpStateDir, 'credentials'), { recursive: true });
 }
 
 const capturedUpstream = [];
@@ -108,6 +113,8 @@ const report = {
   timestamp: new Date().toISOString(),
   connectionId: activeCfg.connectionId || 'antigravity-direct',
   model: activeCfg.model || 'gemini-3.5-flash-lite',
+  antigravityOutputMode: activeCfg.antigravityOutputMode || 'native',
+  antigravityPlugin: antigravityPluginStatus(),
   protocols: {}
 };
 
@@ -262,6 +269,7 @@ try {
 
   console.log(JSON.stringify(report, null, 2));
 } finally {
+  try { bridge.close(); } catch {}
   proxyServer.close();
   mockUpstream.close();
   fs.rmSync(tmpStateDir, { recursive: true, force: true });

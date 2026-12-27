@@ -395,7 +395,11 @@ export function createDashboardController({
 
   function syncAgyRulesIfManagedHost(settings) {
     const home = realUserProfile();
-    if (!process.env.TRA_GEMINI_DIR && resolvedCodexHome !== path.join(home, '.codex')) {
+    const defaultDataDir = process.env.TRA_DATA_DIR ? path.resolve(process.env.TRA_DATA_DIR) : path.resolve(traRoot, '.local');
+    const isDefaultHostProfile =
+      resolvedCodexHome === path.join(home, '.codex') &&
+      path.resolve(resolvedDataDir) === defaultDataDir;
+    if (!process.env.TRA_GEMINI_DIR && !isDefaultHostProfile) {
       return;
     }
     const geminiDir = process.env.TRA_GEMINI_DIR ? path.resolve(process.env.TRA_GEMINI_DIR) : path.join(home, '.gemini');

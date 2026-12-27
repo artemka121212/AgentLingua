@@ -1213,6 +1213,7 @@ test('H04 extended: MCP server JSON-RPC tools/call and CLI status never leak raw
     const mcpRes = spawnSync(process.execPath, [mcpScript, '--data-dir', tmp], {
       input: rpcInput,
       encoding: 'utf8',
+      env: { ...process.env, TRA_GEMINI_DIR: path.join(tmp, 'gemini') },
       windowsHide: true,
       timeout: 15000
     });
@@ -1527,6 +1528,110 @@ test('L01 extended: cli.mjs hotkey-stop runs cleanly on Windows without Referenc
     });
     assert.equal(res.status, 0, res.stderr);
     assert.match(res.stdout, /Stopped AgentLingua Hotkey Tray helper/i);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('Hands-free CLI auto-fallback & cascade controls enable automatic provider failover without Dashboard clicks', async () => {
+  const tmp = makeTmpDir('tra-autofb-cli-');
+  try {
+    // Fresh settings default to autoFallback=false, enableCascade=true
+    const initial = T.readTranslatorSettings(tmp);
+    assert.equal(initial.autoFallback, false);
+    assert.equal(initial.enableCascade, true);
+
+    // Enable auto-fallback via CLI
+    const onRes = spawnSync(process.execPath, [cliPath, 'auto-fallback', 'on', '--data-dir', tmp], {
+      encoding: 'utf8',
+      windowsHide: true
+    });
+    assert.equal(onRes.status, 0, onRes.stderr);
+    assert.equal(T.readTranslatorSettings(tmp).autoFallback, true);
+
+    // Toggle cascade off and back on via CLI
+    const casOff = spawnSync(process.execPath, [cliPath, 'cascade', 'off', '--data-dir', tmp], {
+      encoding: 'utf8',
+      windowsHide: true
+    });
+    assert.equal(casOff.status, 0, casOff.stderr);
+    assert.equal(T.readTranslatorSettings(tmp).enableCascade, false);
+
+    const casOn = spawnSync(process.execPath, [cliPath, 'cascade', 'on', '--data-dir', tmp], {
+      encoding: 'utf8',
+      windowsHide: true
+    });
+    assert.equal(casOn.status, 0, casOn.stderr);
+    assert.equal(T.readTranslatorSettings(tmp).enableCascade, true);
+
+    // With autoFallback=true + enableCascade=true, failing primary automatically routes to secondary configured provider
+    T.saveTranslatorSettings(tmp, {
+      connectionId: 'primary',
+      model: 'gemini-3.1-flash-lite',
+      enabled: true,
+      autoLanguage: false,
+      targetLanguage: 'ru',
+      enableCascade: true,
+      autoFallback: true,
+      fallbackRoutes: [],
+      customKind: 'chat_completions',
+      customBaseUrl: 'https://primary.invalid/v1'
+    });
+    fs.writeFileSync(
+      path.join(tmp, 'state.json'),
+      JSON.stringify({
+        version: 1,
+        selected: 'primary',
+        connections: {
+          primary: {
+            id: 'primary',
+            kind: 'chat_completions',
+            baseURL: 'https://primary.invalid/v1',
+            model: 'gemini-3.1-flash-lite',
+            models: [{ id: 'gemini-3.1-flash-lite', eligible: true }]
+          },
+          secondary: {
+            id: 'secondary',
+            kind: 'chat_completions',
+            baseURL: 'https://secondary.invalid/v1',
+            model: 'qwen/qwen3.8-27b',
+            models: [{ id: 'qwen/qwen3.8-27b', eligible: true }],
+            credentialFile: path.join(tmp, 'sec-key')
+          }
+        }
+      }),
+      'utf8'
+    );
+    fs.writeFileSync(path.join(tmp, 'sec-key'), 'synthetic', 'utf8');
+
+    const hosts = [];
+    const br = createTranslatorBridge({
+      bridgeDir: tmp,
+      codexHome: path.join(tmp, 'codex'),
+      autoSyncPricing: false,
+      fetchImpl: async url => {
+        const host = new URL(url).hostname;
+        hosts.push(host);
+        if (host === 'primary.invalid') return new Response('rate limited', { status: 429, headers: { 'retry-after': '60' } });
+        return makeChatReply('Auto-switched cleanly.');
+      },
+      keyCodec: { read: () => 'synthetic', protect: () => path.join(tmp, 'sec-key') }
+    });
+    try {
+      const out = await br.dispatchAction('translateText', { text: 'Переключи провайдер автоматически.', targetLanguage: 'en' });
+      assert.equal(out.text, 'Auto-switched cleanly.');
+      assert.deepEqual(hosts, ['primary.invalid', 'secondary.invalid']);
+    } finally {
+      br.close();
+    }
+
+    // Turn auto-fallback back off cleanly
+    const offRes = spawnSync(process.execPath, [cliPath, 'auto-fallback', 'off', '--data-dir', tmp], {
+      encoding: 'utf8',
+      windowsHide: true
+    });
+    assert.equal(offRes.status, 0, offRes.stderr);
+    assert.equal(T.readTranslatorSettings(tmp).autoFallback, false);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

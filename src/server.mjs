@@ -5,6 +5,8 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createTranslatorBridge, defaultBridgeDataDir, DEFAULT_BRIDGE_PORT } from './bridge.mjs';
 import { writeJSON } from './core/lib.mjs';
+import { readTranslatorSettings } from './core/translator.mjs';
+import { syncAntigravityOutputRule, defaultGeminiDir } from './core/antigravity.mjs';
 
 function parseArgs(argv) {
   const out = { port: Number(process.env.TRA_PORT || DEFAULT_BRIDGE_PORT), dataDir: defaultBridgeDataDir() };
@@ -22,6 +24,16 @@ const { port, dataDir } = parseArgs(process.argv.slice(2));
 const instanceId = crypto.randomUUID();
 const scriptPath = fileURLToPath(import.meta.url);
 const bridge = createTranslatorBridge({ bridgeDir: dataDir, enableNativeAutoWatch: true });
+if (process.env.TRA_GEMINI_DIR || path.resolve(dataDir) === path.resolve(defaultBridgeDataDir())) {
+  try {
+    const bootSettings = readTranslatorSettings(dataDir);
+    syncAntigravityOutputRule({
+      geminiDir: defaultGeminiDir(),
+      enabled: bootSettings.enabled,
+      outputMode: bootSettings.antigravityOutputMode || 'native'
+    });
+  } catch {}
+}
 
 const pidFile = path.join(dataDir, 'server.pid');
 const infoFile = path.join(dataDir, 'gateway.json');

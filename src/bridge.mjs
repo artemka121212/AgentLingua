@@ -619,7 +619,10 @@ export function createTranslatorBridge({
       const saved = saveTranslatorSettings(dataDir, {
         enabled: typeof payload.enabled === 'boolean' ? payload.enabled : !cur.enabled
       });
-      if (process.env.TRA_GEMINI_DIR || resolvedCodexHome === path.join(os.homedir(), '.codex')) {
+      const isDefaultHostProfile =
+        resolvedCodexHome === path.join(os.homedir(), '.codex') &&
+        path.resolve(dataDir) === path.resolve(defaultBridgeDataDir());
+      if (process.env.TRA_GEMINI_DIR || isDefaultHostProfile) {
         syncAntigravityOutputRule({
           geminiDir: defaultGeminiDir(),
           enabled: saved.enabled,
@@ -635,7 +638,10 @@ export function createTranslatorBridge({
 
     if (action === 'configure') {
       const saved = saveTranslatorSettings(dataDir, payload);
-      if (process.env.TRA_GEMINI_DIR || resolvedCodexHome === path.join(os.homedir(), '.codex')) {
+      const isDefaultHostProfile =
+        resolvedCodexHome === path.join(os.homedir(), '.codex') &&
+        path.resolve(dataDir) === path.resolve(defaultBridgeDataDir());
+      if (process.env.TRA_GEMINI_DIR || isDefaultHostProfile) {
         syncAntigravityOutputRule({
           geminiDir: defaultGeminiDir(),
           enabled: saved.enabled,

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { jsonRead, writeJSON } from '../core/lib.mjs';
 import {
   detectLanguage,
+  isAutonomousOrcaDispatch,
   readTranslatorSettings,
   readTranslatorState,
   resolveTargetLanguage,
@@ -697,6 +698,7 @@ export class NativeCdpBridge {
         targetLanguage,
         connection: route.connection,
         apiKey: route.apiKey,
+        apiKeys: route.apiKeys,
         model: route.model,
         effort: route.effort || settings.effort || '',
         instructions: settings.instructions || '',
@@ -824,6 +826,9 @@ export class NativeCdpBridge {
     }
 
     const cleanInput = direction === 'input' ? stripFailureBanner(rawText) : stripTranslationIndicators(rawText);
+    if (isAutonomousOrcaDispatch({ input: [{ role: 'user', content: cleanInput }] })) {
+      return { text: rawText, receipt: null };
+    }
 
     // If user copied/quoted a previously translated Russian assistant reply back into input, restore its English original
     if (direction === 'input') {

@@ -2,11 +2,11 @@
   <img src="assets/hero-banner.jpg" alt="AgentLingua — Native Language to 100% English Context Bridge" width="100%" />
 </p>
 
-# AgentLingua (`TRA Translator v1.0.0`)
+# AgentLingua (`TRA Translator v1.1.0`)
 
-**Bidirectional Native Language ↔ `100% English Context` Proxy, Provider/CLI Wizard, Price/Quality Model Recommender, and Token Economics Suite for AI Coding Agents.**
+**Bidirectional Native Language ↔ `100% English Context` Proxy, 3-Tier Failover Cascade, 30-Day Global Cache, Provider/CLI Wizard, Price/Quality Model Recommender, and Token Economics Suite for AI Coding Agents.**
 
-AgentLingua keeps frontier coding models thinking, calling tools, and caching conversation prefixes in pure **English** (cutting Cyrillic/non-Latin dialogue BPE tokens by **~1.4x–2.5x** while keeping prompt cache hit rates high), while translating prompts, interactive questions, and optionally responses seamlessly via **Google AI (`gemini-3.1-flash-lite`)**, **Native PC CLIs**, or any connected API provider.
+AgentLingua keeps frontier coding models thinking, calling tools, and caching conversation prefixes in pure **English** (cutting Cyrillic/non-Latin dialogue BPE tokens by **~1.4x–2.5x** while keeping prompt cache hit rates high), while translating prompts, interactive questions, and responses seamlessly via **Groq fast rotation**, **Google AI multi-key pool (`gemini-3.1-flash-lite`)**, **Codex Backend (`gpt-6-luna`, zero key)**, **Native PC CLIs**, or any connected API provider.
 
 ---
 
@@ -38,13 +38,19 @@ AgentLingua keeps frontier coding models thinking, calling tools, and caching co
 
 ---
 
-### 2. Provider Setup Wizard & Price/Quality Model Recommender
+### 2. Provider Setup Wizard, 3-Tier Reliability Cascade & Model Recommender
 - **Cloud API Presets (`🌐 Облачные API` / `Cloud APIs`):**
-  - **Google AI Studio (`google_ai`):** Direct Gemini API `/v1beta` (`x-goog-api-key`, `systemInstruction`, `temperature: 0`, `thinkingConfig` control, automatic `reasoning.effort` stripping for non-thinking Flash-Lite models, `/v1beta/models?pageSize=100` catalog discovery).
-  - **OpenAI (`responses`)**, **Anthropic (`anthropic`)**, **OpenRouter**, **DeepSeek**, **xAI**, **Groq**, and **Custom OpenAI-Compatible** endpoints.
-- **Native PC CLIs & Local Servers (`🖥 Нативные CLI и локальные серверы`):**
+  - **Groq Cloud (`groq`):** Ultra-fast open-model rotation (`openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`) with automatic failover.
+  - **Google AI Studio (`google_ai`):** Direct Gemini API `/v1beta` with **dual/multi-key rotation**, EWMA latency tracking, per-`(key, model)` HTTP 429/5xx cooldowns, slow/thinking-model filtering, and `/v1beta/models?pageSize=100` catalog discovery.
+  - **OpenAI (`responses`)**, **Anthropic (`anthropic`)**, **OpenRouter**, **DeepSeek**, **xAI**, and **Custom OpenAI-Compatible** endpoints.
+- **Native PC CLIs, Codex Backend & Local Servers (`🖥 Нативные CLI и локальные серверы`):**
+  - **Codex Backend (`codex_backend`):** Direct `gpt-6-luna` / `gpt-5.6-luna` via `~/.codex/auth.json` with zero API key needed.
   - Auto-scans installed binaries (`gemini`, `claude`, `codex`, `lms`, `ollama`) and probes local ports (`LM Studio :1234`, `Ollama :11434`, `OmniRoute :20128`, `Antigravity Direct OAuth`).
   - `native_cli` mode pipes translation prompts via `stdin` with proxy env vars stripped and `TRA_DISABLE_HOOK=1` to prevent recursive loopback calls.
+- **3-Tier Reliability Cascade & 30-Day Global Cache:**
+  - Automatically fails over **Tier 1 (Primary + pool rotation) → Tier 2 (Google AI fallback keys) → Tier 3 (Codex `gpt-6-luna`)** so transient rate limits never break a session, with per-provider key retention (`providerKeys`).
+  - **30-day persistent LRU cache (`translation-cache.json`, up to 3,000 entries)** + **in-flight request deduplication** eliminate duplicate translation latency & tokens across threads (`node src/cli.mjs clear-cache`).
+  - **`/raw/*` Bypass & Autonomous Agent Guard:** Requests to `/raw/...`, headers (`x-agentlingua-bypass: 1`, `originator: orca_*`), or Orca worker dispatches pass through untranslated with zero overhead.
 - **Smart Price/Quality Recommender (`🏆 Test & Pick Best`):**
   - Scores eligible models using 2026 tariffs + translation-fitness weights (preferring `gemini-3.1-flash-lite`, `gpt-6-luna`, `claude-haiku-5-5`, etc. over expensive flagship reasoning models).
   - Runs live translation probes with latency measurement (`ms`) and verbatim code/identifier preservation checks, disqualifying offline models and letting you apply the winner in one click.
@@ -78,15 +84,16 @@ AgentLingua keeps frontier coding models thinking, calling tools, and caching co
 | `src/server.mjs`, `src/bridge.mjs` | Loopback HTTP proxy (`127.0.0.1:24131`), `/api/bridge/action`, WebSocket `426` fast-reject, multi-protocol translation & `502` guard |
 | `src/dashboard.mjs`, `Credential.ps1` | Dashboard controller, `/api/action`, `uiBuildHash`, DPAPI/POSIX key codec, preset onboarding & `recommendModels` |
 | `src/core/providers.mjs` | Cloud API & Native CLI preset catalog, PC scanner (`detectLocalProviders`), price/quality ranking engine (`recommendBestModels`) |
-| `src/core/translator.mjs` | 35+ language detector, `__CT_<hex>_<id>__` masking, native `google_ai` (`/v1beta`), `native_cli` runner, `pruneTranslatorState`, Orca dispatch guard |
+| `src/core/translator.mjs` | 35+ language detector, `__CT_<hex>_<id>__` masking, 3-tier cascade, Groq & Google AI multi-key/EWMA rotation, `codex_backend`, 30-day LRU cache + in-flight dedup, `pruneTranslatorState`, Orca dispatch guard |
 | `src/native/*` | Native CDP (`cdp_native`) bridge: `DevToolsActivePort` discovery, `Runtime.addBinding` IPC, in-place renderer adapter, `NativeHistoryIndex`, priority queue & circuit breaker |
 | `src/core/antigravity.mjs`, `src/agy-hook.mjs` | Antigravity plugin installer, `SessionStart` daemon/CDP reconcile, `tra_dashboard` sidecar & transcript hooks |
 | `src/core/antigravity-direct.mjs` | Isolated Google Cloud Code PKCE OAuth + SSE client |
 | `src/core/economics.mjs`, `src/core/pricing.mjs` | Honest Token Economics v2 engine, `recordTranslatorCall`, and 2026 model pricing table |
 | `src/core/protocol.mjs`, `src/core/lib.mjs` | Protocol converters (`responses` / `chat` / `anthropic`), `normalizeURL`, `atomicWrite`, reversible config patch/strip helpers |
 | `src/mcp-server.mjs`, `src/cli.mjs` | Optional MCP server (`--with-mcp`), CLI daemon lifecycle & per-client installers |
+| `scripts/TranslateHotkey.ps1` | Optional Windows system-tray global hotkey helper (`Ctrl+Alt+E` Native→EN in-place, `Ctrl+Alt+R` EN→Native popup) |
 | `ui/index.html`, `ui/renderer.js`, `ui/style.css` | Trilingual Web & Sidecar UI (Live Chat Mirror, Translator, Token Economics, Provider Setup Wizard, Models) |
-| `test/*.test.mjs`, `scripts/live-neutrality-audit.mjs` | Automated Node test suite (**24 tests**) + live neutrality probe |
+| `test/*.test.mjs`, `scripts/live-neutrality-audit.mjs` | Automated Node test suite (**28 tests**) + live neutrality probe |
 
 ---
 
@@ -103,7 +110,7 @@ node src/cli.mjs install-antigravity
 # OR:
 node src/cli.mjs install-all
 
-# 3. Run syntax checks and all 24 automated tests
+# 3. Run syntax checks and all 28 automated tests
 npm run check
 npm test
 ```

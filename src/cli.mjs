@@ -21,7 +21,12 @@ import {
   patchOpenCodeTranslate,
   stripOpenCodeTranslate
 } from './core/lib.mjs';
-import { readTranslatorSettings, saveTranslatorSettings } from './core/translator.mjs';
+import {
+  readTranslatorSettings,
+  saveTranslatorSettings,
+  clearGlobalTranslationCache,
+  getGoogleAiModelStats
+} from './core/translator.mjs';
 import {
   installAntigravityPlugin,
   uninstallAntigravityPlugin,
@@ -67,6 +72,7 @@ Usage:
   node src/cli.mjs stop                     Stop standalone daemon
   node src/cli.mjs status                   Show translator status, auth, plugin & all client proxy states
   node src/cli.mjs on | off                 Enable or disable translation
+  node src/cli.mjs clear-cache              Clear 30-day persistent global translation cache
   node src/cli.mjs install-all              Install across Antigravity, Codex, Grok, Claude, Kimi, OpenCode & Autostart
   node src/cli.mjs uninstall-all            Remove proxy/hooks from all clients and restore backups
   node src/cli.mjs install-antigravity      Install standalone tra-translator plugin
@@ -380,6 +386,12 @@ async function main() {
     return;
   }
 
+  if (cmd === 'clear-cache') {
+    clearGlobalTranslationCache(dataDir);
+    console.log(`Cleared global translation cache in ${dataDir}`);
+    return;
+  }
+
   if (cmd === 'install-antigravity') {
     createTranslatorBridge({ bridgeDir: dataDir, codexHome });
     const requestedMode =
@@ -429,7 +441,7 @@ async function main() {
     const gw = jsonRead(path.join(dataDir, 'gateway.json'), null);
     const token = gw?.adminToken || jsonRead(path.join(dataDir, 'bridge-token.json'), null)?.adminToken || '';
     const action = cmd === 'native-attach' ? 'nativeAttach' : 'nativeDetach';
-    const res = await fetch(`${daemon.url}/api/bridge/action`, {
+    const res = await fetch(`${daemon.url.replace(/\/+$/, '')}/api/bridge/action`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -683,7 +695,11 @@ async function main() {
             mode: settings.connectionId || 'antigravity-direct',
             model: settings.model || 'gemini-3.5-flash-lite',
             targetLanguage: settings.targetLanguage,
-            showIndicators: settings.showIndicators
+            showIndicators: settings.showIndicators,
+            enableCascade: settings.enableCascade !== false,
+            hasCustomApiKey: Boolean(settings.customApiKey || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY),
+            hasCustomApiKey2: Boolean(settings.customApiKey2 || settings.providerKeys?.['google-ai-2']),
+            googleAiModelStats: getGoogleAiModelStats()
           },
           antigravityNativeCdp: liveHealth?.nativeCdp || null,
           antigravityDirectAuth: {

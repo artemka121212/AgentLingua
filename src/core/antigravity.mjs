@@ -206,7 +206,7 @@ function isRussianPassthroughText(text, targetLang = 'ru') {
   const cleaned = stripQuotedSnippetsAndCode(text);
   const cyrillicChars = (cleaned.match(/[а-яё]/gi) || []).length;
   const latinChars = (cleaned.match(/[a-z]/gi) || []).length;
-  return cyrillicChars > 24 && cyrillicChars > latinChars * 0.8;
+  return cyrillicChars > 24 && cyrillicChars > latinChars * 0.45;
 }
 
 function findBrainTranscriptPath(convId, geminiDir = defaultGeminiDir()) {
@@ -248,7 +248,7 @@ function listDiskConversations(geminiDir = defaultGeminiDir(), limit = 20) {
   return [...byId.values()].sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, limit);
 }
 
-function extractRecentTranscriptTurns(transcriptPath, maxTurns = 6, existingMessages = {}) {
+function extractRecentTranscriptTurns(transcriptPath, maxTurns = 8, existingMessages = {}) {
   if (!transcriptPath || !fs.existsSync(transcriptPath)) return [];
   const entries = parseJsonLines(transcriptPath);
   if (!entries.length) return [];
@@ -570,6 +570,7 @@ export async function executeAntigravityGatewayAction({
         targetLanguage: 'en',
         connection: route.connection,
         apiKey: route.apiKey,
+        apiKeys: route.apiKeys,
         model: route.model,
         effort: route.effort || settings.effort || '',
         instructions: settings.instructions || '',
@@ -619,7 +620,7 @@ export async function executeAntigravityGatewayAction({
             sourceLanguage: sourceLang,
             targetLanguage: resolveTargetLanguage(settings, t, rawText) || settings.targetLanguage || 'ru',
             model: String(payload.modelName || ''),
-            translatorModel: route.model,
+            translatorModel: res.model || route.model,
             state: 'waiting_agent',
             userDurationMs: durationMs,
             at: nowIso,
@@ -635,7 +636,7 @@ export async function executeAntigravityGatewayAction({
             direction: 'user->agent',
             sourceLanguage: sourceLang,
             targetLanguage: 'en',
-            model: route.model,
+            model: res.model || route.model,
             durationMs,
             originalPreview: rawText.slice(0, 400),
             translatedPreview: res.text.slice(0, 400),
@@ -711,6 +712,7 @@ export async function executeAntigravityGatewayAction({
         targetLanguage: targetLang,
         connection: route.connection,
         apiKey: route.apiKey,
+        apiKeys: route.apiKeys,
         model: route.model,
         effort: route.effort || settings.effort || '',
         instructions: settings.instructions || '',
@@ -918,6 +920,7 @@ export async function executeAntigravityGatewayAction({
         targetLanguage: targetLang,
         connection: route.connection,
         apiKey: route.apiKey,
+        apiKeys: route.apiKeys,
         model: route.model,
         effort: route.effort || settings.effort || '',
         instructions: settings.instructions || '',
@@ -1253,6 +1256,7 @@ export async function executeAntigravityGatewayAction({
       targetLanguage: targetLang,
       connection: route.connection,
       apiKey: route.apiKey,
+      apiKeys: route.apiKeys,
       model: route.model,
       effort: route.effort || settings.effort || '',
       instructions: settings.instructions || '',
@@ -1295,7 +1299,7 @@ export async function executeAntigravityGatewayAction({
           replyEn: sourceReply,
           replyTranslated: res.text,
           targetLanguage: targetLang,
-          translatorModel: route.model,
+          translatorModel: res.model || route.model,
           state: 'done',
           passthrough: Boolean(res.passthrough),
           replyDurationMs: durationMs,
@@ -1491,7 +1495,8 @@ async function ensureBridgeOnline() {
 
   const serverScript = path.join(TRA_ROOT, 'src', 'server.mjs');
   if (fs.existsSync(serverScript)) {
-    const child = spawn(process.execPath, [serverScript, '--port', String(port), '--data-dir', TRA_DATA_DIR], {
+    const nodeCmd = /antigravity\\.exe$/i.test(process.execPath) ? 'node' : process.execPath;
+    const child = spawn(nodeCmd, [serverScript, '--port', String(port), '--data-dir', TRA_DATA_DIR], {
       cwd: TRA_ROOT,
       detached: true,
       windowsHide: true,

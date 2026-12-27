@@ -25,6 +25,8 @@ import {
   readTranslatorSettings,
   saveTranslatorSettings,
   readTranslatorState,
+  getGoogleAiModelStats,
+  clearGlobalTranslationCache,
   translateText
 } from './core/translator.mjs';
 import { antigravityPluginStatus, configureAntigravityShortcuts, syncAntigravityOutputRule } from './core/antigravity.mjs';
@@ -37,9 +39,9 @@ import {
   recommendBestModels
 } from './core/providers.mjs';
 
-const VALID_CONNECTION_KINDS = ['omniroute', 'responses', 'chat_completions', 'anthropic', 'google_ai', 'native_cli', 'antigravity_direct'];
+const VALID_CONNECTION_KINDS = ['omniroute', 'responses', 'chat_completions', 'anthropic', 'google_ai', 'native_cli', 'antigravity_direct', 'codex_backend'];
 
-const isBuiltInKind = kind => kind === 'antigravity_direct';
+const isBuiltInKind = kind => kind === 'antigravity_direct' || kind === 'codex_backend';
 
 function modelKey(connectionId, modelId) {
   return `${connectionId}::${modelId}`;
@@ -58,6 +60,9 @@ function normalizeConnectionBaseUrl(kind, rawUrl) {
   const val = String(rawUrl || '').trim();
   if (kind === 'antigravity_direct') {
     return val || 'cloudcode://antigravity-direct';
+  }
+  if (kind === 'codex_backend') {
+    return val || 'https://chatgpt.com/backend-api/codex/responses';
   }
   if (kind === 'native_cli') {
     const clean = val.replace(/^cli:\/\//i, '').replace(/\/+$/, '').toLowerCase();
@@ -78,6 +83,7 @@ function normalizeConnectionBaseUrl(kind, rawUrl) {
 
 function inferDefaultConnectionName(baseUrl = '', kind = 'omniroute') {
   if (kind === 'antigravity_direct') return 'Antigravity Direct (Cloud Code)';
+  if (kind === 'codex_backend') return 'Codex Backend (GPT-6 Luna)';
   const s = String(baseUrl || '').toLowerCase();
   if (kind === 'native_cli') {
     if (s.includes('claude')) return 'Claude Code CLI (Нативный)';
@@ -85,6 +91,9 @@ function inferDefaultConnectionName(baseUrl = '', kind = 'omniroute') {
     return 'Gemini CLI (Нативный)';
   }
   if (kind === 'google_ai' || s.includes('generativelanguage.googleapis.com')) return 'Google AI (Gemini API)';
+  if (s.includes('api.groq.com')) return 'Groq Cloud API';
+  if (s.includes('api.deepseek.com')) return 'DeepSeek API';
+  if (s.includes('opencode.ai/zen')) return 'OpenCode Zen';
   if (s.includes(':20128') || s.includes('omniroute')) return 'OmniRoute Gateway';
   return 'API-провайдер переводчика';
 }
@@ -182,13 +191,30 @@ export function createDashboardController({
       const auth = readAntigravityAuth(resolvedDataDir);
       return Boolean(auth?.refreshToken || auth?.accessToken);
     }
+    if (conn?.kind === 'codex_backend') {
+      const auth = jsonRead(path.join(resolvedCodexHome, 'auth.json'), null);
+      return Boolean(auth?.tokens?.access_token || auth?.OPENAI_API_KEY);
+    }
     if (conn?.kind === 'native_cli') {
       const cliName = String(conn.baseURL || conn.baseUrl || 'cli://gemini').replace(/^cli:\/\//i, '').trim();
       return Boolean(resolveCliBinary(cliName));
     }
     if (conn?.credentialFile && fs.existsSync(conn.credentialFile)) return true;
+    if (tSettings?.providerKeys?.[conn?.id]) return true;
     if (tSettings?.customApiKey && (conn?.id === tSettings.connectionId || conn?.id === 'custom-openai')) return true;
     return false;
+  }
+
+  function buildCodexBackendModelList() {
+    return ['gpt-6-luna', 'gpt-5.6-luna'].map(id =>
+      normalizeModel({
+        id,
+        name: id,
+        owned_by: 'openai-codex',
+        eligible: true,
+        context: 400000
+      })
+    );
   }
 
   function buildAntigravityDirectModelList() {
@@ -224,25 +250,26 @@ export function createDashboardController({
         : tSettings.customBaseUrl
           ? 'custom-openai'
           : null;
-    if (customId && !state.connections[customId] && tSettings.customBaseUrl) {
-      const baseURL = normalizeConnectionBaseUrl(tSettings.customKind || 'chat_completions', tSettings.customBaseUrl);
+    if (customId && !state.connections[customId] && (tSettings.customBaseUrl || tSettings.customKind === 'codex_backend' || customId === 'codex-backend')) {
+      const inferredKind = tSettings.customKind || (customId === 'codex-backend' ? 'codex_backend' : 'chat_completions');
+      const baseURL = normalizeConnectionBaseUrl(inferredKind, tSettings.customBaseUrl);
       let credFile = '';
-      if (tSettings.customApiKey) {
+      if (tSettings.customApiKey && inferredKind !== 'codex_backend') {
         try {
           credFile = codec.protect(customId, String(tSettings.customApiKey));
         } catch {}
       }
       state.connections[customId] = {
         id: customId,
-        name: inferDefaultConnectionName(baseURL, tSettings.customKind || 'chat_completions'),
-        kind: tSettings.customKind || 'chat_completions',
+        name: inferDefaultConnectionName(baseURL, inferredKind),
+        kind: inferredKind,
         baseURL,
         baseUrl: baseURL,
         credentialFile: credFile,
-        model: tSettings.model || '',
+        model: tSettings.model || (inferredKind === 'codex_backend' ? 'gpt-6-luna' : ''),
         effort: tSettings.effort ?? '',
-        models: [],
-        fetchedAt: null
+        models: inferredKind === 'codex_backend' ? buildCodexBackendModelList() : [],
+        fetchedAt: inferredKind === 'codex_backend' ? new Date().toISOString() : null
       };
     }
 
@@ -321,9 +348,12 @@ export function createDashboardController({
   function syncTranslatorSettingsFromConnection(conn, extraPatch = {}) {
     if (!conn) return saveTranslatorSettings(resolvedDataDir, extraPatch);
     const patch = { ...extraPatch, connectionId: conn.id };
-    if (isBuiltInKind(conn.kind)) {
+    if (conn.kind === 'antigravity_direct') {
       patch.customKind = '';
       patch.customBaseUrl = '';
+    } else if (conn.kind === 'codex_backend') {
+      patch.customKind = 'codex_backend';
+      patch.customBaseUrl = conn.baseURL || 'https://chatgpt.com/backend-api/codex/responses';
     } else {
       patch.customKind = conn.kind || 'chat_completions';
       patch.customBaseUrl = conn.baseURL || conn.baseUrl || '';
@@ -478,6 +508,7 @@ export function createDashboardController({
     const kind = conn.kind || 'omniroute';
     if (kind === 'google_ai') return await probeViaTranslator({ ...conn, kind: 'google_ai' }, modelId, apiKey, 'Google AI API');
     if (kind === 'antigravity_direct') return await probeViaTranslator({ ...conn, kind: 'antigravity_direct' }, modelId, '', 'Antigravity Direct');
+    if (kind === 'codex_backend') return await probeViaTranslator({ ...conn, kind: 'codex_backend', codexHome: resolvedCodexHome }, modelId, '', 'Codex Backend');
     if (kind === 'native_cli') return await probeViaTranslator({ ...conn, kind: 'native_cli' }, modelId, '', 'Native CLI');
 
     const baseUrl = conn.baseURL || conn.baseUrl;
@@ -678,6 +709,12 @@ export function createDashboardController({
       translator: {
         ...translator,
         customApiKey: undefined,
+        customApiKey2: undefined,
+        providerKeys: undefined,
+        hasCustomApiKey: Boolean(translator.customApiKey || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY),
+        hasCustomApiKey2: Boolean(translator.customApiKey2 || translator.providerKeys?.['google-ai-2']),
+        enableCascade: translator.enableCascade !== false,
+        translatorModelStats: getGoogleAiModelStats(),
         connectionId: selectedId || null,
         model: activeTranslatorModel || '',
         hasProvider,
@@ -802,6 +839,8 @@ export function createDashboardController({
       let parsed;
       if (conn.kind === 'antigravity_direct') {
         parsed = buildAntigravityDirectModelList();
+      } else if (conn.kind === 'codex_backend') {
+        parsed = buildCodexBackendModelList();
       } else if (conn.kind === 'native_cli') {
         parsed = buildNativeCliModelList(conn.baseURL || conn.baseUrl);
       } else if (conn.kind === 'google_ai') {
@@ -998,7 +1037,11 @@ export function createDashboardController({
           void nativeBridge.reconcile({ startup: false }).catch(() => undefined);
         }
       }
-      return { saved: true, translator: { ...saved, customApiKey: undefined }, nativeCdp: nativeBridge ? nativeBridge.getStatus() : null };
+      return {
+        saved: true,
+        translator: { ...saved, customApiKey: undefined, customApiKey2: undefined, providerKeys: undefined },
+        nativeCdp: nativeBridge ? nativeBridge.getStatus() : null
+      };
     }
 
     if (action === 'setDefaultModel' || action === 'selectTranslatorModel') {
@@ -1031,7 +1074,13 @@ export function createDashboardController({
         ...(payload.effort !== undefined ? { effort: payload.effort } : {}),
         ...(typeof payload.enabled === 'boolean' ? { enabled: payload.enabled } : {})
       });
-      return { saved: true, connectionId: cid, model: conn.model, effort: conn.effort, translator: { ...saved, customApiKey: undefined } };
+      return {
+        saved: true,
+        connectionId: cid,
+        model: conn.model,
+        effort: conn.effort,
+        translator: { ...saved, customApiKey: undefined, customApiKey2: undefined, providerKeys: undefined }
+      };
     }
 
     if (action === 'testActiveRoute' || action === 'testTranslator') {
@@ -1077,7 +1126,7 @@ export function createDashboardController({
     }
 
     if (action === 'detectProviders') {
-      const presets = await detectLocalProviders({ dataDir: resolvedDataDir, fetchImpl });
+      const presets = await detectLocalProviders({ dataDir: resolvedDataDir, codexHome: resolvedCodexHome, fetchImpl });
       return { presets };
     }
 
@@ -1112,6 +1161,7 @@ export function createDashboardController({
       const canAutoLoad =
         preset.kind === 'native_cli' ||
         preset.kind === 'antigravity_direct' ||
+        preset.kind === 'codex_backend' ||
         Boolean(conn.credentialFile) ||
         (!preset.requiresKey && Boolean(baseURL));
       if (canAutoLoad) {
@@ -1299,6 +1349,11 @@ export function createDashboardController({
     if (action === 'clearNativeHistory') {
       if (!nativeBridge) throw Error('Native CDP bridge недоступен в этом контроллере.');
       return nativeBridge.clearHistory();
+    }
+
+    if (action === 'clearTranslationCache') {
+      clearGlobalTranslationCache(resolvedDataDir);
+      return { cleared: true };
     }
 
     if (action === 'getLiveChat') {

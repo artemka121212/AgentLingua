@@ -149,6 +149,7 @@ export async function connectCdp(url) {
   }
   const ws = new WebSocket(url);
   await waitSocketOpen(ws);
+  ws.addEventListener('error', () => {});
   let sequence = 0;
   const pending = new Map();
   const listeners = new Map();

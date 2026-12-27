@@ -10,6 +10,10 @@ antigravity-auth.json
 bridge-token.json
 gateway.json
 token-economics.json
+translation-cache.json
+translator-state.json
+translator.json
+native-history.json
 SYNC_FEEDBACK_*.md
 PC2_SETUP_AND_SYNC_GUIDE.md
 .DS_Store

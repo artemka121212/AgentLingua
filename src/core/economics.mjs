@@ -1775,8 +1775,14 @@ export function calculateTurnEconomics({
   let virtualCached;
   let virtualUncached;
   let virtualCacheWrite;
-  if (dialogueEnTokens !== null && dialogueEnTokens !== undefined && actualInTotal > 0) {
-    const safeDialogueEn = Math.max(0, Number(dialogueEnTokens) || 0);
+  const resolvedDialogueEn =
+    dialogueEnTokens !== null && dialogueEnTokens !== undefined
+      ? dialogueEnTokens
+      : safeHistEn > 0
+        ? safeHistEn
+        : null;
+  if (resolvedDialogueEn !== null && actualInTotal > 0) {
+    const safeDialogueEn = Math.max(0, Number(resolvedDialogueEn) || 0);
     const translatableIn = Math.min(actualInTotal, safeDialogueEn);
     const deltaTotal = translatableIn > 0 ? Math.round(translatableIn * (kRatio - 1)) : 0;
     const cachedShare = safeInCached / actualInTotal;
@@ -2857,8 +2863,8 @@ export class TokenEconomicsEngine {
     }
 
     // Measure compression ratio purely on translated natural-language dialogue turns
-    const historyEnTokens = dialogueEnTokens > 0 ? dialogueEnTokens : Math.max(1, fullEnTokens);
-    const historyNativeTokens = dialogueNativeTokens > 0 ? dialogueNativeTokens : Math.max(historyEnTokens, fullNativeTokens);
+    const historyEnTokens = dialogueEnTokens > 0 ? dialogueEnTokens : 0;
+    const historyNativeTokens = dialogueNativeTokens > 0 ? dialogueNativeTokens : 0;
 
     return {
       threadId,

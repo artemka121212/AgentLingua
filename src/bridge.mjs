@@ -15,8 +15,11 @@ import {
   isCompactionRequest,
   isAutoReviewRequest,
   isAutonomousOrcaDispatch,
+  isAutonomousAgentRequest,
   isInternalHelperRequest,
   isTranslatorSelfCall,
+  getGoogleAiModelStats,
+  clearGlobalTranslationCache,
   translateText,
   translateRequestInput,
   translateResponsesSseStream,
@@ -204,6 +207,50 @@ export function createTranslatorBridge({
     const connId = settings.connectionId || state.selected || 'antigravity-direct';
     const stateConn = state.connections?.[connId] || null;
     const rawModel = settings.model || stateConn?.model || 'gemini-3.5-flash-lite';
+    const pKeys = settings?.providerKeys && typeof settings.providerKeys === 'object' ? settings.providerKeys : {};
+    const isGoogleKeyFormat = k => /^(?:AIza|AQ\.)/i.test(String(k || '').trim());
+    const stateGoogleKeys = Object.values(state.connections || {})
+      .filter(c => c?.kind === 'google_ai')
+      .map(c => dashboard.resolveConnectionSecret(c, settings))
+      .filter(Boolean);
+    const googleFallbackKeys = [
+      pKeys['google-ai'],
+      pKeys['google-ai-2'],
+      ...stateGoogleKeys,
+      isGoogleKeyFormat(settings.customApiKey) ? settings.customApiKey : '',
+      isGoogleKeyFormat(settings.customApiKey2) ? settings.customApiKey2 : '',
+      process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || ''
+    ]
+      .map(k => String(k || '').trim())
+      .filter((k, idx, arr) => k && arr.indexOf(k) === idx);
+    const isLiveFetch = fetchImpl === fetch;
+    const sharedBridgeMeta = {
+      cacheDataDir: dataDir,
+      codexHome: resolvedCodexHome,
+      enableCascade: settings.enableCascade !== false && !translatorBaseUrl && isLiveFetch,
+      googleFallbackKeys
+    };
+
+    const resolvedKind = translatorMode || stateConn?.kind || settings.customKind || '';
+    if (!translatorBaseUrl && (connId === 'codex-backend' || resolvedKind === 'codex_backend')) {
+      const cleanModel = String(settings.model || stateConn?.model || 'gpt-6-luna').trim() || 'gpt-6-luna';
+      const baseURL = 'https://chatgpt.com/backend-api/codex/responses';
+      return {
+        connectionId: connId || 'codex-backend',
+        connection: {
+          ...sharedBridgeMeta,
+          id: connId || 'codex-backend',
+          name: stateConn?.name || 'Codex Backend (GPT-6 Luna)',
+          kind: 'codex_backend',
+          baseURL,
+          baseUrl: baseURL,
+          model: cleanModel
+        },
+        apiKey: '',
+        model: cleanModel,
+        effort: 'none'
+      };
+    }
 
     if (
       translatorBaseUrl ||
@@ -211,7 +258,7 @@ export function createTranslatorBridge({
         (stateConn?.kind !== 'antigravity_direct') &&
         (settings.customBaseUrl || stateConn?.baseURL || stateConn?.baseUrl))
     ) {
-      const kind = translatorMode || stateConn?.kind || settings.customKind || 'chat_completions';
+      const kind = resolvedKind || 'chat_completions';
       const rawBase = translatorBaseUrl || stateConn?.baseURL || stateConn?.baseUrl || settings.customBaseUrl;
       let baseURL;
       if (kind === 'native_cli') {
@@ -231,23 +278,37 @@ export function createTranslatorBridge({
       } else {
         baseURL = normalizeURL(rawBase);
       }
-      const resolvedKey =
+      const primaryKey =
         kind === 'native_cli'
           ? ''
-          : translatorApiKey ??
-            (stateConn ? dashboard.resolveConnectionSecret(stateConn, settings) : settings.customApiKey ?? '');
+          : (translatorApiKey ??
+              ((stateConn ? dashboard.resolveConnectionSecret(stateConn, settings) : '') ||
+                String(pKeys[connId] || settings.customApiKey || '').trim()));
+      const apiKeys =
+        kind === 'google_ai'
+          ? [primaryKey, ...googleFallbackKeys].filter((k, idx, arr) => k && arr.indexOf(k) === idx)
+          : undefined;
+      const resolvedKey = kind === 'google_ai' ? (apiKeys?.[0] || primaryKey) : primaryKey;
+      const cleanModel = kind === 'google_ai' ? stripAntigravityPrefix(rawModel || 'gemini-3.1-flash-lite') : rawModel;
       return {
         connectionId: connId,
         connection: {
+          ...sharedBridgeMeta,
           id: connId,
-          name: stateConn?.name || 'Custom OpenAI-Compatible Endpoint',
+          name: stateConn?.name || (kind === 'google_ai' ? 'Google AI (Gemini API)' : 'Custom OpenAI-Compatible Endpoint'),
           kind,
           baseURL,
           baseUrl: baseURL,
-          model: rawModel
+          model: cleanModel,
+          ...(apiKeys ? { apiKeys } : {}),
+          rotateModels: !translatorBaseUrl && settings.rotateModels !== false && isLiveFetch,
+          ...(Array.isArray(settings.rotationModels) && settings.rotationModels.length
+            ? { rotationModels: settings.rotationModels }
+            : {})
         },
         apiKey: resolvedKey,
-        model: rawModel,
+        ...(apiKeys ? { apiKeys } : {}),
+        model: cleanModel,
         effort: typeof settings.effort === 'string' ? settings.effort : stateConn?.effort || ''
       };
     }
@@ -256,6 +317,7 @@ export function createTranslatorBridge({
     return {
       connectionId: 'antigravity-direct',
       connection: {
+        ...sharedBridgeMeta,
         id: 'antigravity-direct',
         name: 'Antigravity Direct (Cloud Code · Zero OmniRoute)',
         kind: 'antigravity_direct',
@@ -275,11 +337,19 @@ export function createTranslatorBridge({
       sub.replace(/^\/v1(?=\/|$)/, '') ||
       '/';
 
-    if (pathname === '/grok/v1' || pathname.startsWith('/grok/v1/')) {
-      const subPath = pathname.slice('/grok/v1'.length) || '/';
+    let bypassTranslation = false;
+    let effectivePath = pathname;
+    if (pathname === '/raw' || pathname.startsWith('/raw/')) {
+      bypassTranslation = true;
+      effectivePath = pathname.slice('/raw'.length) || '/';
+    }
+
+    if (effectivePath === '/grok/v1' || effectivePath.startsWith('/grok/v1/')) {
+      const subPath = effectivePath.slice('/grok/v1'.length) || '/';
       const apiSubPath = normalizeApiSubPath(subPath);
       return {
         routeKind: 'grok',
+        bypassTranslation,
         upstreamFixedRoot: 'https://cli-chat-proxy.grok.com/v1',
         subPath,
         apiSubPath,
@@ -287,11 +357,12 @@ export function createTranslatorBridge({
         apiSubPathWithQuery: apiSubPath + search
       };
     }
-    if (pathname === '/xai/v1' || pathname.startsWith('/xai/v1/')) {
-      const subPath = pathname.slice('/xai/v1'.length) || '/';
+    if (effectivePath === '/xai/v1' || effectivePath.startsWith('/xai/v1/')) {
+      const subPath = effectivePath.slice('/xai/v1'.length) || '/';
       const apiSubPath = normalizeApiSubPath(subPath);
       return {
         routeKind: 'xai',
+        bypassTranslation,
         upstreamFixedRoot: 'https://api.x.ai/v1',
         subPath,
         apiSubPath,
@@ -299,11 +370,12 @@ export function createTranslatorBridge({
         apiSubPathWithQuery: apiSubPath + search
       };
     }
-    if (pathname === '/anthropic' || pathname.startsWith('/anthropic/')) {
-      const subPath = pathname.slice('/anthropic'.length) || '/';
+    if (effectivePath === '/anthropic' || effectivePath.startsWith('/anthropic/')) {
+      const subPath = effectivePath.slice('/anthropic'.length) || '/';
       const apiSubPath = normalizeApiSubPath(subPath);
       return {
         routeKind: 'anthropic',
+        bypassTranslation,
         upstreamFixedRoot: 'https://api.anthropic.com',
         subPath,
         apiSubPath,
@@ -311,7 +383,7 @@ export function createTranslatorBridge({
         apiSubPathWithQuery: apiSubPath + search
       };
     }
-    const upMatch = /^\/upstream\/([^/]+)(\/.*)?$/.exec(pathname);
+    const upMatch = /^\/upstream\/([^/]+)(\/.*)?$/.exec(effectivePath);
     if (upMatch) {
       const host = upMatch[1];
       const bareHost = host.split(':')[0].toLowerCase();
@@ -328,6 +400,7 @@ export function createTranslatorBridge({
       const apiSubPath = normalizeApiSubPath(subPath);
       return {
         routeKind: 'upstream',
+        bypassTranslation,
         upstreamFixedRoot: `https://${host}`,
         subPath,
         apiSubPath,
@@ -336,11 +409,12 @@ export function createTranslatorBridge({
       };
     }
     for (const prefix of ['/codex/v1', '/openai/v1', '/v1']) {
-      if (pathname === prefix || pathname.startsWith(prefix + '/')) {
-        const subPath = pathname.slice(prefix.length) || '/';
+      if (effectivePath === prefix || effectivePath.startsWith(prefix + '/')) {
+        const subPath = effectivePath.slice(prefix.length) || '/';
         const apiSubPath = normalizeApiSubPath(subPath);
         return {
           routeKind: prefix === '/v1' ? 'default' : prefix.slice(1, -3),
+          bypassTranslation,
           upstreamFixedRoot: null,
           subPath,
           apiSubPath,
@@ -393,6 +467,11 @@ export function createTranslatorBridge({
     if (action === 'nativeAttach') return await nativeCdp.attach();
     if (action === 'nativeDetach') return await nativeCdp.detach({ manual: payload?.manual !== false });
     if (action === 'nativeReconcile') return await nativeCdp.reconcile({ startup: Boolean(payload?.startup) });
+    if (action === 'clearNativeHistory') return nativeCdp.clearHistory();
+    if (action === 'clearCache') {
+      clearGlobalTranslationCache(dataDir);
+      return { cleared: true };
+    }
 
     if (action === 'status') {
       const settings = readTranslatorSettings(dataDir);
@@ -401,10 +480,15 @@ export function createTranslatorBridge({
       return {
         enabled: settings.enabled,
         antigravityOutputMode: settings.antigravityOutputMode,
+        antigravityAutoAttach: settings.antigravityAutoAttach !== false,
         connectionId: settings.connectionId || 'antigravity-direct',
         model: settings.model || 'gemini-3.5-flash-lite',
         targetLanguage: settings.targetLanguage,
         showIndicators: Boolean(settings.showIndicators),
+        enableCascade: settings.enableCascade !== false,
+        hasCustomApiKey: Boolean(settings.customApiKey || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY),
+        hasCustomApiKey2: Boolean(settings.customApiKey2 || settings.providerKeys?.['google-ai-2']),
+        translatorModelStats: getGoogleAiModelStats(),
         antigravityDirectAuth: Boolean(auth?.refreshToken || auth?.accessToken),
         antigravityEmail: auth?.email || null,
         antigravityProjectId: auth?.projectId || null,
@@ -461,6 +545,7 @@ export function createTranslatorBridge({
         targetLanguage: String(payload.targetLanguage || 'en'),
         connection: route.connection,
         apiKey: route.apiKey,
+        apiKeys: route.apiKeys,
         model: route.model,
         effort: route.effort,
         fetchImpl
@@ -476,7 +561,7 @@ export function createTranslatorBridge({
 
     if (
       String(req.headers?.upgrade || '').toLowerCase() === 'websocket' ||
-      (req.method === 'GET' && /^\/(?:(?:grok|xai)\/)?v1\/responses$/.test(pathname))
+      (req.method === 'GET' && /^\/(?:raw\/)?(?:(?:grok|xai)\/)?v1\/responses$/.test(pathname))
     ) {
       // Codex 0.167+ only triggers HTTP SSE fallback on 426 Upgrade Required (405 causes 5x WebSocket retries and failure).
       res.writeHead(426, { 'content-type': 'application/json; charset=utf-8', connection: 'close' });
@@ -642,18 +727,15 @@ export function createTranslatorBridge({
       const isSubagent =
         nativeMetadata?.subagent_kind === 'thread_spawn' ||
         Boolean(nativeMetadata?.parent_thread_id);
-      const inputSample = JSON.stringify(body.input || body.messages || '').slice(0, 8000);
-      const isOrcaWorkerPrompt =
-        isAutonomousOrcaDispatch(body) ||
-        (/\bTask ID:\s*task_[A-Za-z0-9_-]+/i.test(inputSample) &&
-          /\bDispatch ID:\s*(?:ctx|disp)_[A-Za-z0-9_-]+/i.test(inputSample));
+      const isAutonomous =
+        Boolean(routeInfo.bypassTranslation) || isAutonomousAgentRequest(body, req.headers);
       const isHelperOrReview = isInternalHelperRequest(body) || isAutoReviewRequest(body);
       const isSelfCall = isTranslatorSelfCall(body);
       const translatorActive = Boolean(tSettings.enabled && tRoute?.connection && tRoute?.model);
 
-      const shouldTranslateInput = translatorActive && !isSelfCall;
+      const shouldTranslateInput = translatorActive && !isSelfCall && !isAutonomous;
       const shouldTranslateOutput =
-        translatorActive && !isCompaction && !isSubagent && !isHelperOrReview && !isOrcaWorkerPrompt;
+        translatorActive && !isCompaction && !isSubagent && !isHelperOrReview && !isAutonomous;
 
       const threadId =
         nativeMetadata?.thread_id ||
@@ -899,9 +981,11 @@ export function createTranslatorBridge({
         parsedHelper = JSON.parse(bodyText);
       } catch {}
       if (parsedHelper) {
+        const isHelperAutonomous =
+          Boolean(routeInfo.bypassTranslation) || isAutonomousAgentRequest(parsedHelper, req.headers);
         const tSettings = readTranslatorSettings(dataDir);
-        const tRoute = tSettings.enabled ? await resolveTranslatorRoute(tSettings) : null;
-        if (tSettings.enabled && tRoute?.connection && tRoute?.model) {
+        const tRoute = !isHelperAutonomous && tSettings.enabled ? await resolveTranslatorRoute(tSettings) : null;
+        if (!isHelperAutonomous && tSettings.enabled && tRoute?.connection && tRoute?.model) {
           try {
             const sanitized =
               routeInfo.apiSubPath === '/messages/count_tokens'

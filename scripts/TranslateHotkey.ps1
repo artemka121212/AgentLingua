@@ -1,0 +1,426 @@
+#Requires -Version 5.1
+<#
+.SYNOPSIS
+  Global Windows hotkey tray helper for AgentLingua (TRA Translator).
+.DESCRIPTION
+  - Ctrl+Alt+E: Translate selected text (or entire active input box) to English (Native -> EN) and paste in-place.
+  - Ctrl+Alt+R: Translate selected text to your target language (default: RU), copy to clipboard, and show a clean dark popup.
+  Runs silently in the Windows System Tray with single-instance protection (requires Windows PowerShell 5.1 -STA).
+#>
+param(
+    [string]$DataDir = '',
+    [int]$DefaultPort = 24131,
+    [string]$TargetLanguage = ''
+)
+
+$ErrorActionPreference = 'Stop'
+
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+Add-Type -AssemblyName System.Net.Http
+
+# Single-instance guard
+$createdNew = $false
+$mutex = New-Object System.Threading.Mutex($true, 'Local\AgentLinguaTranslateHotkey_SingleInstance', [ref]$createdNew)
+if (-not $createdNew) {
+    exit 0
+}
+
+$win32Code = @"
+using System;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Windows.Forms;
+
+public static class AgentLinguaHotkeyNative {
+    public const int WM_HOTKEY = 0x0312;
+    public const uint MOD_ALT = 0x0001;
+    public const uint MOD_CONTROL = 0x0002;
+    public const uint MOD_NOREPEAT = 0x4000;
+    public const byte VK_CONTROL = 0x11;
+    public const uint KEYEVENTF_KEYUP = 0x0002;
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+
+    [DllImport("user32.dll")]
+    public static extern short GetAsyncKeyState(int vKey);
+
+    [DllImport("user32.dll")]
+    public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+
+    public static void SendCtrlKey(byte vk) {
+        keybd_event(VK_CONTROL, 0, 0, UIntPtr.Zero);
+        keybd_event(vk, 0, 0, UIntPtr.Zero);
+        Thread.Sleep(25);
+        keybd_event(vk, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+        keybd_event(VK_CONTROL, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+    }
+}
+
+public class AgentLinguaHotkeyWindow : NativeWindow, IDisposable {
+    public event Action<int> HotkeyPressed;
+
+    public AgentLinguaHotkeyWindow() {
+        this.CreateHandle(new CreateParams());
+    }
+
+    protected override void WndProc(ref Message m) {
+        if (m.Msg == AgentLinguaHotkeyNative.WM_HOTKEY) {
+            var handler = HotkeyPressed;
+            if (handler != null) {
+                handler(m.WParam.ToInt32());
+            }
+        }
+        base.WndProc(ref m);
+    }
+
+    public void Dispose() {
+        this.DestroyHandle();
+    }
+}
+"@
+
+Add-Type -TypeDefinition $win32Code -ReferencedAssemblies System.Windows.Forms
+
+$script:RepoRoot = Split-Path -Parent $PSScriptRoot
+$script:ResolvedDataDir = if ($DataDir) {
+    $DataDir
+} elseif ($env:TRA_DATA_DIR) {
+    $env:TRA_DATA_DIR
+} else {
+    Join-Path $script:RepoRoot '.local'
+}
+$script:BridgePort = if ($env:TRA_PORT) { [int]$env:TRA_PORT } else { $DefaultPort }
+$script:GatewayPath = Join-Path $script:ResolvedDataDir 'gateway.json'
+$script:TokenPath = Join-Path $script:ResolvedDataDir 'bridge-token.json'
+$script:SettingsPath = Join-Path $script:ResolvedDataDir 'translator.json'
+$script:TargetOverride = $TargetLanguage
+$script:Busy = $false
+$script:HttpClient = New-Object System.Net.Http.HttpClient
+$script:HttpClient.Timeout = [TimeSpan]::FromSeconds(60)
+
+function Get-BridgeEndpoint {
+    $port = $script:BridgePort
+    $token = ''
+    if (Test-Path -LiteralPath $script:GatewayPath) {
+        try {
+            $gw = Get-Content -LiteralPath $script:GatewayPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($gw.port) { $port = [int]$gw.port }
+            if ($gw.adminToken) { $token = [string]$gw.adminToken }
+        } catch {}
+    }
+    if (-not $token -and (Test-Path -LiteralPath $script:TokenPath)) {
+        try {
+            $tokObj = Get-Content -LiteralPath $script:TokenPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            $token = [string]$tokObj.adminToken
+        } catch {}
+    }
+    $nativeLang = 'ru'
+    if ($script:TargetOverride) {
+        $nativeLang = $script:TargetOverride
+    } elseif (Test-Path -LiteralPath $script:SettingsPath) {
+        try {
+            $st = Get-Content -LiteralPath $script:SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($st.targetLanguage -and $st.targetLanguage -ne 'en') {
+                $nativeLang = [string]$st.targetLanguage
+            }
+        } catch {}
+    }
+    return @{
+        Url            = "http://127.0.0.1:$port/api/bridge/action"
+        Token          = $token
+        BaseUrl        = "http://127.0.0.1:$port"
+        NativeLanguage = $nativeLang
+    }
+}
+
+function Wait-ModifiersReleased {
+    for ($i = 0; $i -lt 30; $i++) {
+        $ctrlDown = ([AgentLinguaHotkeyNative]::GetAsyncKeyState(0x11) -band 0x8000) -ne 0
+        $altDown  = ([AgentLinguaHotkeyNative]::GetAsyncKeyState(0x12) -band 0x8000) -ne 0
+        if (-not $ctrlDown -and -not $altDown) { break }
+        Start-Sleep -Milliseconds 15
+    }
+    Start-Sleep -Milliseconds 40
+}
+
+function Invoke-BridgeTranslate {
+    param(
+        [Parameter(Mandatory)][string]$Text,
+        [Parameter(Mandatory)][string]$TargetLanguage
+    )
+    $ep = Get-BridgeEndpoint
+    if (-not $ep.Token) {
+        throw "AgentLingua bridge token not found in $($script:ResolvedDataDir) (is AgentLingua running?)."
+    }
+    $payload = @{
+        action  = 'translateText'
+        payload = @{
+            text           = $Text
+            targetLanguage = $TargetLanguage
+        }
+    } | ConvertTo-Json -Depth 4 -Compress
+
+    $req = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Post, $ep.Url)
+    $req.Headers.Add('x-tra-bridge-token', $ep.Token)
+    $req.Content = New-Object System.Net.Http.StringContent($payload, [System.Text.Encoding]::UTF8, 'application/json')
+
+    $resp = $script:HttpClient.SendAsync($req).GetAwaiter().GetResult()
+    $raw = $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+    if (-not $resp.IsSuccessStatusCode) {
+        throw "HTTP $([int]$resp.StatusCode): $raw"
+    }
+    $json = $raw | ConvertFrom-Json
+    if (-not $json.ok) {
+        throw "Bridge error: $($json.error)"
+    }
+    return [string]$json.value.text
+}
+
+function Show-TranslationPopup {
+    param(
+        [string]$Title,
+        [string]$Text
+    )
+    $form = New-Object System.Windows.Forms.Form
+    $form.Text = $Title
+    $form.Size = New-Object System.Drawing.Size(520, 260)
+    $form.MinimumSize = New-Object System.Drawing.Size(360, 160)
+    $form.StartPosition = 'Manual'
+    $form.TopMost = $true
+    $form.BackColor = [System.Drawing.Color]::FromArgb(24, 27, 30)
+    $form.ForeColor = [System.Drawing.Color]::FromArgb(235, 240, 245)
+    $form.FormBorderStyle = 'SizableToolWindow'
+
+    $cursor = [System.Windows.Forms.Cursor]::Position
+    $screen = [System.Windows.Forms.Screen]::FromPoint($cursor).WorkingArea
+    $x = [Math]::Max($screen.Left + 12, [Math]::Min($cursor.X - 100, $screen.Right - $form.Width - 12))
+    $y = [Math]::Max($screen.Top + 12, [Math]::Min($cursor.Y + 18, $screen.Bottom - $form.Height - 12))
+    $form.Location = New-Object System.Drawing.Point($x, $y)
+
+    $box = New-Object System.Windows.Forms.TextBox
+    $box.Multiline = $true
+    $box.ReadOnly = $true
+    $box.ScrollBars = 'Vertical'
+    $box.Dock = 'Fill'
+    $box.BackColor = [System.Drawing.Color]::FromArgb(30, 34, 38)
+    $box.ForeColor = [System.Drawing.Color]::FromArgb(235, 240, 245)
+    $box.BorderStyle = 'None'
+    $box.Font = New-Object System.Drawing.Font('Segoe UI', 10)
+    $box.Text = ($Text -replace "`r?`n", "`r`n")
+
+    $panel = New-Object System.Windows.Forms.FlowLayoutPanel
+    $panel.Dock = 'Bottom'
+    $panel.Height = 38
+    $panel.FlowDirection = 'RightToLeft'
+    $panel.Padding = New-Object System.Windows.Forms.Padding(6)
+    $panel.BackColor = [System.Drawing.Color]::FromArgb(24, 27, 30)
+
+    $btnClose = New-Object System.Windows.Forms.Button
+    $btnClose.Text = 'Close (Esc)'
+    $btnClose.AutoSize = $true
+    $btnClose.FlatStyle = 'Flat'
+    $btnClose.ForeColor = [System.Drawing.Color]::White
+    $btnClose.Add_Click({ $form.Close() })
+
+    $btnCopy = New-Object System.Windows.Forms.Button
+    $btnCopy.Text = 'Copy'
+    $btnCopy.AutoSize = $true
+    $btnCopy.FlatStyle = 'Flat'
+    $btnCopy.ForeColor = [System.Drawing.Color]::FromArgb(112, 184, 171)
+    $btnCopy.Add_Click({
+        [System.Windows.Forms.Clipboard]::SetText($Text)
+        $btnCopy.Text = 'Copied!'
+    })
+
+    $panel.Controls.Add($btnClose)
+    $panel.Controls.Add($btnCopy)
+    $form.Controls.Add($box)
+    $form.Controls.Add($panel)
+    $form.KeyPreview = $true
+    $form.Add_KeyDown({
+        if ($_.KeyCode -eq 'Escape') { $form.Close() }
+    })
+    $form.Show()
+    $box.SelectionLength = 0
+}
+
+function Invoke-TranslateAction {
+    param(
+        [Parameter(Mandatory)][string]$TargetLanguage,
+        [switch]$PasteInPlace,
+        [switch]$SelectAllIfEmpty
+    )
+    if ($script:Busy) { return }
+    $script:Busy = $true
+    try {
+        Wait-ModifiersReleased
+
+        $prevClip = $null
+        try {
+            if ([System.Windows.Forms.Clipboard]::ContainsText()) {
+                $prevClip = [System.Windows.Forms.Clipboard]::GetText()
+            }
+        } catch {}
+
+        $sentinel = '__AGENTLINGUA_CLIP_EMPTY_' + [guid]::NewGuid().ToString('N') + '__'
+        try { [System.Windows.Forms.Clipboard]::SetText($sentinel) } catch {}
+
+        [AgentLinguaHotkeyNative]::SendCtrlKey(0x43) # Ctrl+C
+        Start-Sleep -Milliseconds 130
+
+        $captured = ''
+        try {
+            if ([System.Windows.Forms.Clipboard]::ContainsText()) {
+                $captured = [System.Windows.Forms.Clipboard]::GetText()
+            }
+        } catch {}
+
+        if (($captured -eq $sentinel -or [string]::IsNullOrWhiteSpace($captured)) -and $SelectAllIfEmpty) {
+            [AgentLinguaHotkeyNative]::SendCtrlKey(0x41) # Ctrl+A
+            Start-Sleep -Milliseconds 90
+            [AgentLinguaHotkeyNative]::SendCtrlKey(0x43) # Ctrl+C
+            Start-Sleep -Milliseconds 130
+            try {
+                if ([System.Windows.Forms.Clipboard]::ContainsText()) {
+                    $captured = [System.Windows.Forms.Clipboard]::GetText()
+                }
+            } catch {}
+        }
+
+        if ($captured -eq $sentinel -or [string]::IsNullOrWhiteSpace($captured)) {
+            if ($null -ne $prevClip) {
+                try { [System.Windows.Forms.Clipboard]::SetText($prevClip) } catch {}
+            }
+            return
+        }
+
+        $translated = Invoke-BridgeTranslate -Text $captured -TargetLanguage $TargetLanguage
+        if ([string]::IsNullOrWhiteSpace($translated)) {
+            return
+        }
+
+        [System.Windows.Forms.Clipboard]::SetText($translated)
+        if ($PasteInPlace) {
+            Start-Sleep -Milliseconds 40
+            [AgentLinguaHotkeyNative]::SendCtrlKey(0x56) # Ctrl+V
+        } else {
+            Show-TranslationPopup -Title ("AgentLingua (EN -> {0})" -f $TargetLanguage.ToUpper()) -Text $translated
+        }
+    } catch {
+        $script:TrayIcon.ShowBalloonTip(3000, 'AgentLingua', "Error: $($_.Exception.Message)", [System.Windows.Forms.ToolTipIcon]::Warning)
+    } finally {
+        $script:Busy = $false
+    }
+}
+
+# Build clean tray icon programmatically (dark slate badge with teal "A")
+$bmp = New-Object System.Drawing.Bitmap(32, 32)
+$gfx = [System.Drawing.Graphics]::FromImage($bmp)
+$gfx.SmoothingMode = 'AntiAlias'
+$gfx.Clear([System.Drawing.Color]::Transparent)
+$bgBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(20, 26, 33))
+$gfx.FillEllipse($bgBrush, 1, 1, 30, 30)
+$pen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(94, 211, 186), 2.5)
+$gfx.DrawEllipse($pen, 2, 2, 28, 28)
+$font = New-Object System.Drawing.Font('Segoe UI', 14, [System.Drawing.FontStyle]::Bold)
+$fgBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(94, 211, 186))
+$gfx.DrawString('A', $font, $fgBrush, 7, 4)
+$gfx.Dispose()
+$bgBrush.Dispose()
+$pen.Dispose()
+$font.Dispose()
+$fgBrush.Dispose()
+$icon = [System.Drawing.Icon]::FromHandle($bmp.GetHicon())
+
+$script:TrayIcon = New-Object System.Windows.Forms.NotifyIcon
+$script:TrayIcon.Icon = $icon
+$script:TrayIcon.Text = 'AgentLingua (Ctrl+Alt+E: Native->EN | Ctrl+Alt+R: EN->Native)'
+$script:TrayIcon.Visible = $true
+
+$menu = New-Object System.Windows.Forms.ContextMenuStrip
+
+$miEn = $menu.Items.Add('Translate Clipboard -> EN')
+$miEn.Add_Click({
+    try {
+        if ([System.Windows.Forms.Clipboard]::ContainsText()) {
+            $t = [System.Windows.Forms.Clipboard]::GetText()
+            $res = Invoke-BridgeTranslate -Text $t -TargetLanguage 'en'
+            [System.Windows.Forms.Clipboard]::SetText($res)
+            $script:TrayIcon.ShowBalloonTip(2000, 'AgentLingua (Native -> EN)', 'Copied English translation to clipboard.', [System.Windows.Forms.ToolTipIcon]::Info)
+        }
+    } catch {
+        $script:TrayIcon.ShowBalloonTip(3000, 'AgentLingua', $_.Exception.Message, [System.Windows.Forms.ToolTipIcon]::Warning)
+    }
+})
+
+$miNative = $menu.Items.Add('Translate Clipboard -> Native')
+$miNative.Add_Click({
+    try {
+        if ([System.Windows.Forms.Clipboard]::ContainsText()) {
+            $ep = Get-BridgeEndpoint
+            $t = [System.Windows.Forms.Clipboard]::GetText()
+            $res = Invoke-BridgeTranslate -Text $t -TargetLanguage $ep.NativeLanguage
+            [System.Windows.Forms.Clipboard]::SetText($res)
+            Show-TranslationPopup -Title ("AgentLingua (EN -> {0})" -f $ep.NativeLanguage.ToUpper()) -Text $res
+        }
+    } catch {
+        $script:TrayIcon.ShowBalloonTip(3000, 'AgentLingua', $_.Exception.Message, [System.Windows.Forms.ToolTipIcon]::Warning)
+    }
+})
+
+$miDash = $menu.Items.Add('Open AgentLingua Dashboard')
+$miDash.Add_Click({
+    $ep = Get-BridgeEndpoint
+    Start-Process $ep.BaseUrl
+})
+
+[void]$menu.Items.Add('-')
+
+$miExit = $menu.Items.Add('Exit')
+$miExit.Add_Click({
+    [System.Windows.Forms.Application]::ExitThread()
+})
+
+$script:TrayIcon.ContextMenuStrip = $menu
+
+# Register global hotkeys: ID 1 = Ctrl+Alt+E (Native->EN in-place), ID 2 = Ctrl+Alt+R (EN->Native popup)
+$msgWin = New-Object AgentLinguaHotkeyWindow
+$mods = [AgentLinguaHotkeyNative]::MOD_CONTROL -bor [AgentLinguaHotkeyNative]::MOD_ALT -bor [AgentLinguaHotkeyNative]::MOD_NOREPEAT
+$reg1 = [AgentLinguaHotkeyNative]::RegisterHotKey($msgWin.Handle, 1, $mods, 0x45) # E
+$reg2 = [AgentLinguaHotkeyNative]::RegisterHotKey($msgWin.Handle, 2, $mods, 0x52) # R
+
+$msgWin.add_HotkeyPressed({
+    param($id)
+    if ($id -eq 1) {
+        Invoke-TranslateAction -TargetLanguage 'en' -PasteInPlace -SelectAllIfEmpty
+    } elseif ($id -eq 2) {
+        $ep = Get-BridgeEndpoint
+        Invoke-TranslateAction -TargetLanguage $ep.NativeLanguage
+    }
+})
+
+try {
+    if (-not $reg1 -or -not $reg2) {
+        $err1 = if (-not $reg1) { 'Ctrl+Alt+E' } else { '' }
+        $err2 = if (-not $reg2) { 'Ctrl+Alt+R' } else { '' }
+        $failed = @($err1, $err2) | Where-Object { $_ }
+        throw "RegisterHotKey failed for: $($failed -join ', ') (already claimed by another app)."
+    }
+    [System.Windows.Forms.Application]::Run()
+} finally {
+    if ($reg1) { [void][AgentLinguaHotkeyNative]::UnregisterHotKey($msgWin.Handle, 1) }
+    if ($reg2) { [void][AgentLinguaHotkeyNative]::UnregisterHotKey($msgWin.Handle, 2) }
+    $msgWin.Dispose()
+    $script:TrayIcon.Visible = $false
+    $script:TrayIcon.Dispose()
+    $icon.Dispose()
+    $bmp.Dispose()
+    $script:HttpClient.Dispose()
+    $mutex.ReleaseMutex()
+    $mutex.Dispose()
+}

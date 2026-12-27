@@ -51,10 +51,15 @@ Antigravity runs inference natively via Google rather than through a local `/v1/
 
 ---
 
-## 4. Direct Antigravity Cloud Code Backend & OmniRoute Support
+## 4. 3-Tier Reliability Cascade, 30-Day Cache & Backends
 
-- `src/core/antigravity-direct.mjs` authenticates independently with Google OAuth2 PKCE (`<tra-root>/.local/antigravity-auth.json`), discovers Cloud Code `projectId` via `/v1internal:loadCodeAssist`, and calls `v1internal:streamGenerateContent?alt=sse` for `gemini-3.5-flash-lite` **without** `thinkingConfig`.
-- Alternatively, users can add any OpenAI/OmniRoute/Anthropic provider (`custom-openai`) in the UI, stored encrypted via DPAPI (`Credential.ps1`) or AES-256-GCM.
+- **3-Tier Failover Cascade (`src/core/translator.mjs`, `src/bridge.mjs`):**
+  1. **Tier 1 (Primary Provider + Pool Rotation):** Groq rotates fast models (`openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`); Google AI rotates fast non-thinking Gemini models across all configured API keys with EWMA latency demotion and per-`(key, model)` HTTP 429/5xx cooldowns.
+  2. **Tier 2 (Google AI Free-Key Pool):** Automatic fallback to any saved non-cooled Google AI keys (`providerKeys`, `customApiKey2`, `GEMINI_API_KEY`) if the primary provider suffers rate limits or outages.
+  3. **Tier 3 (Codex Backend `gpt-6-luna`):** Final zero-key safety net via `chatgpt.com/backend-api/codex/responses` using `~/.codex/auth.json` (`effort: "none"`).
+- **30-Day Persistent Global Cache & In-Flight Deduplication:** `translation-cache.json` stores up to 3,000 LRU entries across all threads (0 ms / 0 tokens on repeated prose), while `inFlightTranslations` deduplicates concurrent identical requests.
+- **Direct Antigravity Cloud Code OAuth & Custom Endpoints:** `src/core/antigravity-direct.mjs` authenticates independently with Google OAuth2 PKCE (`<tra-root>/.local/antigravity-auth.json`), and any OpenAI/OmniRoute/Anthropic provider can be stored encrypted via DPAPI (`Credential.ps1`) or AES-256-GCM.
+- **`/raw/*` Bypass:** Prefixing any proxy route with `/raw` (e.g., `/raw/v1/responses`) or sending `x-agentlingua-bypass: 1` forwards requests verbatim without translation.
 
 ---
 

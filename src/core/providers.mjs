@@ -1,7 +1,8 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { parseModels } from './lib.mjs';
+import { jsonRead, parseModels } from './lib.mjs';
 import { rateFor } from './pricing.mjs';
 import { readAntigravityAuth } from './antigravity-direct.mjs';
 
@@ -81,9 +82,15 @@ export const PROVIDER_PRESETS = [
     kind: 'chat_completions',
     baseUrl: 'https://api.groq.com/openai/v1',
     requiresKey: true,
-    descRu: 'Сверхбыстрый инференс открытых моделей (Llama, Qwen, Gemma).',
-    descEn: 'Ultra-fast inference for open models (Llama, Qwen, Gemma).',
-    keyPlaceholder: 'gsk_...'
+    recommended: true,
+    descRu: 'Сверхбыстрый инференс открытых моделей с авто-ротацией (GPT-OSS-120B/20B, Qwen3.8).',
+    descEn: 'Ultra-fast inference with automatic fast-model rotation (GPT-OSS-120B/20B, Qwen3.8).',
+    keyPlaceholder: 'gsk_...',
+    curatedModels: [
+      { id: 'openai/gpt-oss-120b', name: 'GPT-OSS 120B (Groq)', context: 131072, owned_by: 'groq' },
+      { id: 'openai/gpt-oss-20b', name: 'GPT-OSS 20B (Groq)', context: 131072, owned_by: 'groq' },
+      { id: 'qwen/qwen3.8-27b', name: 'Qwen 3.8 27B (Groq)', context: 131072, owned_by: 'groq' }
+    ]
   },
   {
     id: 'custom_openai',
@@ -146,6 +153,20 @@ export const PROVIDER_PRESETS = [
       { id: 'gpt-6-luna', name: 'GPT-6 Luna (Codex CLI)', context: 400000, owned_by: 'openai-cli' },
       { id: 'gpt-5.4-mini', name: 'GPT-5.4 Mini (Codex CLI)', context: 400000, owned_by: 'openai-cli' },
       { id: 'gpt-6.1-sol', name: 'GPT-6.1 Sol (Codex CLI)', context: 400000, owned_by: 'openai-cli' }
+    ]
+  },
+  {
+    id: 'codex_backend',
+    category: 'local',
+    name: 'Codex Backend (GPT-6 Luna · Zero Key)',
+    kind: 'codex_backend',
+    baseUrl: 'https://chatgpt.com/backend-api/codex/responses',
+    requiresKey: false,
+    descRu: 'Прямой вызов Codex Backend (`gpt-6-luna`) через `~/.codex/auth.json` без API-ключа (также Tier-3 страховка каскада).',
+    descEn: 'Direct Codex Backend (`gpt-6-luna`) via `~/.codex/auth.json` with zero API key (also serves as Tier-3 cascade safety net).',
+    curatedModels: [
+      { id: 'gpt-6-luna', name: 'GPT-6 Luna (Codex Backend)', context: 400000, owned_by: 'openai-codex' },
+      { id: 'gpt-5.6-luna', name: 'GPT-5.6 Luna (Codex Backend)', context: 400000, owned_by: 'openai-codex' }
     ]
   },
   {
@@ -254,11 +275,14 @@ async function probeLocalEndpoint(probeUrl, fetchImpl = fetch) {
 
 export async function detectLocalProviders({
   dataDir = '',
+  codexHome = path.join(os.homedir(), '.codex'),
   fetchImpl = fetch,
   execFileSyncImpl = execFileSync
 } = {}) {
   const auth = dataDir ? readAntigravityAuth(dataDir) : null;
   const agyAuthed = Boolean(auth?.refreshToken || auth?.accessToken);
+  const codexAuth = jsonRead(path.join(codexHome, 'auth.json'), null);
+  const codexAuthed = Boolean(codexAuth?.tokens?.access_token || codexAuth?.OPENAI_API_KEY);
 
   const probeResults = await Promise.all(
     PROVIDER_PRESETS.map(async preset => {
@@ -282,6 +306,17 @@ export async function detectLocalProviders({
           statusEn: binPath ? 'CLI installed' : 'Not found in PATH',
           detectedPath: binPath,
           detectedModelCount: preset.curatedModels?.length || 0
+        };
+      }
+
+      if (preset.kind === 'codex_backend') {
+        return {
+          ...preset,
+          available: codexAuthed,
+          statusText: codexAuthed ? 'Авторизация Codex найдена' : 'Нет ~/.codex/auth.json',
+          statusEn: codexAuthed ? 'Codex auth detected' : 'No ~/.codex/auth.json',
+          detectedPath: codexAuthed ? path.join(codexHome, 'auth.json') : null,
+          detectedModelCount: preset.curatedModels?.length || 2
         };
       }
 

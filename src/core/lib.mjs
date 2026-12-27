@@ -382,7 +382,9 @@ export function stripGrokTranslate(original, baselineConfig = '') {
 }
 
 export function patchGrokModelsCache(rawJsonText, grokProxyUrl) {
-  return String(rawJsonText || '').replace(/https:\/\/cli-chat-proxy\.grok\.com\/v1/gi, grokProxyUrl);
+  return String(rawJsonText || '')
+    .replace(/https:\/\/cli-chat-proxy\.grok\.com\/v1/gi, grokProxyUrl)
+    .replace(/http:\/\/(?:127\.0\.0\.1|localhost):\d+\/grok\/v1/gi, grokProxyUrl);
 }
 
 export function stripGrokModelsCache(rawJsonText) {

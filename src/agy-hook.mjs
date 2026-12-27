@@ -3,7 +3,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jsonRead, writeJSON } from './core/lib.mjs';
-import { readTranslatorSettings } from './core/translator.mjs';
+import { readTranslatorSettings, isAutonomousOrcaDispatch } from './core/translator.mjs';
 import { extractCleanUserRequest, parseAntigravityTranscript } from './core/antigravity.mjs';
 import { createTranslatorBridge, defaultBridgeDataDir, DEFAULT_BRIDGE_PORT } from './bridge.mjs';
 
@@ -40,8 +40,9 @@ async function ensureBridgeServerStarted(dataDir, port = Number(process.env.TRA_
   } catch {}
 
   try {
+    const nodeCmd = /antigravity\.exe$/i.test(process.execPath) ? 'node' : process.execPath;
     const child = spawn(
-      process.execPath,
+      nodeCmd,
       [path.join(srcDir, 'server.mjs'), '--port', String(port), '--data-dir', dataDir],
       {
         cwd: traRoot,
@@ -91,6 +92,37 @@ async function callBridgeAction(dataDir, action, payload, timeoutMs = 90000) {
   return await fallbackBridge.dispatchAction(action, payload);
 }
 
+const ORCA_ENV_KEYS = [
+  'TRA_ORCA_ENGLISH_ONLY',
+  'ORCA_PANE_KEY',
+  'ORCA_TAB_ID',
+  'ORCA_WORKTREE_ID',
+  'ORCA_AGENT_HOOK_PORT',
+  'ORCA_AGENT_LAUNCH_TOKEN',
+  'ORCA_TERMINAL_HANDLE',
+  'ORCA_RUN_ID',
+  'ORCA_DISPATCH_ID',
+  'ORCA_TASK_ID'
+];
+const ORCA_PATH_RE = /[\\/]orca[\\/]workspaces[\\/]/i;
+
+function isOrcaRuntimeContext(payload = {}) {
+  for (const key of ORCA_ENV_KEYS) {
+    const v = String(process.env[key] || '').trim();
+    if (v && v !== '0' && v.toLowerCase() !== 'false') return true;
+  }
+  const paths = [
+    process.cwd(),
+    payload?.cwd,
+    payload?.workspacePath,
+    payload?.workingDirectory
+  ];
+  for (const p of paths) {
+    if (typeof p === 'string' && ORCA_PATH_RE.test(p)) return true;
+  }
+  return false;
+}
+
 async function run() {
   if (process.env.TRA_DISABLE_HOOK === '1') {
     process.stdout.write('{}\n');
@@ -114,10 +146,20 @@ async function run() {
   if (eventName === 'SessionStart') {
     await ensureBridgeServerStarted(dataDir);
     const settingsOnStart = readTranslatorSettings(dataDir);
-    if (settingsOnStart.antigravityOutputMode === 'cdp_native' && settingsOnStart.antigravityAutoAttach !== false) {
+    if (settingsOnStart.enabled && settingsOnStart.antigravityOutputMode === 'cdp_native' && settingsOnStart.antigravityAutoAttach !== false) {
       await callBridgeAction(dataDir, 'nativeReconcile', { startup: true }, 4000).catch(() => {});
     }
     process.stdout.write('{}\n');
+    return;
+  }
+
+  // Autonomous or Orca multi-agent sessions remain strictly English-only (0 bridge calls).
+  if (isOrcaRuntimeContext(payload)) {
+    if (eventName === 'PreToolUse') {
+      process.stdout.write(JSON.stringify({ decision: 'allow' }) + '\n');
+    } else {
+      process.stdout.write('{}\n');
+    }
     return;
   }
 
@@ -160,7 +202,9 @@ async function run() {
             : '';
       const cleanPrompt = extractCleanUserRequest(rawUserText);
       const isInternalReview =
-        latestUserStep?.source === 'SYSTEM' || /^\s*\[plan review(?:\s+due)?\]/i.test(cleanPrompt);
+        latestUserStep?.source === 'SYSTEM' ||
+        /^\s*\[plan review(?:\s+due)?\]/i.test(cleanPrompt) ||
+        isAutonomousOrcaDispatch({ input: [{ role: 'user', content: cleanPrompt }] });
       if (isInternalReview) {
         process.stdout.write('{}\n');
         return;

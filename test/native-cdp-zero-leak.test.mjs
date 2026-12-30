@@ -8,7 +8,7 @@ import vm from 'node:vm';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createTranslatorBridge } from '../src/bridge.mjs';
-import { saveTranslatorSettings } from '../src/core/translator.mjs';
+import { saveTranslatorSettings, protect, restore } from '../src/core/translator.mjs';
 import {
   antigravityPluginStatus,
   installAntigravityPlugin,
@@ -520,4 +520,408 @@ test('inspectCdpPageCompatibility falls back to bundle inspection when re-attach
   assert.equal(report.version, '2.40.0');
   assert.equal(report.encapsulatedBundle, true);
   assert.equal(report.stepCodec, true);
+});
+
+test('footers.js override links activate Antigravity native file/photo pills and React fiber URI handlers, and suppress duplicate pushes after native apply', async () => {
+  const [footers] = await loadNativeScriptPair();
+
+  // Lightweight DOM mock supporting siblings, attributes, listeners, and querySelectorAll
+  function makeNode(tag, text = '') {
+    const attrs = new Map();
+    const listeners = new Map();
+    const node = {
+      tagName: String(tag || 'DIV').toUpperCase(),
+      dataset: {},
+      style: {},
+      parentElement: null,
+      children: [],
+      _text: text,
+      get textContent() {
+        if (this.children.length === 0) return this._text;
+        return this.children.map(c => c.textContent).join('');
+      },
+      set textContent(v) {
+        this.children = [];
+        this._text = String(v ?? '');
+      },
+      get nextElementSibling() {
+        if (!this.parentElement) return null;
+        const siblings = this.parentElement.children;
+        const idx = siblings.indexOf(this);
+        return idx >= 0 && idx + 1 < siblings.length ? siblings[idx + 1] : null;
+      },
+      setAttribute(k, v) {
+        attrs.set(k, String(v));
+        if (k === 'data-testid') this.dataset.testid = String(v);
+        if (k === 'data-markdown-root') this.dataset.markdownRoot = String(v);
+      },
+      getAttribute(k) {
+        return attrs.has(k) ? attrs.get(k) : null;
+      },
+      removeAttribute(k) {
+        attrs.delete(k);
+      },
+      append(...items) {
+        for (const it of items) {
+          if (!it) continue;
+          it.parentElement = this;
+          this.children.push(it);
+        }
+      },
+      replaceChildren(...items) {
+        this.children = [];
+        this._text = '';
+        this.append(...items);
+      },
+      after(newNode) {
+        if (!this.parentElement) return;
+        const siblings = this.parentElement.children;
+        const idx = siblings.indexOf(this);
+        if (idx >= 0) {
+          newNode.parentElement = this.parentElement;
+          siblings.splice(idx + 1, 0, newNode);
+        }
+      },
+      remove() {
+        if (!this.parentElement) return;
+        const siblings = this.parentElement.children;
+        const idx = siblings.indexOf(this);
+        if (idx >= 0) siblings.splice(idx, 1);
+        this.parentElement = null;
+      },
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, []);
+        listeners.get(type).push(fn);
+      },
+      dispatch(type, ev = {}) {
+        const eventObj = {
+          defaultPrevented: false,
+          preventDefault() { this.defaultPrevented = true; },
+          stopPropagation() {},
+          button: 0,
+          ...ev
+        };
+        for (const fn of listeners.get(type) || []) fn(eventObj);
+        return eventObj;
+      },
+      querySelector(sel) {
+        return this.querySelectorAll(sel)[0] || null;
+      },
+      querySelectorAll(sel) {
+        const matches = [];
+        const parts = sel.split(',').map(s => s.trim());
+        const check = n => parts.some(p => {
+          if (p === '[data-uri]') return n.getAttribute('data-uri') !== null;
+          if (p === 'a[href]') return n.tagName === 'A' && n.getAttribute('href') !== null;
+          if (p === 'a') return n.tagName === 'A';
+          if (p === 'span') return n.tagName === 'SPAN';
+          if (p === 'button') return n.tagName === 'BUTTON';
+          if (p === '[data-markdown-root]') return n.getAttribute('data-markdown-root') !== null;
+          const attrMatch = /^\[([a-z0-9_-]+)="([^"]+)"\]$/i.exec(p);
+          if (attrMatch) return n.getAttribute(attrMatch[1]) === attrMatch[2];
+          return false;
+        });
+        const walk = n => {
+          for (const c of n.children || []) {
+            if (check(c)) matches.push(c);
+            walk(c);
+          }
+        };
+        walk(this);
+        return matches;
+      }
+    };
+    return node;
+  }
+
+  const root = makeNode('div');
+  const head = makeNode('head');
+  const origEl = makeNode('div');
+  origEl.setAttribute('data-markdown-root', '');
+  origEl._text = 'Inspect qa_photo.png and other links.';
+
+  // Antigravity's native hidden file button uses lowercase drive letter + encoded %3A
+  const nativeBtn = makeNode('button', 'qa_photo.png');
+  nativeBtn.setAttribute('data-uri', 'file:///d%3A/AI/3d/renders/qa_photo.png');
+  nativeBtn.setAttribute('title', 'd:\\AI\\3d\\renders\\qa_photo.png');
+  const events = [];
+  nativeBtn.__reactProps$test = {
+    onClick: () => events.push({ kind: 'native-btn-click' }),
+    onAuxClick: () => events.push({ kind: 'native-btn-auxclick' })
+  };
+  origEl.append(nativeBtn);
+  root.append(origEl);
+
+  const stepNode = {
+    step: { case: 'plannerResponse', value: { response: 'Inspect qa_photo.png' } },
+    metadata: { createdAt: { seconds: 1798645713n, nanos: 123 } }
+  };
+  origEl.__reactFiber$test = {
+    memoizedProps: {
+      openUri: uri => events.push({ kind: 'openUri', uri }),
+      onConversationLinkClick: id => events.push({ kind: 'conversation', id }),
+      onCustomizationLinkClick: id => events.push({ kind: 'customization', id }),
+      onSidecarLinkClick: (target, opts) => events.push({ kind: 'sidecar', target, opts })
+    },
+    return: {
+      memoizedProps: {
+        cascadeId: 'conv-links-1',
+        step: stepNode
+      }
+    }
+  };
+
+  const sandbox = {
+    console,
+    Intl,
+    document: {
+      hidden: false,
+      head,
+      documentElement: root,
+      createElement: tag => makeNode(tag),
+      createTextNode: txt => makeNode('#text', txt),
+      querySelectorAll: sel => root.querySelectorAll(sel),
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    }
+  };
+  sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(footers, ctx);
+
+  const stepKey = sandbox.AGTranslateFooters.stepKey(stepNode, 'conv-links-1', 'Inspect qa_photo.png');
+  const translatedMarkdown = [
+    'Проверьте [qa_photo.png](file:///D:/AI/3d/renders/qa_photo.png),',
+    '![Скрин](file:///D:/AI/3d/renders/shot_(1).png),',
+    '[фото с пробелом](<file:///D:/My Photos/pic (2).jpg>),',
+    '[Чат](conversation://conv-99),',
+    '[Плагин](customization://tra-translator),',
+    '[Панель](sidecar://tra-translator/tra_dashboard/),',
+    '[XSS](javascript:alert(1)).'
+  ].join(' ');
+
+  sandbox.AGTranslateFooters.applyPushResult({
+    type: 'translationResult',
+    conversationId: 'conv-links-1',
+    stepKey,
+    originalText: 'Inspect qa_photo.png',
+    text: translatedMarkdown
+  });
+
+  const ovView = origEl.nextElementSibling;
+  assert.equal(ovView?.getAttribute('data-agt-translated-view'), '1');
+  const anchors = ovView.querySelectorAll('a');
+  assert.equal(anchors.length, 6, 'All 6 safe links (including image & angle-bracket path) must render as <a>, excluding javascript:');
+
+  // 1. Clicking file:///D:/... delegates to Antigravity's hidden button with file:///d%3A/...
+  const photoLink = anchors[0];
+  assert.equal(photoLink.getAttribute('data-agt-link-kind'), 'file');
+  assert.equal(photoLink.getAttribute('title'), 'd:\\AI\\3d\\renders\\qa_photo.png');
+  const clickEv = photoLink.dispatch('click');
+  assert.equal(clickEv.defaultPrevented, true, 'file:// link must call preventDefault to avoid Chromium blocking');
+  photoLink.dispatch('auxclick', { button: 1 });
+
+  // 2. Image link with balanced parentheses activates openUri on React fiber
+  const imgLink = anchors[1];
+  assert.equal(imgLink.getAttribute('href'), 'file:///D:/AI/3d/renders/shot_(1).png');
+  imgLink.dispatch('click');
+
+  // 3. Angle-bracket link with spaces activates openUri
+  const spaceLink = anchors[2];
+  assert.equal(spaceLink.getAttribute('href'), 'file:///D:/My Photos/pic (2).jpg');
+  spaceLink.dispatch('click');
+
+  // 4. Antigravity custom schemes activate specialized fiber handlers
+  anchors[3].dispatch('click');
+  anchors[4].dispatch('click');
+  anchors[5].dispatch('click');
+
+  assert.deepEqual(JSON.parse(JSON.stringify(events)), [
+    { kind: 'native-btn-click' },
+    { kind: 'native-btn-auxclick' },
+    { kind: 'openUri', uri: 'file:///D:/AI/3d/renders/shot_(1).png' },
+    { kind: 'openUri', uri: 'file:///D:/My Photos/pic (2).jpg' },
+    { kind: 'conversation', id: 'conv-99' },
+    { kind: 'customization', id: 'tra-translator' },
+    { kind: 'sidecar', target: 'tra-translator/tra_dashboard/', opts: { autoStart: true } }
+  ]);
+
+  // 5. Once marked natively applied, a late/duplicate push MUST NOT mount an override view
+  sandbox.AGTranslateFooters.markNativeApplied({
+    stepKey,
+    conversationId: 'conv-links-1',
+    step: stepNode,
+    originalText: 'Inspect qa_photo.png',
+    showIndicators: false
+  });
+  assert.equal(origEl.nextElementSibling?.getAttribute('data-agt-translated-view') ?? null, null);
+  sandbox.AGTranslateFooters.applyPushResult({
+    type: 'translationResult',
+    conversationId: 'conv-links-1',
+    stepKey,
+    originalText: 'Inspect qa_photo.png',
+    text: 'Поздний дубликат перевода'
+  });
+  assert.equal(
+    origEl.nextElementSibling?.getAttribute('data-agt-translated-view') ?? null,
+    null,
+    'Late duplicate push after markNativeApplied must not mount DOM override'
+  );
+});
+
+test('translator.mjs protect/restore preserves angle-bracket file:// URLs with spaces and parenthesized photo filenames', () => {
+  const sample =
+    'Check [my photo.png](<file:///D:/My Photos/render (1).png>), [shot.png](file:///D:/renders/shot_(2).png), and <file:///D:/My Photos/shot 3.webp>.';
+  const protectedText = protect(sample, [], { translateNonAsciiInlineCode: false });
+  assert.ok(!protectedText.masked.includes('My Photos'), 'Spaces inside <file:///...> must stay inside a single protected token');
+  assert.ok(!protectedText.masked.includes('shot_(2).png'), 'Balanced parens inside file:// URL must stay inside a single protected token');
+  const translatedMasked = protectedText.masked.replace(/^Check/, 'Проверьте');
+  const restored = restore(translatedMasked, protectedText, true);
+  assert.equal(
+    restored,
+    'Проверьте [my photo.png](<file:///D:/My Photos/render (1).png>), [shot.png](file:///D:/renders/shot_(2).png), and <file:///D:/My Photos/shot 3.webp>.'
+  );
+});
+
+test('adapter.js recovers native stream update across reconnects and preserves pageBounds on incremental stepsUpdate', async () => {
+  const [footers, adapter] = await loadNativeScriptPair();
+  const bootstrap = buildBootstrap(30_000);
+  const sandbox = {
+    console,
+    setTimeout,
+    clearTimeout,
+    TextDecoder,
+    TextEncoder,
+    Uint8Array,
+    BigInt,
+    URL,
+    Intl,
+    structuredClone,
+    location: { origin: 'http://127.0.0.1:52828', pathname: '/c/conv-reconnect-1' },
+    document: {
+      hidden: false,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    },
+    __AGT_BINDING__(rawPayload) {
+      const { id, data } = JSON.parse(rawPayload);
+      if (data?.action === 'settings') {
+        queueMicrotask(() => sandbox.__AGT_RESOLVE__(id, { enabled: true, showIndicators: false, batchDisplay: true, pushSettings: true }, null));
+        return;
+      }
+      if (data?.action === 'resolveDisplayBatch') {
+        const results = (data.items || []).map(it => ({ id: it.id, status: 'pending' }));
+        queueMicrotask(() => sandbox.__AGT_RESOLVE__(id, { results }, null));
+        return;
+      }
+      queueMicrotask(() => sandbox.__AGT_RESOLVE__(id, true, null));
+    }
+  };
+  sandbox.globalThis = sandbox;
+  sandbox.self = sandbox;
+  sandbox.top = sandbox;
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(`${bootstrap}\n${footers}\n${adapter}`, ctx);
+
+  let holdStreamResolve;
+  const holdStream = new Promise(r => { holdStreamResolve = r; });
+  const origReply = 'Rendered [photo.png](file:///D:/renders/photo.png) successfully.';
+  const rawClient = {
+    async *streamAgentStateUpdates() {
+      yield {
+        $typeName: 'agent.AgentStateUpdateEvent',
+        update: {
+          conversationId: 'conv-reconnect-1',
+          mainTrajectoryUpdate: {
+            stepsUpdate: {
+              totalLength: 50,
+              pageBounds: { startIndex: 40, endIndexExclusive: 50 },
+              indices: [49],
+              steps: [
+                {
+                  $typeName: 'gemini_coder.Step',
+                  status: 3,
+                  metadata: { createdAt: { seconds: 1798645900n, nanos: 0 } },
+                  step: { case: 'plannerResponse', value: { response: origReply } }
+                }
+              ]
+            }
+          }
+        }
+      };
+      // Incremental update omitting pageBounds must NOT wipe pageBounds
+      yield {
+        $typeName: 'agent.AgentStateUpdateEvent',
+        update: {
+          conversationId: 'conv-reconnect-1',
+          mainTrajectoryUpdate: {
+            stepsUpdate: {
+              totalLength: 50,
+              indices: [49],
+              steps: [
+                {
+                  $typeName: 'gemini_coder.Step',
+                  status: 3,
+                  metadata: { createdAt: { seconds: 1798645900n, nanos: 0 } },
+                  step: { case: 'plannerResponse', value: { response: origReply } }
+                }
+              ]
+            }
+          }
+        }
+      };
+      await holdStream;
+    }
+  };
+
+  const wrapped = sandbox.__JETSKI_LS_CLIENT_DECORATOR__(rawClient);
+  const iter = wrapped.streamAgentStateUpdates({ cascadeId: 'conv-reconnect-1' })[Symbol.asyncIterator]();
+  const ev1 = await iter.next();
+  const ev2 = await iter.next();
+  assert.equal(ev1.done, false);
+  assert.equal(ev2.done, false);
+
+  // Push translation with a DIFFERENT stepKey (simulating post-reconnect or non-streamed batch)
+  const translated = 'Отрендерил [photo.png](file:///D:/renders/photo.png) успешно.';
+  sandbox.__AGT_PUSH__([
+    {
+      type: 'translationResult',
+      conversationId: 'conv-reconnect-1',
+      stepKey: 'unmatched-old-stream-key',
+      originalText: origReply,
+      text: translated
+    }
+  ]);
+
+  const ev3 = await iter.next();
+  assert.equal(ev3.done, false);
+  const su = ev3.value.update.mainTrajectoryUpdate.stepsUpdate;
+  assert.deepEqual(su.pageBounds, { startIndex: 40, endIndexExclusive: 50 }, 'pageBounds must be preserved on synthetic step update');
+  assert.equal(su.steps[0].step.value.response, translated, 'Live stream recovery must emit native translated step');
+
+  holdStreamResolve();
+  await iter.return?.();
+  sandbox.AGTranslate.detach();
+});
+
+test('server.mjs exits immediately on EADDRINUSE instead of leaving zombie CDP daemons', async () => {
+  const blocker = http.createServer((_req, res) => { res.writeHead(200); res.end('busy'); });
+  await new Promise(r => blocker.listen(0, '127.0.0.1', r));
+  const occupiedPort = blocker.address().port;
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tra-server-eaddr-'));
+  try {
+    const res = spawnSync(
+      process.execPath,
+      [path.join(traRoot, 'src', 'server.mjs'), '--port', String(occupiedPort), '--data-dir', tmpDir],
+      { encoding: 'utf8', timeout: 8000 }
+    );
+    assert.equal(res.signal, null, 'Duplicate server.mjs must exit on its own, not hang until killed');
+    assert.equal(res.status, 1, 'Duplicate server.mjs must exit with code 1 on EADDRINUSE');
+    assert.match(res.stderr, /failed to start/i);
+  } finally {
+    blocker.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

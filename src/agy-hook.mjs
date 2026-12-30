@@ -35,7 +35,7 @@ function saveHookState(filePath, state) {
 
 async function ensureBridgeServerStarted(dataDir, port = Number(process.env.TRA_PORT || DEFAULT_BRIDGE_PORT)) {
   try {
-    const res = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(1000) });
+    const res = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(2500) });
     if (res.ok) return port;
   } catch {}
 

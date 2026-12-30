@@ -15,8 +15,11 @@
   const pendingMap = new Map();
   const failures = new Map();
   const overrides = new Map();
+  const nativeApplied = new Map();
   const languageNames = new Intl.DisplayNames(['en'], { type: 'language' });
   const metaCache = new WeakMap();
+  const LINK_SCHEMES_RE = /^(?:https?:|file:|conversation:|customization:|sidecar:|plugin:)/i;
+  const LOCAL_PATH_RE = /^(?:[A-Za-z]:[\\/]|\/(?!\/))/;
   let observer, style, frame, scheduled = false, visibilityHandler;
 
   function key(id, kind, stamp) {
@@ -114,7 +117,11 @@
         `[${overrideViewAttr}="1"] li{margin:.2em 0}` +
         `[${overrideViewAttr}="1"] table{border-collapse:collapse;margin:.6em 0;width:100%;font-size:.92em}` +
         `[${overrideViewAttr}="1"] th,[${overrideViewAttr}="1"] td{border:1px solid rgba(128,128,128,.3);padding:4px 8px;text-align:left}` +
-        `[${overrideViewAttr}="1"] th{font-weight:600;background:rgba(128,128,128,.1)}`;
+        `[${overrideViewAttr}="1"] th{font-weight:600;background:rgba(128,128,128,.1)}` +
+        `[${overrideViewAttr}="1"] a{color:var(--color-link,#6a9fcb);text-decoration:underline;text-underline-offset:2px;cursor:pointer}` +
+        `[${overrideViewAttr}="1"] a:hover{opacity:.88}` +
+        `[${overrideViewAttr}="1"] a[data-agt-link-kind="file"]{text-decoration:none;font-weight:500;padding:1px 5px;border-radius:5px;background:rgba(106,159,203,.12)}` +
+        `[${overrideViewAttr}="1"] a[data-agt-link-kind="file"]:hover{background:rgba(106,159,203,.24);text-decoration:underline}`;
       document.head.append(style);
     }
     if (typeof MutationObserver === 'function') {
@@ -127,12 +134,186 @@
     }
   }
 
-  function appendInlineNodes(parent, line, depth = 0) {
+  function toLinkHref(rawDest) {
+    let dest = String(rawDest || '').trim();
+    if (dest.startsWith('<') && dest.endsWith('>')) dest = dest.slice(1, -1).trim();
+    if (!dest) return null;
+    if (LINK_SCHEMES_RE.test(dest)) return dest;
+    if (LOCAL_PATH_RE.test(dest)) {
+      const normalized = dest.replace(/\\/g, '/');
+      return normalized.startsWith('/') ? `file://${normalized}` : `file:///${normalized}`;
+    }
+    return null;
+  }
+
+  function normalizeUriForMatch(rawUri) {
+    const raw = String(rawUri || '').trim();
+    if (!raw) return '';
+    let decoded = raw;
+    try { decoded = decodeURI(raw); } catch {}
+    decoded = decoded.replace(/^file:\/\/\/([A-Za-z])%3A\//i, (_m, d) => `file:///${d.toLowerCase()}:/`);
+    decoded = decoded.replace(/^file:\/\/\/([A-Za-z]):\//i, (_m, d) => `file:///${d.toLowerCase()}:/`);
+    decoded = decoded.replace(/\\/g, '/');
+    return decoded.replace(/\/+$/, '');
+  }
+
+  function getMarkdownFiberProps(el) {
+    if (!el) return null;
+    const fiberKey = Object.keys(el).find(name => name.startsWith('__reactFiber$'));
+    if (!fiberKey) return null;
+    for (let node = el[fiberKey], depth = 0; node && depth < 24; node = node.return, depth++) {
+      const props = node.memoizedProps;
+      if (!props || typeof props !== 'object') continue;
+      if (
+        typeof props.openUri === 'function' ||
+        typeof props.onConversationLinkClick === 'function' ||
+        typeof props.onCustomizationLinkClick === 'function' ||
+        typeof props.onSidecarLinkClick === 'function'
+      ) {
+        return props;
+      }
+    }
+    return null;
+  }
+
+  function findNativeLinkElement(origEl, href) {
+    if (!origEl || typeof origEl.querySelectorAll !== 'function') return null;
+    const targetNorm = normalizeUriForMatch(href);
+    if (!targetNorm) return null;
+    const targetNoHash = targetNorm.split('#')[0];
+    let fallbackNoHash = null;
+    for (const node of origEl.querySelectorAll('[data-uri], a[href]')) {
+      const raw = node.getAttribute?.('data-uri') || node.getAttribute?.('href') || '';
+      if (!raw) continue;
+      const norm = normalizeUriForMatch(raw);
+      if (norm === targetNorm) return node;
+      if (!fallbackNoHash && norm.split('#')[0] === targetNoHash) fallbackNoHash = node;
+    }
+    return fallbackNoHash;
+  }
+
+  function invokeNativeElement(node, ev, isAux) {
+    if (!node || node.disabled) return false;
+    const propsKey = Object.keys(node).find(name => name.startsWith('__reactProps$'));
+    const props = propsKey ? node[propsKey] : null;
+    if (typeof MouseEvent === 'function' && typeof node.dispatchEvent === 'function') {
+      const hasHandler = isAux
+        ? typeof props?.onAuxClick === 'function'
+        : typeof props?.onClick === 'function';
+      if (hasHandler) {
+        node.dispatchEvent(new MouseEvent(isAux ? 'auxclick' : 'click', {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          button: isAux ? 1 : (ev?.button || 0),
+          ctrlKey: Boolean(ev?.ctrlKey),
+          metaKey: Boolean(ev?.metaKey),
+          shiftKey: Boolean(ev?.shiftKey),
+          altKey: Boolean(ev?.altKey)
+        }));
+        return true;
+      }
+    }
+    if (isAux) {
+      if (typeof props?.onAuxClick === 'function') {
+        props.onAuxClick(ev);
+        return true;
+      }
+      return false;
+    }
+    if (typeof props?.onClick === 'function') {
+      props.onClick(ev);
+      return true;
+    }
+    return false;
+  }
+
+  function activateNativeLink(origEl, href, ev, isAux = false) {
+    const nativeNode = findNativeLinkElement(origEl, href);
+    if (nativeNode && invokeNativeElement(nativeNode, ev, isAux)) {
+      return true;
+    }
+    const mdProps = getMarkdownFiberProps(origEl);
+    if (mdProps) {
+      const canonicalHref = nativeNode?.getAttribute?.('data-uri') || href;
+      const lower = canonicalHref.toLowerCase();
+      if (lower.startsWith('sidecar://') && typeof mdProps.onSidecarLinkClick === 'function') {
+        const target = canonicalHref.slice('sidecar://'.length).replace(/^\/+/, '');
+        mdProps.onSidecarLinkClick(target, { autoStart: true });
+        return true;
+      }
+      if (lower.startsWith('conversation://') && typeof mdProps.onConversationLinkClick === 'function') {
+        const convId = canonicalHref.slice('conversation://'.length).replace(/^\/+|\/+$/g, '');
+        if (convId) {
+          mdProps.onConversationLinkClick(convId);
+          return true;
+        }
+      }
+      if (lower.startsWith('customization://') && typeof mdProps.onCustomizationLinkClick === 'function') {
+        const custId = canonicalHref.slice('customization://'.length).replace(/^\/+|\/+$/g, '');
+        if (custId) {
+          mdProps.onCustomizationLinkClick(custId);
+          return true;
+        }
+      }
+      if (typeof mdProps.openUri === 'function') {
+        mdProps.openUri(canonicalHref, ev);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function fallbackLinkLabel(href) {
+    const clean = String(href || '').split('#')[0].split('?')[0].replace(/\/+$/, '');
+    const seg = clean.split('/').pop();
+    if (!seg) return href;
+    try { return decodeURIComponent(seg); } catch { return seg; }
+  }
+
+  function createInteractiveLink(href, labelText, isImage, origEl, depth, rawLabel = false) {
+    const link = document.createElement('a');
+    const isFileOrApp = !/^https?:/i.test(href);
+    link.setAttribute?.('href', href);
+    link.setAttribute?.('data-uri', href);
+    if (isFileOrApp) {
+      link.setAttribute?.('data-agt-link-kind', 'file');
+    } else {
+      link.setAttribute?.('target', '_blank');
+      link.setAttribute?.('rel', 'noopener noreferrer');
+    }
+    const nativeMatch = findNativeLinkElement(origEl, href);
+    const nativeTitle = nativeMatch?.getAttribute?.('title');
+    if (nativeTitle) link.setAttribute?.('title', nativeTitle);
+    else if (isFileOrApp) link.setAttribute?.('title', href.replace(/^file:\/\/\//i, ''));
+
+    const onActivate = (ev, isAux) => {
+      if (ev?.defaultPrevented) return;
+      if (isAux && ev?.button !== 1) return;
+      const handled = activateNativeLink(origEl, href, ev, isAux);
+      if (handled || isFileOrApp) {
+        ev?.preventDefault?.();
+        ev?.stopPropagation?.();
+      }
+    };
+    link.addEventListener?.('click', ev => onActivate(ev, false));
+    link.addEventListener?.('auxclick', ev => onActivate(ev, true));
+
+    const effectiveLabel = labelText && labelText.trim() ? labelText : fallbackLinkLabel(href);
+    if (rawLabel) {
+      link.append?.(document.createTextNode(effectiveLabel));
+    } else {
+      appendInlineNodes(link, effectiveLabel, depth + 1, origEl);
+    }
+    return link;
+  }
+
+  function appendInlineNodes(parent, line, depth = 0, origEl = null) {
     if (depth > 4) {
       parent.append?.(document.createTextNode(line));
       return;
     }
-    const tokenRe = /`([^`]+)`|\[([^\]]+)\]\(([^)]+)\)|\*\*\*([^\s*](?:[^*]*[^\s*])?)\*\*\*|\*\*((?:`[^`]+`|[^*]+|\*(?!\*)|\*(?=\*\*(?!\*)))+?)\*\*(?!\*)|~~([^~]+)~~|\*([^\s*](?:[^*]*[^\s*])?)\*|(?<![\p{L}\p{N}_])_([^\s_](?:[^_]*[^\s_])?)_(?![\p{L}\p{N}_])/gu;
+    const tokenRe = /`([^`]+)`|(!?)\[([^\]]*)\]\((<[^>\r\n]+>|(?:[^()\s]+|\([^()\s]*\))+)(?:\s+"[^"]*")?\)|<((?:https?:|file:|conversation:|customization:|sidecar:|plugin:)[^>\r\n]+)>|\*\*\*([^\s*](?:[^*]*[^\s*])?)\*\*\*|\*\*((?:`[^`]+`|[^*]+|\*(?!\*)|\*(?=\*\*(?!\*)))+?)\*\*(?!\*)|~~([^~]+)~~|\*([^\s*](?:[^*]*[^\s*])?)\*|(?<![\p{L}\p{N}_])_([^\s_](?:[^_]*[^\s_])?)_(?![\p{L}\p{N}_])/gu;
     let last = 0, m;
     while ((m = tokenRe.exec(line)) !== null) {
       if (m.index > last) parent.append?.(document.createTextNode(line.slice(last, m.index)));
@@ -140,35 +321,37 @@
         const code = document.createElement('code');
         code.textContent = m[1];
         parent.append?.(code);
-      } else if (m[2] !== undefined && m[3] !== undefined) {
-        const href = m[3].trim();
-        if (/^(?:https?:|file:)/i.test(href)) {
-          const link = document.createElement('a');
-          link.setAttribute?.('href', href);
-          link.setAttribute?.('target', '_blank');
-          link.setAttribute?.('rel', 'noopener noreferrer');
-          appendInlineNodes(link, m[2], depth + 1);
-          parent.append?.(link);
+      } else if (m[3] !== undefined && m[4] !== undefined) {
+        const href = toLinkHref(m[4]);
+        if (href) {
+          parent.append?.(createInteractiveLink(href, m[3], m[2] === '!', origEl, depth));
         } else {
           parent.append?.(document.createTextNode(m[0]));
         }
-      } else if (m[4] !== undefined) {
+      } else if (m[5] !== undefined) {
+        const href = toLinkHref(m[5]);
+        if (href) {
+          parent.append?.(createInteractiveLink(href, m[5], false, origEl, depth, true));
+        } else {
+          parent.append?.(document.createTextNode(m[0]));
+        }
+      } else if (m[6] !== undefined) {
         const strong = document.createElement('strong');
         const em = document.createElement('em');
-        appendInlineNodes(em, m[4], depth + 1);
+        appendInlineNodes(em, m[6], depth + 1, origEl);
         strong.append?.(em);
         parent.append?.(strong);
-      } else if (m[5] !== undefined) {
+      } else if (m[7] !== undefined) {
         const strong = document.createElement('strong');
-        appendInlineNodes(strong, m[5], depth + 1);
+        appendInlineNodes(strong, m[7], depth + 1, origEl);
         parent.append?.(strong);
-      } else if (m[6] !== undefined) {
+      } else if (m[8] !== undefined) {
         const strike = document.createElement('s');
-        appendInlineNodes(strike, m[6], depth + 1);
+        appendInlineNodes(strike, m[8], depth + 1, origEl);
         parent.append?.(strike);
-      } else if (m[7] !== undefined || m[8] !== undefined) {
+      } else if (m[9] !== undefined || m[10] !== undefined) {
         const em = document.createElement('em');
-        appendInlineNodes(em, m[7] !== undefined ? m[7] : m[8], depth + 1);
+        appendInlineNodes(em, m[9] !== undefined ? m[9] : m[10], depth + 1, origEl);
         parent.append?.(em);
       }
       last = tokenRe.lastIndex;
@@ -188,7 +371,7 @@
     return trimmed.split(/(?<!\\)\|/).map(cell => cell.trim());
   }
 
-  function renderSafeMarkdown(container, text) {
+  function renderSafeMarkdown(container, text, origEl = null) {
     const lines = String(text || '').split(/\r?\n/);
     let fenceChar = '', fenceBuf = [], listEl = null, listTag = '';
     const flushList = () => { listEl = null; listTag = ''; };
@@ -216,7 +399,7 @@
       if (heading) {
         flushList();
         const h = document.createElement(`h${Math.min(4, heading[1].length)}`);
-        appendInlineNodes(h, heading[2]);
+        appendInlineNodes(h, heading[2], 0, origEl);
         container.append?.(h);
         continue;
       }
@@ -229,7 +412,7 @@
           container.append?.(listEl);
         }
         const li = document.createElement('li');
-        appendInlineNodes(li, listMatch[1]);
+        appendInlineNodes(li, listMatch[1], 0, origEl);
         listEl.append?.(li);
         continue;
       }
@@ -240,7 +423,7 @@
         const headTr = document.createElement('tr');
         for (const hCell of splitTableRow(line)) {
           const th = document.createElement('th');
-          appendInlineNodes(th, hCell);
+          appendInlineNodes(th, hCell, 0, origEl);
           headTr.append?.(th);
         }
         thead.append?.(headTr);
@@ -254,7 +437,7 @@
           const tr = document.createElement('tr');
           for (const dCell of splitTableRow(rowLine)) {
             const td = document.createElement('td');
-            appendInlineNodes(td, dCell);
+            appendInlineNodes(td, dCell, 0, origEl);
             tr.append?.(td);
           }
           tbody.append?.(tr);
@@ -266,11 +449,11 @@
       if (!line.trim()) continue;
       if (line.trimStart().startsWith('>')) {
         const bq = document.createElement('blockquote');
-        appendInlineNodes(bq, line.replace(/^\s*>\s?/, ''));
+        appendInlineNodes(bq, line.replace(/^\s*>\s?/, ''), 0, origEl);
         container.append?.(bq);
       } else {
         const p = document.createElement('p');
-        appendInlineNodes(p, line);
+        appendInlineNodes(p, line, 0, origEl);
         container.append?.(p);
       }
     }
@@ -335,13 +518,13 @@
     if (view && entry.renderedText !== entry.translatedText) {
       view.replaceChildren?.();
       if (typeof view.replaceChildren !== 'function') view.textContent = '';
-      renderSafeMarkdown(view, entry.translatedText);
+      renderSafeMarkdown(view, entry.translatedText, el);
       entry.renderedText = entry.translatedText;
     }
     if (!view && typeof document?.createElement === 'function') {
       view = document.createElement('div');
       view.setAttribute?.(overrideViewAttr, '1');
-      renderSafeMarkdown(view, entry.translatedText);
+      renderSafeMarkdown(view, entry.translatedText, el);
       entry.renderedText = entry.translatedText;
       if (!insertAfterElement(el, view)) return;
     }
@@ -556,8 +739,10 @@
     notePendingPush(step, id, info) {
       const { primaryKey, altIdentity } = stepIdentityPair(step, id, info?.originalText);
       if (!primaryKey || overrides.has(primaryKey)) return;
+      const orig = info?.originalText || '';
+      if (nativeApplied.get(primaryKey) === orig || (altIdentity && nativeApplied.get(altIdentity) === orig)) return;
       const existing = pendingMap.get(primaryKey);
-      if (existing && existing.originalText === (info?.originalText || '')) return;
+      if (existing && existing.originalText === orig) return;
       if (existing?.altIdentity && existing.altIdentity !== altIdentity) pendingMap.delete(existing.altIdentity);
       const pendingEntry = {
         originalText: info?.originalText || '',
@@ -585,6 +770,13 @@
       const id = entry?.id || ev.conversationId;
       const originalText = entry?.originalText ?? ev.originalText ?? '';
       const altIdentity = entry?.altIdentity || textFallbackKey(id, 'plannerResponse', originalText);
+      if (
+        !entry &&
+        ((nativeApplied.has(candidateKey) && (ev.originalText === undefined || nativeApplied.get(candidateKey) === originalText)) ||
+          (altIdentity && nativeApplied.has(altIdentity) && (ev.originalText === undefined || nativeApplied.get(altIdentity) === originalText)))
+      ) {
+        return;
+      }
       pendingMap.delete(candidateKey);
       if (altIdentity) pendingMap.delete(altIdentity);
       if (ev.error) {
@@ -648,6 +840,8 @@
       const pair = step ? stepIdentityPair(step, conversationId, originalText) : { primaryKey: stepKey, altIdentity: null };
       const keys = new Set([stepKey, pair.primaryKey, pair.altIdentity].filter(Boolean));
       for (const k of keys) {
+        nativeApplied.set(k, originalText ?? '');
+        if (nativeApplied.size > 500) nativeApplied.delete(nativeApplied.keys().next().value);
         const p = pendingMap.get(k);
         if (p?.altIdentity) pendingMap.delete(p.altIdentity);
         pendingMap.delete(k);
@@ -675,6 +869,7 @@
       pendingMap.clear();
       failures.clear();
       overrides.clear();
+      nativeApplied.clear();
       if (typeof document?.querySelectorAll === 'function') {
         for (const node of document.querySelectorAll(`[${pendingAttr}="1"],[${retryBarAttr}="1"],[${overrideViewAttr}="1"],[${overrideBarAttr}="1"]`)) node.remove?.();
         for (const el of document.querySelectorAll(`[${hiddenOrigAttr}="1"]`)) el.removeAttribute?.(hiddenOrigAttr);

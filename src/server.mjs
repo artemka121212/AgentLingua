@@ -23,7 +23,7 @@ function parseArgs(argv) {
 const { port, dataDir } = parseArgs(process.argv.slice(2));
 const instanceId = crypto.randomUUID();
 const scriptPath = fileURLToPath(import.meta.url);
-const bridge = createTranslatorBridge({ bridgeDir: dataDir, enableNativeAutoWatch: true });
+const bridge = createTranslatorBridge({ bridgeDir: dataDir, enableNativeAutoWatch: false });
 if (process.env.TRA_GEMINI_DIR || path.resolve(dataDir) === path.resolve(defaultBridgeDataDir())) {
   try {
     const bootSettings = readTranslatorSettings(dataDir);
@@ -144,10 +144,13 @@ server.listen(port, '127.0.0.1', () => {
     adminToken: bridge.getAdminToken(),
     startedAt: new Date().toISOString()
   });
+  bridge.nativeCdp?.startAutoWatch?.();
   console.log(`TRA Translator listening on http://127.0.0.1:${listeningPort} (dataDir: ${dataDir})`);
 });
 
 server.on('error', err => {
   console.error(`TRA Translator failed to start on 127.0.0.1:${port}: ${err.message}`);
-  process.exitCode = 1;
+  try { bridge.close?.(); } catch {}
+  removeOwnPidFile();
+  process.exit(1);
 });

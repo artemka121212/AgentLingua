@@ -1066,14 +1066,14 @@ export function protect(text, literals = [], options = {}) {
     }
     return marker(value);
   });
-  masked = masked.replace(/(\[)([^\]]+)(\]\()(<(?:[A-Za-z]:[\\/]|\/)[^>\n]+>)(\))/g, (full, lb, label, mid, target, rb) => {
+  masked = masked.replace(/(\[)([^\]]+)(\]\()(<(?:(?:https?|file|plugin|codex-free|customization|sidecar|conversation):\/\/|[A-Za-z]:[\\/]|\/)[^>\n]+>)(\))/gi, (full, lb, label, mid, target, rb) => {
     if (translateNonAsciiInlineCode && NON_LATIN_SCRIPT_RE.test(label)) {
       return `${lb}${label}${mid}${marker(target)}${rb}`;
     }
     return marker(full);
   });
-  masked = masked.replace(/<(?:[A-Za-z]:[\\/]|\/(?:Users|home|tmp|var|opt|etc|usr|mnt|Volumes|private|root|srv|Library|Applications|System)[\\/])[^>\n]+>/g, value => marker(value));
-  masked = masked.replace(/(?:https?:\/\/|file:\/\/|plugin:\/\/|codex-free:\/\/|customization:\/\/|sidecar:\/\/|conversation:\/\/)[^\s<>"'`)\]]+|\b[A-Za-z]:[\\/][^\s<>"'`)\]]+|(?<![A-Za-z0-9_:])(?:~\/|\/(?:Users|home|tmp|var|opt|etc|usr|mnt|Volumes|private|root|srv|Library|Applications|System)\/)[^\s<>"'`)\]]+|\b[\w.-]+@[\w.-]+\.[A-Za-z]{2,}\b/g, value => marker(value));
+  masked = masked.replace(/<(?:(?:https?|file|plugin|codex-free|customization|sidecar|conversation):\/\/|[A-Za-z]:[\\/]|\/(?:Users|home|tmp|var|opt|etc|usr|mnt|Volumes|private|root|srv|Library|Applications|System)[\\/])[^>\n]+>/gi, value => marker(value));
+  masked = masked.replace(/(?:https?:\/\/|file:\/\/|plugin:\/\/|codex-free:\/\/|customization:\/\/|sidecar:\/\/|conversation:\/\/)(?:[^\s<>"'`)\]]|\([^\s<>"'`()]*\))+|\b[A-Za-z]:[\\/](?:[^\s<>"'`)\]]|\([^\s<>"'`()]*\))+|(?<![A-Za-z0-9_:])(?:~\/|\/(?:Users|home|tmp|var|opt|etc|usr|mnt|Volumes|private|root|srv|Library|Applications|System)\/)(?:[^\s<>"'`)\]]|\([^\s<>"'`()]*\))+|\b[\w.-]+@[\w.-]+\.[A-Za-z]{2,}\b/g, value => marker(value));
   masked = masked.replace(MACHINE_IDENTIFIER, value => marker(value));
   for (const literal of [...new Set(literals.filter(v => typeof v === 'string' && v.length))].sort((a, b) => b.length - a.length)) {
     masked = masked

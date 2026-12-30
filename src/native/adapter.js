@@ -159,7 +159,15 @@
     if (!su || typeof su !== 'object') return;
     trajMeta.stepsUpdateTypeName = su.$typeName || trajMeta.stepsUpdateTypeName;
     if (typeof su.totalLength === 'number') trajMeta.totalLength = su.totalLength;
-    trajMeta.pageBounds = su.pageBounds ? structuredClone(su.pageBounds) : undefined;
+    if (su.pageBounds !== undefined) {
+      trajMeta.pageBounds = structuredClone(su.pageBounds);
+    } else if (
+      typeof trajMeta.totalLength === 'number' &&
+      Array.isArray(su.steps) &&
+      su.steps.length === trajMeta.totalLength
+    ) {
+      trajMeta.pageBounds = undefined;
+    }
     if (Array.isArray(su.steps) && Array.isArray(su.indices)) {
       for (let i = 0; i < su.steps.length; i++) {
         const idx = su.indices[i];
@@ -256,6 +264,50 @@
     return streamCtx.enqueueSynthetic(syntheticEvent);
   }
 
+  function findLiveStreamTarget(convId, originalText, preferredFieldPath = null) {
+    if (!originalText || typeof originalText !== 'string') return null;
+    for (const streamCtx of activeStreams) {
+      if (streamCtx.closed || !streamCtx.lastUpdateShell) continue;
+      if (convId && streamCtx.convId && streamCtx.convId !== convId) continue;
+      for (const [subKey, trajMeta] of streamCtx.trajs.entries()) {
+        if (typeof trajMeta.totalLength !== 'number') continue;
+        const bounds = resolveSliceBounds(trajMeta.pageBounds, trajMeta.totalLength);
+        for (const [stepIndex, rawStep] of trajMeta.stepsByIndex.entries()) {
+          if (stepIndex < bounds.startIndex || stepIndex >= bounds.endIndexExclusive) continue;
+          if (!rawStep || typeof rawStep !== 'object') continue;
+          const isAny = rawStep.$typeName === 'google.protobuf.Any' && /\/gemini_coder\.Step$/.test(rawStep.typeUrl || '');
+          const codec = isAny ? globalThis.AGTranslateStepCodec : null;
+          if (isAny && !codec) continue;
+          let stepObj;
+          try { stepObj = isAny ? codec.decode(rawStep.value) : rawStep; } catch { continue; }
+          const candidates = preferredFieldPath
+            ? [preferredFieldPath]
+            : [
+                { type: 'plannerResponse', prop: 'modifiedResponse' },
+                { type: 'plannerResponse', prop: 'response' },
+                { type: 'notifyUser' }
+              ];
+          for (const fp of candidates) {
+            if (readStepField(stepObj, fp) === originalText) {
+              const fieldId = fieldPathId(fp);
+              const appliedEntry = trajMeta.appliedByIndex.get(stepIndex)?.get(fieldId);
+              if (appliedEntry && appliedEntry.originalText === originalText) {
+                return { alreadyApplied: true, streamCtx, stepObj };
+              }
+              return {
+                alreadyApplied: false,
+                streamCtx,
+                loc: { subKey, stepIndex, fieldPath: fp, fieldId },
+                stepObj
+              };
+            }
+          }
+        }
+      }
+    }
+    return null;
+  }
+
   function makeNativeRetry(streamCtx, streamLoc, stepNode, id, rawText, agentMeta, showIndicators) {
     const footers = globalThis.AGTranslateFooters;
     return async () => {
@@ -269,7 +321,18 @@
         agentMeta,
         true
       );
-      if (streamCtx && streamLoc && translated !== rawText && emitNativeStepUpdate(streamCtx, streamLoc, rawText, translated)) {
+      let applied = false;
+      if (translated !== rawText) {
+        if (streamCtx && streamLoc && emitNativeStepUpdate(streamCtx, streamLoc, rawText, translated)) {
+          applied = true;
+        } else {
+          const liveHit = findLiveStreamTarget(id, rawText, streamLoc?.fieldPath || null);
+          if (liveHit && !liveHit.alreadyApplied && emitNativeStepUpdate(liveHit.streamCtx, liveHit.loc, rawText, translated)) {
+            applied = true;
+          }
+        }
+      }
+      if (applied) {
         footers?.markNativeApplied?.({
           stepKey: footers?.stepKey?.(stepNode, id, rawText),
           conversationId: id,
@@ -322,6 +385,25 @@
               retry: pending.retry
             });
           }
+        }
+      }
+    }
+    if (!handled && !ev.error && typeof ev.originalText === 'string' && ev.originalText) {
+      const liveHit = findLiveStreamTarget(ev.conversationId, ev.originalText);
+      if (liveHit?.alreadyApplied) {
+        return true;
+      }
+      if (liveHit && typeof ev.text === 'string' && ev.text !== ev.originalText) {
+        if (emitNativeStepUpdate(liveHit.streamCtx, liveHit.loc, ev.originalText, ev.text)) {
+          handled = true;
+          footers?.markNativeApplied?.({
+            stepKey: ev.stepKey,
+            conversationId: ev.conversationId || liveHit.streamCtx.convId,
+            step: liveHit.stepObj,
+            originalText: ev.originalText,
+            receipt: ev.receipt,
+            showIndicators: cachedSettings?.showIndicators === true
+          });
         }
       }
     }

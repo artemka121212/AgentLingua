@@ -130,6 +130,40 @@ export function normalizeModel(m) {
   };
 }
 
+export function isFreeModelMeta(modelOrId) {
+  if (!modelOrId) return false;
+  if (typeof modelOrId === 'object') {
+    if (modelOrId.isFree === true) return true;
+    const p = modelOrId.pricing;
+    if (p && typeof p === 'object') {
+      const inp = Number(p.prompt ?? p.input);
+      const out = Number(p.completion ?? p.output);
+      if (Number.isFinite(inp) && Number.isFinite(out) && inp === 0 && out === 0) return true;
+    }
+  }
+  const id = String(typeof modelOrId === 'string' ? modelOrId : modelOrId.id || '').trim();
+  if (!id) return false;
+  return /(?::free|-free|\/free)$/i.test(id);
+}
+
+export function isMultiModelPaidRouterUrl(baseUrl) {
+  const s = String(baseUrl || '').trim().toLowerCase();
+  if (!s) return false;
+  try {
+    const host = new URL(s).hostname.toLowerCase();
+    return (
+      host === 'openrouter.ai' ||
+      host.endsWith('.openrouter.ai') ||
+      host === 'orcarouter.ai' ||
+      host.endsWith('.orcarouter.ai') ||
+      host === 'numes.ai' ||
+      host.endsWith('.numes.ai')
+    );
+  } catch {
+    return /openrouter\.ai|orcarouter\.ai|numes\.ai/.test(s);
+  }
+}
+
 export function parseModels(body) {
   if (!Array.isArray(body.data)) throw Error('GET /v1/models did not return { data: [...] }.');
   const seen = new Set();
@@ -156,6 +190,7 @@ export function parseModels(body) {
       efforts: supportedEfforts,
       reasoning: isReasoningModel(m),
       vision: (Array.isArray(modalities) && modalities.includes('image')) || c.vision === true || (/\b(gemini|claude|gpt-4o|gpt-4\.5|gpt-5|gpt-6|qvq|vl|vision|pixtral)\b|^auto\//i.test(m.id + ' ' + (m.name || '')) && (!Array.isArray(m.input_modalities) || m.input_modalities.includes('image'))),
+      isFree: isFreeModelMeta(m),
       eligible: !excluded,
       toolCalling: c.tool_calling ?? null
     });

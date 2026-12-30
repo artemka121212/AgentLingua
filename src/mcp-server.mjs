@@ -100,7 +100,7 @@ rl.on('line', async line => {
       reply({
         protocolVersion: '2024-11-05',
         capabilities: { tools: {} },
-        serverInfo: { name: 'tra-translator', version: '1.3.1' }
+        serverInfo: { name: 'tra-translator', version: '1.3.2' }
       });
       return;
     }

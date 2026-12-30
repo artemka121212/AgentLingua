@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
-import { jsonRead, writeJSON, normalizeURL } from './core/lib.mjs';
+import { jsonRead, writeJSON, normalizeURL, isFreeModelMeta, isMultiModelPaidRouterUrl } from './core/lib.mjs';
 import { ProtocolError } from './core/protocol.mjs';
 import {
   readTranslatorSettings,
@@ -201,6 +201,7 @@ export function createTranslatorBridge({
     adminToken,
     economics,
     nativeBridge: nativeCdp,
+    updater,
     routeHealth,
     resolveRoute: settings => resolveTranslatorRoute(settings),
     fetchImpl,
@@ -415,10 +416,17 @@ export function createTranslatorBridge({
         if (!otherConn || otherId === connId) continue;
         if (otherConn.kind === 'antigravity_direct' && !hasAgyAuth) continue;
         if (otherConn.kind === 'codex_backend' && !hasCodexAuth) continue;
-        const otherModel = otherConn.model || otherConn.models?.find(m => m.eligible)?.id || '';
-        if (!otherModel) continue;
         const otherBase = otherConn.baseURL || otherConn.baseUrl || '';
         if (otherConn.kind !== 'antigravity_direct' && otherConn.kind !== 'codex_backend' && !otherBase) continue;
+        const isPaidRouter = isMultiModelPaidRouterUrl(otherBase);
+        const allowPaid = settings.allowPaidRouterModels === true;
+        const otherModel =
+          isPaidRouter && !allowPaid
+            ? (otherConn.model && isFreeModelMeta(otherConn.model)
+                ? otherConn.model
+                : otherConn.models?.find(m => m.eligible && isFreeModelMeta(m))?.id || '')
+            : otherConn.model || otherConn.models?.find(m => m.eligible)?.id || '';
+        if (!otherModel) continue;
         const key = `${otherId}:${otherModel}`;
         if (seen.has(key)) continue;
         const resolved = resolveSingleTranslatorRoute({

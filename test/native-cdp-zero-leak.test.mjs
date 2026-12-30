@@ -1074,3 +1074,172 @@ test('Tier-3 gpt-6-luna fallback retries once with effort=low and strict wrong_l
   assert.match(seenCalls[1].instructions, /wrong_language.*romanize\/transliterate/i);
   assert.equal(res.text, 'I reproduced “Check the PC,” “Prover PK,” in both shells.');
 });
+
+test('Sole remaining route fails fast into Tier-3 gpt-6-luna cascade on hang and enters 60s timeout cooldown', async () => {
+  const { RouteHealthManager, makeRouteKey } = await import('../src/core/route-health.mjs');
+  let clock = 1_000_000;
+  const healthMgr = new RouteHealthManager({ nowFn: () => clock });
+  let primaryCalls = 0;
+  let fallbackCalls = 0;
+
+  const mockFetch = async (url, opts) => {
+    if (String(url).includes('chatgpt.com/backend-api/codex/responses')) {
+      fallbackCalls++;
+      return new Response(
+        JSON.stringify({
+          output: [{ content: [{ text: JSON.stringify({ sourceLanguage: 'en', parts: ['Перевод выполнен быстро.'] }) }] }]
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    }
+    primaryCalls++;
+    return await new Promise((_, reject) => {
+      const onAbort = () => reject(opts.signal.reason || new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
+      if (opts.signal?.aborted) return onAbort();
+      opts.signal?.addEventListener('abort', onAbort, { once: true });
+    });
+  };
+
+  const conn = {
+    id: 'conn_slow_free',
+    kind: 'chat_completions',
+    baseURL: 'http://127.0.0.1:9/v1',
+    model: 'deepseek/deepseek-v4.1-flash:free',
+    enableCascade: true,
+    codexAuthOverride: { tokens: { access_token: 'test-token' } }
+  };
+
+  const t0 = Date.now();
+  const res1 = await translateText({
+    text: 'Translation completed quickly.',
+    targetLanguage: 'ru',
+    connection: conn,
+    model: conn.model,
+    timeoutMs: 1_800,
+    routeHealth: healthMgr,
+    nowFn: () => clock,
+    fetchImpl: mockFetch,
+    disableCache: true
+  });
+  const elapsed1 = Date.now() - t0;
+
+  assert.equal(res1.text, 'Перевод выполнен быстро.');
+  assert.equal(primaryCalls, 1, 'stalled sole route must be cut off once instead of exhausting full timeout');
+  assert.equal(fallbackCalls, 1, 'Tier-3 gpt-6-luna must take over immediately after sole-route timeout');
+  assert.ok(elapsed1 < 1_750, `expected fast failover before full timeout, got ${elapsed1}ms`);
+
+  const routeKey = makeRouteKey(conn.id, conn.model);
+  assert.equal(healthMgr.isCoolingDown(routeKey, clock), true);
+  assert.ok(healthMgr.getCooldownRemainingMs(routeKey, clock) >= 59_000, 'timeout cooldown should be >= 60s');
+
+  // Next request during the 60s timeout cooldown skips the stalled route completely and goes straight to Tier-3
+  clock += 10_000;
+  const res2 = await translateText({
+    text: 'Second quick translation.',
+    targetLanguage: 'ru',
+    connection: conn,
+    model: conn.model,
+    timeoutMs: 1_800,
+    routeHealth: healthMgr,
+    nowFn: () => clock,
+    fetchImpl: mockFetch,
+    disableCache: true
+  });
+  assert.equal(res2.text, 'Перевод выполнен быстро.');
+  assert.equal(primaryCalls, 1, 'timed-out route must be skipped while cooling down');
+  assert.equal(fallbackCalls, 2);
+
+  // HTTP 402 payment_required gets 10-minute hard cooldown so zero-credit paid models aren't retried every 15s
+  const paidErr = Object.assign(new Error('translator_http_402'), { status: 402 });
+  const r402 = healthMgr.recordFailure('conn_or::paid-model', paidErr, clock);
+  assert.equal(r402.classified.kind, 'payment_required');
+  assert.ok(healthMgr.getCooldownRemainingMs('conn_or::paid-model', clock) >= 9 * 60_000);
+});
+
+test('OpenRouter billing guard: refreshModels, checkModels, and recommendModels never probe or auto-select paid models', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tra-openrouter-guard-'));
+  const probedModels = [];
+  const mockFetch = async (url, opts = {}) => {
+    const u = String(url);
+    if (u.endsWith('/models')) {
+      return new Response(
+        JSON.stringify({
+          data: [
+            { id: 'juice/juice-1', name: 'Juice 1', pricing: { prompt: '0.000004', completion: '0.000022' } },
+            { id: 'openai/gpt-6.2-sol-pro', name: 'GPT-6.2 Sol Pro', pricing: { prompt: '0.000002', completion: '0.00001' } },
+            { id: 'google/gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash Lite', pricing: { prompt: '0.0000003', completion: '0.0000025' } },
+            { id: 'particle-ai/particle-1:free', name: 'Particle 1 Free', pricing: { prompt: '0', completion: '0' } },
+            { id: 'nvidia/nemotron-3-ultra-550b-a55b:free', name: 'Nemotron Free', pricing: { prompt: '0', completion: '0' } }
+          ]
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    }
+    const body = JSON.parse(opts.body || '{}');
+    probedModels.push(body.model);
+    const userMsg = String(body.messages?.[body.messages.length - 1]?.content || '');
+    const tokens = userMsg.match(/__CT_[0-9a-f]+_\d+__/g) || [];
+    const replyText = tokens.length >= 2
+      ? `Hi! Check ${tokens[0]} and ${tokens[1]}.`
+      : 'OK';
+    return new Response(
+      JSON.stringify({
+        choices: [
+          {
+            message: {
+              content: tokens.length >= 2
+                ? JSON.stringify({ sourceLanguage: 'ru', parts: [replyText] })
+                : 'OK'
+            }
+          }
+        ]
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } }
+    );
+  };
+
+  const bridge = createTranslatorBridge({
+    bridgeDir: tmpDir,
+    fetchImpl: mockFetch,
+    autoSyncPricing: false,
+    enableNativeAutoWatch: false
+  });
+  try {
+    await bridge.dispatchDashboardAction('saveConnection', {
+      id: 'conn_or_test',
+      name: 'OpenRouter',
+      kind: 'chat_completions',
+      baseUrl: 'https://openrouter.ai/api/v1',
+      apiKey: 'sk-or-test-key'
+    });
+
+    const refreshed = await bridge.dispatchDashboardAction('refreshModels', { id: 'conn_or_test' });
+    assert.match(refreshed.selectedModel, /:free$/, 'refreshModels must auto-pick a :free model on OpenRouter');
+
+    const checkRes = await bridge.dispatchDashboardAction('checkModels', { connectionId: 'conn_or_test' });
+    assert.equal(checkRes.total, 2, 'checkModels must only queue free models on OpenRouter');
+    assert.equal(checkRes.skippedPaid, 3, 'checkModels must skip all 3 paid models');
+    await new Promise(r => setTimeout(r, 120));
+
+    const recRes = await bridge.dispatchDashboardAction('recommendModels', { connectionId: 'conn_or_test', liveTest: true });
+    assert.match(recRes.best.id, /:free$/, 'recommendModels must only recommend free models on OpenRouter');
+    assert.ok(recRes.candidates.every(c => /:free$/.test(c.id)), 'all recommended candidates on OpenRouter must be free');
+
+    assert.ok(probedModels.length > 0, 'free models should have been probed');
+    assert.equal(
+      probedModels.some(m => !/:free$/.test(String(m))),
+      false,
+      `Paid OpenRouter models must NEVER be probed: got ${JSON.stringify(probedModels)}`
+    );
+
+    // Explicit opt-in via allowPaidRouterModels setting allows checking paid models on demand
+    await bridge.dispatchAction('configure', { allowPaidRouterModels: true });
+    const paidCheck = await bridge.dispatchDashboardAction('checkModels', { connectionId: 'conn_or_test' });
+    assert.equal(paidCheck.total, 5, 'opting into allowPaidRouterModels must allow probing all models when chosen');
+    assert.equal(paidCheck.skippedPaid, 0);
+    await bridge.dispatchDashboardAction('cancelCheck', {});
+  } finally {
+    bridge.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

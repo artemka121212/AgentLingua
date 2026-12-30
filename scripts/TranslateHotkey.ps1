@@ -1,7 +1,7 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-  Global Windows hotkey tray helper for AgentLingua (TRA Translator v1.3.0).
+  Global Windows hotkey tray helper for AgentLingua (TRA Translator v1.3.2).
 .DESCRIPTION
   - Ctrl+Alt+E: Translate selected text (or entire active input box) to English (Native -> EN), verify focus/clipboard ownership before pasting in-place (falling back to preview popup if focus or clipboard changed), and restore previous clipboard formats safely.
   - Ctrl+Alt+R: Translate selected text to your target language (default: RU), copy to clipboard, and show a clean dark popup.
@@ -290,6 +290,8 @@ $script:Busy = $false
 $script:ActivePopup = $null
 $script:HttpClient = New-Object System.Net.Http.HttpClient
 $script:HttpClient.Timeout = [TimeSpan]::FromSeconds(60)
+$script:HealthClient = New-Object System.Net.Http.HttpClient
+$script:HealthClient.Timeout = [TimeSpan]::FromSeconds(2)
 
 function Get-BridgeEndpoint {
     $port = $script:BridgePort
@@ -601,10 +603,86 @@ $bmp.Dispose()
 
 $script:TrayIcon = New-Object System.Windows.Forms.NotifyIcon
 $script:TrayIcon.Icon = $icon
-$script:TrayIcon.Text = 'AgentLingua (Ctrl+Alt+E: Native->EN | Ctrl+Alt+R: EN->Native)'
+$script:TrayIcon.Text = 'AgentLingua (click to open stats)'
 $script:TrayIcon.Visible = $true
 
+function Set-TrayTooltipSafe {
+    param([string]$Text)
+    if ($null -eq $script:TrayIcon) { return }
+    if ([string]::IsNullOrEmpty($Text)) { $Text = 'AgentLingua' }
+    if ($Text.Length -gt 63) { $Text = $Text.Substring(0, 63) }
+    try { $script:TrayIcon.Text = $Text } catch {}
+}
+
+function Get-BridgeHealth {
+    try {
+        $ep = Get-BridgeEndpoint
+        $url = "$($ep.BaseUrl)/health"
+        $resp = $script:HealthClient.GetStringAsync($url).GetAwaiter().GetResult()
+        if ([string]::IsNullOrWhiteSpace($resp)) { return $null }
+        return ($resp | ConvertFrom-Json)
+    } catch {
+        return $null
+    }
+}
+
+$script:StatusItem = $null
+$script:DetailItem = $null
+
+function Update-TrayStatus {
+    $h = Get-BridgeHealth
+    if ($null -eq $h -or -not $h.ok) {
+        Set-TrayTooltipSafe 'AgentLingua: OFFLINE (click to open)'
+        if ($null -ne $script:StatusItem) { $script:StatusItem.Text = 'Status: OFFLINE (bridge not reachable)' }
+        if ($null -ne $script:DetailItem) { $script:DetailItem.Text = 'Hotkeys: Ctrl+Alt+E (EN) | Ctrl+Alt+R (Native)' }
+        return
+    }
+    $state = if ($h.translatorEnabled) { 'ON' } else { 'PAUSED' }
+    $uCount = if ($h.stats -and $null -ne $h.stats.userTranslatedCount) { [int]$h.stats.userTranslatedCount } else { 0 }
+    $aCount = if ($h.stats -and $null -ne $h.stats.agentTranslatedCount) { [int]$h.stats.agentTranslatedCount } else { 0 }
+    $cacheEntries = if ($h.cacheStats -and $null -ne $h.cacheStats.entries) { [int]$h.cacheStats.entries } else { 0 }
+    $cacheHits = if ($h.cacheStats -and $null -ne $h.cacheStats.hits) { [int]$h.cacheStats.hits } else { 0 }
+    $routeModel = if ($h.effectiveRoute -and $h.effectiveRoute.model) { [string]$h.effectiveRoute.model } elseif ($h.activeModel) { [string]$h.activeModel } else { 'unknown' }
+    $cdpState = if ($h.nativeCdp -and $h.nativeCdp.attached) { 'attached' } else { 'detached' }
+
+    Set-TrayTooltipSafe ("AgentLingua {0} | U:{1} A:{2} | Cache:{3}" -f $state, $uCount, $aCount, $cacheEntries)
+    if ($null -ne $script:StatusItem) {
+        $script:StatusItem.Text = ("{0} | {1} | U:{2} A:{3}" -f $state, $routeModel, $uCount, $aCount)
+    }
+    if ($null -ne $script:DetailItem) {
+        $script:DetailItem.Text = ("Cache: {0} ({1} hits) | CDP: {2}" -f $cacheEntries, $cacheHits, $cdpState)
+    }
+}
+
+function Open-AgentLinguaDashboard {
+    try {
+        $ep = Get-BridgeEndpoint
+        Start-Process $ep.BaseUrl
+    } catch {
+        $script:TrayIcon.ShowBalloonTip(3000, 'AgentLingua', $_.Exception.Message, [System.Windows.Forms.ToolTipIcon]::Warning)
+    }
+}
+
+$script:TrayIcon.Add_MouseClick({
+    param($sender, $e)
+    if ($e.Button -eq [System.Windows.Forms.MouseButtons]::Left) {
+        Open-AgentLinguaDashboard
+    }
+})
+
 $menu = New-Object System.Windows.Forms.ContextMenuStrip
+
+$script:StatusItem = $menu.Items.Add('Status: checking...')
+$script:StatusItem.Enabled = $false
+$script:DetailItem = $menu.Items.Add('Cache: - | CDP: -')
+$script:DetailItem.Enabled = $false
+[void]$menu.Items.Add('-')
+
+$miDash = $menu.Items.Add('Open AgentLingua Dashboard (Stats)')
+$miDash.Font = New-Object System.Drawing.Font($miDash.Font, [System.Drawing.FontStyle]::Bold)
+$miDash.Add_Click({
+    Open-AgentLinguaDashboard
+})
 
 $miEn = $menu.Items.Add('Translate Clipboard -> EN')
 $miEn.Add_Click({
@@ -635,10 +713,28 @@ $miNative.Add_Click({
     }
 })
 
-$miDash = $menu.Items.Add('Open AgentLingua Dashboard')
-$miDash.Add_Click({
-    $ep = Get-BridgeEndpoint
-    Start-Process $ep.BaseUrl
+$miRefresh = $menu.Items.Add('Refresh Status')
+$miRefresh.Add_Click({
+    Update-TrayStatus
+})
+
+$miUpdate = $menu.Items.Add('Check for Updates')
+$miUpdate.Add_Click({
+    try {
+        $ep = Get-BridgeEndpoint
+        $body = @{ action = 'checkUpdate'; payload = @{ force = $true; notify = $true; forceNotify = $true } } | ConvertTo-Json -Compress
+        $req = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Post, "$($ep.BaseUrl)/api/bridge/action")
+        if ($ep.Token) { $req.Headers.TryAddWithoutValidation('x-tra-bridge-token', [string]$ep.Token) | Out-Null }
+        $req.Content = New-Object System.Net.Http.StringContent($body, [System.Text.Encoding]::UTF8, 'application/json')
+        $resp = $script:HealthClient.SendAsync($req).GetAwaiter().GetResult()
+        $json = $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult() | ConvertFrom-Json
+        if ($json.ok -and $json.value -and -not $json.value.available) {
+            $ver = if ($json.value.currentVersion) { "v$($json.value.currentVersion)" } else { 'latest' }
+            $script:TrayIcon.ShowBalloonTip(3000, 'AgentLingua', "You are up to date ($ver).", [System.Windows.Forms.ToolTipIcon]::Info)
+        }
+    } catch {
+        $script:TrayIcon.ShowBalloonTip(3000, 'AgentLingua', $_.Exception.Message, [System.Windows.Forms.ToolTipIcon]::Warning)
+    }
 })
 
 [void]$menu.Items.Add('-')
@@ -648,7 +744,12 @@ $miExit.Add_Click({
     [System.Windows.Forms.Application]::ExitThread()
 })
 
+$menu.Add_Opening({
+    Update-TrayStatus
+})
+
 $script:TrayIcon.ContextMenuStrip = $menu
+Update-TrayStatus
 
 # Register global hotkeys: ID 1 = Ctrl+Alt+E (Native->EN in-place), ID 2 = Ctrl+Alt+R (EN->Native popup)
 $msgWin = New-Object AgentLinguaHotkeyWindow
@@ -677,15 +778,26 @@ $stopWatchTimer.Add_Tick({
 })
 $stopWatchTimer.Start()
 
+$statusTimer = New-Object System.Windows.Forms.Timer
+$statusTimer.Interval = 30000
+$statusTimer.Add_Tick({
+    if (-not $script:Busy) {
+        Update-TrayStatus
+    }
+})
+$statusTimer.Start()
+
 try {
     if (-not $reg1 -or -not $reg2) {
         $err1 = if (-not $reg1) { 'Ctrl+Alt+E' } else { '' }
         $err2 = if (-not $reg2) { 'Ctrl+Alt+R' } else { '' }
         $failed = @($err1, $err2) | Where-Object { $_ }
-        throw "RegisterHotKey failed for: $($failed -join ', ') (already claimed by another app)."
+        $script:TrayIcon.ShowBalloonTip(4000, 'AgentLingua', ("Hotkey unavailable: {0} (tray still active)" -f ($failed -join ', ')), [System.Windows.Forms.ToolTipIcon]::Warning)
     }
     [System.Windows.Forms.Application]::Run()
 } finally {
+    $statusTimer.Stop()
+    $statusTimer.Dispose()
     $stopWatchTimer.Stop()
     $stopWatchTimer.Dispose()
     if ($reg1) { [void][AgentLinguaHotkeyNative]::UnregisterHotKey($msgWin.Handle, 1) }
@@ -697,6 +809,7 @@ try {
     $script:TrayIcon.Visible = $false
     $script:TrayIcon.Dispose()
     $icon.Dispose()
+    $script:HealthClient.Dispose()
     $script:HttpClient.Dispose()
     $mutex.ReleaseMutex()
     $mutex.Dispose()

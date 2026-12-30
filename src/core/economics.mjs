@@ -2296,10 +2296,26 @@ export class TokenEconomicsEngine {
       this.syncCodexModelsIntoStore(this._memStore);
       return this._memStore;
     }
+    if (this._cachedStore && this._dirtyFlushTimer) {
+      return this._cachedStore;
+    }
+    let st = null;
+    try { st = fs.statSync(this.filePath); } catch {}
+    if (
+      this._cachedStore &&
+      st &&
+      this._cachedStat &&
+      st.mtimeMs === this._cachedStat.mtimeMs &&
+      st.size === this._cachedStat.size
+    ) {
+      return this._cachedStore;
+    }
     const data = jsonRead(this.filePath, null);
     if (!data || typeof data !== 'object') {
       const initial = this.defaultStore();
       this.syncCodexModelsIntoStore(initial);
+      this._cachedStore = initial;
+      this._cachedStat = null;
       return initial;
     }
     data.version = 1;
@@ -2350,6 +2366,8 @@ export class TokenEconomicsEngine {
       }
       this.saveStore(data);
     }
+    this._cachedStore = data;
+    try { this._cachedStat = fs.statSync(this.filePath); } catch { this._cachedStat = null; }
     return data;
   }
 
@@ -2619,6 +2637,10 @@ export class TokenEconomicsEngine {
   }
 
   saveStore(store) {
+    if (this._dirtyFlushTimer) {
+      clearTimeout(this._dirtyFlushTimer);
+      this._dirtyFlushTimer = null;
+    }
     if (Array.isArray(store.turns) && store.turns.length > 5000) {
       store.turns = store.turns.slice(-5000);
     }
@@ -2630,7 +2652,26 @@ export class TokenEconomicsEngine {
       return store;
     }
     writeJSON(this.filePath, store);
+    this._cachedStore = store;
+    try { this._cachedStat = fs.statSync(this.filePath); } catch { this._cachedStat = null; }
     return store;
+  }
+
+  scheduleStoreFlush(store, delayMs = 3000) {
+    if (!this.filePath) {
+      this._memStore = store;
+      return;
+    }
+    this._cachedStore = store;
+    if (this._dirtyFlushTimer) return;
+    this._dirtyFlushTimer = setTimeout(() => {
+      this._dirtyFlushTimer = null;
+      try {
+        writeJSON(this.filePath, this._cachedStore || store);
+        this._cachedStat = fs.statSync(this.filePath);
+      } catch {}
+    }, delayMs);
+    this._dirtyFlushTimer.unref?.();
   }
 
   getPricing() {
@@ -3256,10 +3297,10 @@ export class TokenEconomicsEngine {
       cached: true
     };
     store.translatorCacheHits.push(entry);
-    if (store.translatorCacheHits.length > 5000) {
-      store.translatorCacheHits = store.translatorCacheHits.slice(-5000);
+    if (store.translatorCacheHits.length > 50000) {
+      store.translatorCacheHits = store.translatorCacheHits.slice(-50000);
     }
-    this.saveStore(store);
+    this.scheduleStoreFlush(store, 3000);
     return entry;
   }
 

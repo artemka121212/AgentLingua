@@ -100,7 +100,7 @@ export function extractRateLimitHeaders(headers) {
   };
 }
 
-export function classifyProviderError({ status = 0, errorBody = '', responseBody = '', message = '', headers = null } = {}) {
+export function classifyProviderError({ name = '', status = 0, errorBody = '', responseBody = '', message = '', headers = null } = {}) {
   const rawBody = String(errorBody || responseBody || '');
   const combined = `${String(message || '')} ${rawBody}`.trim();
   const lower = combined.toLowerCase();
@@ -120,16 +120,17 @@ export function classifyProviderError({ status = 0, errorBody = '', responseBody
 
   if (
     status === 401 ||
+    status === 402 ||
     status === 403 ||
     status === 404 ||
-    /translator_http_(?:401|403|404)\b/.test(lower) ||
+    /translator_http_(?:401|402|403|404)\b/.test(lower) ||
     (status === 400 && /api_key_invalid|api key not valid/i.test(lower))
   ) {
     return {
-      kind: 'auth_or_missing',
+      kind: status === 402 || /translator_http_402\b/.test(lower) ? 'payment_required' : 'auth_or_missing',
       invalidKey: status === 401 || status === 403 || /api_key_invalid|api key not valid/i.test(lower),
       cooldownMs: HARD_ERROR_COOLDOWN_MS,
-      reason: `HTTP ${status || lower.match(/40[134]/)?.[0] || 400}`
+      reason: status === 402 || /translator_http_402\b/.test(lower) ? 'HTTP 402 insufficient credits' : `HTTP ${status || lower.match(/40[134]/)?.[0] || 400}`
     };
   }
 
@@ -168,9 +169,12 @@ export function classifyProviderError({ status = 0, errorBody = '', responseBody
   }
 
   if (status >= 500 || /translator_http_5\d\d|timeout|aborted|fetch failed|econn|enotfound|socket/i.test(lower)) {
+    const isTimeoutErr =
+      String(name || '') === 'TimeoutError' ||
+      /aborted due to timeout|\btimeout\b|etimedout/i.test(lower);
     return {
       kind: 'transient_outage',
-      cooldownMs: TRANSIENT_BASE_COOLDOWN_MS,
+      cooldownMs: isTimeoutErr ? 60_000 : TRANSIENT_BASE_COOLDOWN_MS,
       reason: status >= 500 ? `HTTP ${status}` : message?.slice(0, 80) || 'network/timeout error'
     };
   }
@@ -337,6 +341,7 @@ export class RouteHealthManager {
     const info =
       errorOrInfo instanceof Error
         ? {
+            name: errorOrInfo.name || '',
             status: Number(errorOrInfo.status || 0),
             errorBody: errorOrInfo.errorBody || errorOrInfo.responseBody || '',
             message: errorOrInfo.message || '',

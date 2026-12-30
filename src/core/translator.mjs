@@ -143,6 +143,7 @@ function defaultTranslatorSettings() {
     enableCascade: true,
     autoFallback: false,
     rotateModels: true,
+    allowPaidRouterModels: false,
     checkUpdates: true,
     autoLanguage: true,
     targetLanguage: 'ru',
@@ -263,6 +264,7 @@ export function readTranslatorSettings(dataDir) {
     antigravityAutoAttach: saved?.antigravityAutoAttach !== false,
     enableCascade: saved?.enableCascade !== false,
     autoFallback: saved?.autoFallback === true,
+    allowPaidRouterModels: saved?.allowPaidRouterModels === true,
     checkUpdates: saved?.checkUpdates !== false,
     autoLanguage: saved?.autoLanguage !== false,
     targetLanguage: typeof saved?.targetLanguage === 'string' && saved.targetLanguage ? saved.targetLanguage : 'ru',
@@ -429,6 +431,7 @@ export function saveTranslatorSettings(dataDir, patch = {}) {
   if (typeof patch.enableCascade === 'boolean') next.enableCascade = patch.enableCascade;
   if (typeof patch.autoFallback === 'boolean') next.autoFallback = patch.autoFallback;
   if (typeof patch.rotateModels === 'boolean') next.rotateModels = patch.rotateModels;
+  if (typeof patch.allowPaidRouterModels === 'boolean') next.allowPaidRouterModels = patch.allowPaidRouterModels;
   if (typeof patch.checkUpdates === 'boolean') next.checkUpdates = patch.checkUpdates;
   if (Array.isArray(patch.rotationModels)) {
     const list = patch.rotationModels
@@ -2653,7 +2656,7 @@ export async function translateText({
             ? (allowCoolingFallback ? Math.min(3, initialPlan.ordered.length) : 0)
             : initialAvailable.length === 1
               ? 3
-              : Math.min(10, Math.max(initialAvailable.length, 3));
+              : Math.min(16, Math.max(initialAvailable.length, 3));
         let sawRpm429 = false;
         let minRpmWaitMs = Infinity;
         let prevEntry = null;
@@ -2713,13 +2716,21 @@ export async function translateText({
           const attemptIsGoogle = attemptConn?.kind === 'google_ai';
           const routeKey = makeRouteKey(attemptConn?.id || routeEntry.connectionId, attemptModel, routeEntry.keyFingerprint || '');
           const baseRouteKey = makeRouteKey(attemptConn?.id || routeEntry.connectionId, attemptModel);
-          const hasMoreRoutes = attempt + 1 < maxAttempts && eligiblePool.length > 1;
-          const attemptTimeoutMs =
+          const hasCascadeFallback =
+            !strictSingleModel &&
+            connection?.enableCascade === true &&
+            (connection?.kind !== 'codex_backend' ||
+              (Array.isArray(connection?.googleFallbackKeys) && connection.googleFallbackKeys.length > 0));
+          const hasMoreRoutes = (attempt + 1 < maxAttempts && eligiblePool.length > 1) || hasCascadeFallback;
+          const reservedCascadeBudgetMs = hasCascadeFallback ? Math.min(30_000, Math.floor(timeoutMs * 0.4)) : 0;
+          const maxAttemptBudgetMs = Math.max(400, timeoutMs - reservedCascadeBudgetMs);
+          const rawAttemptTimeoutMs =
             attemptIsGoogle && hasMoreRoutes
               ? Math.min(timeoutMs, GOOGLE_AI_SPEED_POLICY.attemptTimeoutMs + batchInputChars * 3)
               : hasMoreRoutes
-                ? Math.min(timeoutMs, 12_000)
+                ? Math.min(timeoutMs, Math.min(20_000, Math.max(12_000, 9_000 + batchInputChars * 3)))
                 : timeoutMs;
+          const attemptTimeoutMs = hasMoreRoutes ? Math.min(rawAttemptTimeoutMs, maxAttemptBudgetMs) : timeoutMs;
           const attemptSignal = AbortSignal.any([signal, AbortSignal.timeout(attemptTimeoutMs)]);
           const attemptEffort =
             attemptConn?.kind === 'codex_backend' && attempt > 0 && !/^translator_http_/.test(String(lastError?.message || ''))
@@ -2787,6 +2798,9 @@ export async function translateText({
             }
             routeErrors.push(`${attemptModel}: ${err?.message || 'error'}`);
             lastError = err;
+            if (isTimeout && hasCascadeFallback && eligiblePool.length <= 1) {
+              break;
+            }
           }
         }
 
@@ -2800,7 +2814,10 @@ export async function translateText({
             const nowTs = Date.now();
             const gPairs = buildGoogleAiAttemptPairs(GOOGLE_AI_ROTATION_MODELS[0], googleKeys, { rotate: true }).filter(p => {
               const httpUntil = googleAiCooldownUntil.get(googleAiCooldownKey(p.model, p.apiKey)) || 0;
-              return httpUntil <= nowTs;
+              if (httpUntil > nowTs) return false;
+              const fp = googleAiKeyFingerprint(p.apiKey);
+              if (healthMgr?.isCoolingDown(makeRouteKey('google-ai', p.model, fp), clockNow())) return false;
+              return true;
             });
             const gConn = {
               id: 'google-ai',
@@ -2859,6 +2876,7 @@ export async function translateText({
               authOverride: connection?.codexAuthOverride || null
             };
             let fbLastErr = null;
+            const fbTimeoutMs = Math.min(timeoutMs, Math.min(45_000, Math.max(25_000, 18_000 + batchInputChars * 4)));
             for (let fbAttempt = 0; fbAttempt < 2; fbAttempt++) {
               if (signal?.aborted) break;
               const fbSys = fbAttempt === 0 ? fallbackSys : buildSystemPrompt(fbAttempt, fbLastErr);
@@ -2870,7 +2888,7 @@ export async function translateText({
                   effort: fbEffort,
                   systemPrompt: fbSys,
                   userPayload,
-                  signal: AbortSignal.any([signal, AbortSignal.timeout(Math.min(timeoutMs, 25_000))]),
+                  signal: AbortSignal.any([signal, AbortSignal.timeout(fbTimeoutMs)]),
                   fetchImpl
                 });
                 const fbRaw = typeof fbRes === 'string' ? fbRes : fbRes?.text || '';

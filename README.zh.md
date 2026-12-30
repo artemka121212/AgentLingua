@@ -6,7 +6,7 @@
   <a href="README.md">English</a> | <a href="README.ru.md">Русский</a> | <strong>中文</strong>
 </p>
 
-# AgentLingua (`TRA Translator v1.3.1`)
+# AgentLingua (`TRA Translator v1.3.2`)
 
 用母语提问与阅读，同时让**所有 AI 编程代理与大模型**全程在 **100% 英文上下文**中思考和工作——大幅减少 Token 消耗、拉长订阅额度、降低 API 费用，并完整保住提示词缓存折扣。纯本地运行，零外部 `npm` 依赖（需 **Node.js 24+**）。
 

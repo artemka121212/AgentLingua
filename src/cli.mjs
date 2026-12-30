@@ -85,6 +85,7 @@ Usage:
   node src/cli.mjs on | off                 Enable or disable translation
   node src/cli.mjs auto-fallback on | off   Enable or disable hands-free failover to all configured providers
   node src/cli.mjs cascade on | off         Enable or disable Tier-2/Tier-3 safety cascade (Google AI / Codex)
+  node src/cli.mjs paid-models on | off     Allow or block paid models on OpenRouter/OrcaRouter/Numes (default: off)
   node src/cli.mjs reset-cooldowns          Clear route cooldowns on the running daemon immediately
   node src/cli.mjs clear-cache              Clear 30-day persistent global translation cache
   node src/cli.mjs check-update             Check GitHub for updates [--notify] [--preview] [--force]
@@ -739,6 +740,20 @@ function restoreSnapshotState(snap) {
         );
       }
     }
+    return;
+  }
+
+  if (cmd === 'paid-models') {
+    const modeArg = String(rest[0] || '').trim().toLowerCase();
+    if (modeArg !== 'on' && modeArg !== 'off') {
+      throw new Error('Usage: node src/cli.mjs paid-models on | off');
+    }
+    const enabled = modeArg === 'on';
+    const next = saveTranslatorSettings(dataDir, { allowPaidRouterModels: enabled });
+    const pushed = await pushDaemonAction('configure', { allowPaidRouterModels: enabled });
+    console.log(
+      `Paid models on multi-model routers (OpenRouter/OrcaRouter/Numes) are now ${next.allowPaidRouterModels === true ? 'ALLOWED' : 'BLOCKED (Free only)'}${pushed.notified ? ' (live daemon updated)' : ''}.`
+    );
     return;
   }
 

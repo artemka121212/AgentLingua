@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { jsonRead, parseModels } from './lib.mjs';
+import { jsonRead, parseModels, isFreeModelMeta } from './lib.mjs';
 import { rateFor } from './pricing.mjs';
 import { readAntigravityAuth } from './antigravity-direct.mjs';
 
@@ -382,7 +382,7 @@ const FALLBACK_PRICING_HINTS = [
   [/llama-3\.[13]-8b|llama-4-scout|gemma-3|qwen-?2\.5-7b|qwen-?3-8b/i, 0.08, 0.25]
 ];
 
-export function resolveModelCostProfile(modelId, { kind = '', baseUrl = '' } = {}) {
+export function resolveModelCostProfile(modelId, { kind = '', baseUrl = '', modelMeta = null } = {}) {
   const id = String(modelId || '').trim();
   const isLocalHost = /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?/i.test(String(baseUrl || ''));
   const isZeroMarginal =
@@ -392,6 +392,9 @@ export function resolveModelCostProfile(modelId, { kind = '', baseUrl = '' } = {
 
   if (isZeroMarginal) {
     return { input: 0, output: 0, blended: 0, source: 'local_or_included', priceKnown: true };
+  }
+  if (isFreeModelMeta(modelMeta || id)) {
+    return { input: 0, output: 0, blended: 0, source: 'free_tier', priceKnown: true };
   }
 
   const catalogRate = rateFor(id);
@@ -500,7 +503,7 @@ export function recommendBestModels(models = [], { kind = '', baseUrl = '', live
 
     const live = liveResults?.[id] || null;
     const offline = live?.status === 'offline';
-    const cost = resolveModelCostProfile(id, { kind, baseUrl });
+    const cost = resolveModelCostProfile(id, { kind, baseUrl, modelMeta: typeof raw === 'object' ? raw : null });
     const fitness = scoreTranslationFitness(id, kind);
     const efficiency = scorePriceEfficiency(cost, id);
     const liveBonus = scoreLiveResult(live);

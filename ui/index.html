@@ -8,38 +8,62 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <aside>
-    <div class="brand"><span class="mark">⇄</span><span>TRA Translator</span><span id="brand-version" class="badge version-badge">v1.0.0</span></div>
-    <div class="ui-lang-box">
-      <span class="section-label" data-i18n="side.uiLangLabel" style="margin:0 0 6px 0;">Interface Language</span>
-      <div class="ui-lang-tabs" role="group" aria-label="Interface Language" data-i18n-aria-label="side.uiLangLabel">
-        <button type="button" data-ui-lang="en" class="ui-lang-btn active">English</button>
-        <button type="button" data-ui-lang="ru" class="ui-lang-btn">Русский</button>
-        <button type="button" data-ui-lang="zh" class="ui-lang-btn">中文</button>
+  <aside id="app-sidebar">
+    <div class="brand-row">
+      <div class="brand">
+        <span class="mark" aria-hidden="true"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg></span>
+        <span class="brand-text">TRA Translator</span>
       </div>
+      <button id="btn-collapse-sidebar" type="button" class="icon-btn" title="Collapse sidebar" aria-label="Collapse sidebar">
+        <svg class="ico" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>
+      </button>
     </div>
+
     <div class="route-box">
-      <div class="section-label" data-i18n="side.statusLabel">Translator (User ↔ Agent)</div>
-      <div id="translator-pill" class="route-pill">Loading…</div>
-      <div class="route-actions">
-        <button id="btn-translator-on" class="route-btn" data-i18n="side.turnOn">ON</button>
-        <button id="btn-translator-off" class="route-btn" data-i18n="side.turnOff">OFF</button>
+      <div class="side-status-row">
+        <div class="side-status-info">
+          <span id="side-status-dot" class="status-dot"></span>
+          <span id="side-status-label" class="side-status-label">Translator</span>
+        </div>
+        <input id="translator-toggle-switch" class="switch" type="checkbox" aria-label="Toggle translator">
       </div>
-      <button id="btn-refresh-status" class="secondary full-width" data-i18n="side.refreshStatus">↻ Refresh Status</button>
-      <button id="btn-open-providers" type="button" class="provider-cta-btn" data-i18n="side.openProviders">⚙ Настроить провайдеры</button>
+      <div id="translator-pill" class="side-status-sub">Loading…</div>
+      <div class="hidden" aria-hidden="true">
+        <button id="btn-translator-on" type="button" data-i18n="side.turnOn">ON</button>
+        <button id="btn-translator-off" type="button" data-i18n="side.turnOff">OFF</button>
+        <button id="btn-open-providers" type="button" data-i18n="side.openProviders">Configure Providers</button>
+      </div>
     </div>
-    <div class="section-label" data-i18n="side.sectionsLabel">Translator Sections</div>
+
+    <div class="section-label" data-i18n="side.sectionsLabel">Sections</div>
     <nav>
-      <button data-tab="chat" class="nav"><span data-i18n="nav.chat">💬 Live Chat (RU)</span> <span id="chat-nav-count"></span></button>
-      <button data-tab="dashboard" class="nav active"><span data-i18n="nav.translator">Translator (ON/OFF)</span> <span id="translator-nav-state"></span></button>
-      <button data-tab="economics" class="nav"><span data-i18n="nav.economics">Token Economics</span> <span id="economics-nav-saved"></span></button>
-      <button data-tab="connections" class="nav"><span data-i18n="nav.connections">API Providers</span> <span id="connection-count"></span></button>
-      <button data-tab="models" class="nav"><span data-i18n="nav.models">Translator Models</span> <span id="model-count"></span></button>
+      <button data-tab="chat" class="nav" title="Live Chat"><span><svg class="ico" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg><span data-i18n="nav.chat">Live Chat</span></span> <span id="chat-nav-count"></span></button>
+      <button data-tab="dashboard" class="nav active" title="Translator"><span><svg class="ico" viewBox="0 0 24 24"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg><span data-i18n="nav.translator">Translator</span></span> <span id="translator-nav-state"></span></button>
+      <button data-tab="economics" class="nav" title="Token Economics"><span><svg class="ico" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg><span data-i18n="nav.economics">Token Economics</span></span> <span id="economics-nav-saved"></span></button>
+      <button data-tab="connections" class="nav" title="API Providers"><span><svg class="ico" viewBox="0 0 24 24"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg><span data-i18n="nav.connections">API Providers</span></span> <span id="connection-count"></span></button>
+      <button data-tab="models" class="nav" title="Models"><span><svg class="ico" viewBox="0 0 24 24"><rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/></svg><span data-i18n="nav.models">Models</span></span> <span id="model-count"></span></button>
     </nav>
-    <div class="sidebar-note" data-i18n="side.note">
-      Base models in Codex, Antigravity, Grok, Claude, Kimi &amp; OpenCode are preserved.<br>
-      User → EN → Agent → Your language.<br>
-      API keys encrypted via Windows DPAPI.
+
+    <div class="sidebar-footer">
+      <div class="side-util-row">
+        <div class="ui-lang-tabs" role="group" aria-label="Interface Language" data-i18n-aria-label="side.uiLangLabel">
+          <button type="button" data-ui-lang="en" class="ui-lang-btn active">EN</button>
+          <button type="button" data-ui-lang="ru" class="ui-lang-btn">RU</button>
+          <button type="button" data-ui-lang="zh" class="ui-lang-btn">ZH</button>
+        </div>
+        <span id="brand-version" class="version-badge">v1.3.2</span>
+        <button id="btn-check-update" type="button" class="icon-btn" title="Check GitHub for updates" aria-label="Check for updates" data-i18n-title="side.checkUpdateTitle" data-i18n-aria-label="side.checkUpdateTitle">
+          <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </button>
+        <button id="btn-theme-toggle" type="button" class="theme-btn" title="Switch theme (Dark / Paper)" aria-label="Switch theme">
+          <svg id="theme-icon-sun" class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+          <svg id="theme-icon-moon" class="ico ico-sm hidden" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+        <button id="btn-refresh-status" type="button" class="icon-btn" title="Refresh status" aria-label="Refresh status">
+          <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+        </button>
+      </div>
+      <div class="sidebar-note" data-i18n="side.note">Local bridge · Keys encrypted via DPAPI.</div>
     </div>
   </aside>
 
@@ -57,12 +81,12 @@
         <div class="live-chat-toolbar">
           <span id="live-chat-status-pill" class="route-pill">Loading…</span>
           <select id="live-chat-output-mode" aria-label="Antigravity Reply Mode">
-            <option value="cdp_native" data-i18n="chat.modeCdpNative">🚀 Zero-Leak Нативный чат (CDP · 0% в контекст · прямо в окне)</option>
-            <option value="native" data-i18n="chat.modeNative">📝 Прямой RU в основном чате (Мысли EN · Ответ RU)</option>
-            <option value="translate" data-i18n="chat.modeTranslate">⚡ 100% EN → RU в боковой панели (Flash-Lite · Экономия x1.9)</option>
+            <option value="cdp_native" data-i18n="chat.modeCdpNative">Zero-Leak Нативный чат (CDP · 0% в контекст · прямо в окне)</option>
+            <option value="native" data-i18n="chat.modeNative">Прямой RU в основном чате (Мысли EN · Ответ RU)</option>
+            <option value="translate" data-i18n="chat.modeTranslate">100% EN → RU в боковой панели (Flash-Lite · Экономия x1.9)</option>
           </select>
           <select id="live-chat-conv-select" aria-label="Antigravity Conversation"></select>
-          <button id="live-chat-refresh" type="button" class="secondary" data-i18n="chat.refresh">↻ Обновить</button>
+          <button id="live-chat-refresh" type="button" class="secondary" data-i18n="chat.refresh">Обновить</button>
         </div>
         <div id="live-chat-feed" class="live-chat-feed"></div>
         <button id="live-chat-jump-bottom" type="button" class="live-chat-jump hidden" data-i18n="chat.jumpBottom">↓ К последнему ответу</button>
@@ -95,7 +119,7 @@
               <input id="translator-auto-language" class="switch" type="checkbox" checked>
             </label>
             <label class="agent-toggle wide-toggle">
-              <span data-i18n="dash.showIndicatorsToggle">Show translation confirmation indicator in chat (🌐 User → EN &amp; Reply EN → Your language)</span>
+              <span data-i18n="dash.showIndicatorsToggle">Show translation confirmation indicator in chat (User → EN &amp; Reply EN → Your language)</span>
               <input id="translator-show-indicators" class="switch" type="checkbox" checked>
             </label>
             <label class="agent-toggle wide-toggle">
@@ -119,9 +143,9 @@
               </label>
               <label><span data-i18n="dash.agyOutputModeLabel">Antigravity Reply Mode (Output Token Savings)</span>
                 <select id="antigravity-output-mode" aria-label="Antigravity Reply Mode" data-i18n-aria-label="dash.agyOutputModeLabel">
-                  <option value="cdp_native" data-i18n="chat.modeCdpNative">🚀 Zero-Leak Нативный чат (CDP · 0% в контекст · прямо в окне)</option>
-                  <option value="native" data-i18n="chat.modeNative">📝 Прямой RU в основном чате (Мысли EN · Ответ RU)</option>
-                  <option value="translate" data-i18n="chat.modeTranslate">⚡ 100% EN → RU в боковой панели (Flash-Lite · Экономия x1.9)</option>
+                  <option value="cdp_native" data-i18n="chat.modeCdpNative">Zero-Leak Нативный чат (CDP · 0% в контекст · прямо в окне)</option>
+                  <option value="native" data-i18n="chat.modeNative">Прямой RU в основном чате (Мысли EN · Ответ RU)</option>
+                  <option value="translate" data-i18n="chat.modeTranslate">100% EN → RU в боковой панели (Flash-Lite · Экономия x1.9)</option>
                 </select>
               </label>
               <label><span data-i18n="dash.customPromptLabel">Custom Translator Instructions (terminology &amp; style)</span>
@@ -140,32 +164,40 @@
 
           <div class="button-row">
             <button id="dash-apply-translator" class="primary" data-i18n="dash.btnSaveSettings">Save Translator Settings</button>
-            <button id="dash-test-translator" class="secondary" data-i18n="dash.btnTestTranslation">⚡ Test Translation (Probe Model)</button>
-            <button id="dash-test-codex" class="secondary" data-i18n="dash.btnTestCodex">🧪 Test Codex Failover</button>
-            <button id="dash-open-providers" type="button" class="secondary accent-btn" data-i18n="dash.btnOpenProviders">🔌 Провайдеры и подбор модели</button>
+            <button id="dash-test-translator" class="secondary" data-i18n="dash.btnTestTranslation">Test Translation (Probe Model)</button>
+            <button id="dash-test-codex" class="secondary" data-i18n="dash.btnTestCodex">Test Codex Failover</button>
+            <button id="dash-open-providers" type="button" class="secondary accent-btn" data-i18n="dash.btnOpenProviders">Провайдеры и подбор модели</button>
           </div>
           <p id="dash-probe-result" class="muted" style="margin-top:10px;margin-bottom:0;"></p>
 
           <div id="failover-health-box" class="failover-box">
             <div class="failover-head">
               <div>
-                <strong data-i18n="dash.failoverTitle">🛡 Failover Chain, 3-Tier Cascade &amp; Live Route Health</strong>
+                <strong data-i18n="dash.failoverTitle">Failover Chain, 3-Tier Cascade &amp; Live Route Health</strong>
                 <div id="failover-effective-sub" class="muted failover-sub"></div>
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
                 <span id="failover-cache-pill" class="failover-pill ready">Cache: 0</span>
                 <span id="failover-tier3-pill" class="failover-pill ready">Tier-3 Luna</span>
-                <button id="dash-clear-cache" type="button" class="secondary small-btn" data-i18n="dash.btnClearCache" title="Clears the 30-day translation cache only; conversation &amp; native history are kept separately.">🗑 Clear 30d Cache</button>
-                <button id="dash-reset-health" type="button" class="secondary small-btn" data-i18n="dash.btnResetHealth">↻ Reset Cooldowns</button>
+                <button id="dash-clear-cache" type="button" class="secondary small-btn" data-i18n="dash.btnClearCache" title="Clears the 30-day translation cache only; conversation &amp; native history are kept separately.">Clear 30d Cache</button>
+                <button id="dash-reset-health" type="button" class="secondary small-btn" data-i18n="dash.btnResetHealth">Reset Cooldowns</button>
               </div>
             </div>
             <label class="toggle" style="margin:6px 0 6px 0;">
               <input id="translator-enable-cascade" type="checkbox" checked />
               <span data-i18n="dash.enableCascadeLabel">3-Tier Safety Cascade (Fallback Chain → Google AI Pool → Zero-Key Codex GPT-6 Luna)</span>
             </label>
-            <label class="toggle" style="margin:0 0 10px 0;">
+            <label class="toggle" style="margin:0 0 6px 0;">
               <input id="translator-auto-fallback" type="checkbox" />
               <span data-i18n="dash.autoFallbackLabel">Allow Auto-Fallback to Other Configured Providers (opt-in)</span>
+            </label>
+            <label class="toggle" style="margin:0 0 6px 0;">
+              <input id="translator-allow-paid-routers" type="checkbox" />
+              <span data-i18n="dash.allowPaidRoutersLabel">Allow Paid Models on OpenRouter / OrcaRouter / Numes (off = Free only)</span>
+            </label>
+            <label class="toggle" style="margin:0 0 10px 0;">
+              <input id="translator-check-updates" type="checkbox" checked />
+              <span data-i18n="dash.checkUpdatesLabel">Desktop GitHub Update Notifications (native PC popup)</span>
             </label>
             <div id="failover-route-list" class="failover-list"></div>
             <div class="failover-add-row">
@@ -174,7 +206,7 @@
             </div>
             <div class="failover-backup-row">
               <div class="failover-backup-head">
-                <span data-i18n="dash.backupGoogleKeyLabel">🔑 Backup Google AI Key (Multi-Key Rotation · DPAPI Encrypted)</span>
+                <span data-i18n="dash.backupGoogleKeyLabel">Backup Google AI Key (Multi-Key Rotation · DPAPI Encrypted)</span>
                 <span id="failover-backup-key-status" class="failover-pill ready">Not set</span>
               </div>
               <div class="failover-add-row" style="margin-top:6px;">
@@ -200,14 +232,14 @@
             <div class="stat-row"><span data-i18n="dash.statEconomics">Token &amp; Budget Savings (BPE + Cache):</span><strong id="stat-economics-summary">—</strong></div>
           </div>
           <div class="button-row" style="margin-top:16px;">
-            <button id="dash-native-attach" class="primary" data-i18n="dash.btnNativeAttach">🔌 Attach Antigravity Chat (CDP)</button>
-            <button id="dash-native-detach" class="secondary" data-i18n="dash.btnNativeDetach">⏹ Detach CDP</button>
-            <button id="dash-native-inspect" class="secondary" data-i18n="dash.btnNativeInspect">🔍 Check CDP</button>
+            <button id="dash-native-attach" class="primary" data-i18n="dash.btnNativeAttach">Attach Antigravity Chat (CDP)</button>
+            <button id="dash-native-detach" class="secondary" data-i18n="dash.btnNativeDetach">Detach CDP</button>
+            <button id="dash-native-inspect" class="secondary" data-i18n="dash.btnNativeInspect">Check CDP</button>
           </div>
           <div class="button-row" style="margin-top:10px;">
             <button id="dash-install-plugin" class="secondary" data-i18n="dash.btnInstall">Enable Codex CLI Interception</button>
             <button id="dash-disable-plugin" class="secondary" data-i18n="dash.btnDirect">Disable Codex Interception (Direct)</button>
-            <button id="dash-open-economics" class="secondary" data-i18n="dash.btnOpenEcon">📊 Open Token Economics Dashboard</button>
+            <button id="dash-open-economics" class="secondary" data-i18n="dash.btnOpenEcon">Open Token Economics Dashboard</button>
           </div>
           <p id="translator-hint" class="muted" data-i18n="dash.hint" style="margin-top:12px;margin-bottom:0;">
             Markdown tables, code blocks, file paths, URLs, and identifiers are protected with cryptographic markers (`__CT_...__`). Images and file attachments are forwarded directly to the Agent without being sent to the translator.
@@ -218,545 +250,412 @@
 
     <section id="economics" class="panel hidden">
       <div class="dash-grid">
-        <div class="econ-model-banner">
-          <div class="econ-model-banner-left">
-            <span class="econ-kpi-label" data-i18n="econ.activeModelLabel">Active upstream model (auto-detected)</span>
-            <div class="econ-model-banner-title">
-              <strong id="econ-active-codex-model">gpt-6.1-sol</strong>
-              <span id="econ-active-codex-meta" class="route-pill omni">Auto by request model</span>
-              <span id="econ-active-tariff-pill" class="badge">In: $2.50 · Cache: $0.25 (-90%) · Out: $10.00 / 1M</span>
-            </div>
-          </div>
-          <div class="econ-model-banner-right">
+        <!-- 1. Compact Control Bar -->
+        <div class="econ-control-bar">
+          <div class="econ-control-left">
             <div class="econ-period-tabs" role="tablist" aria-label="Statistics period" data-i18n-aria-label="a11y.period">
               <button type="button" data-econ-period="today" data-i18n="econ.period.today" class="econ-period-btn">Today</button>
               <button type="button" data-econ-period="week" data-i18n="econ.period.week" class="econ-period-btn">Week</button>
               <button type="button" data-econ-period="month" data-i18n="econ.period.month" class="econ-period-btn">Month</button>
               <button type="button" data-econ-period="all" data-i18n="econ.period.all" class="econ-period-btn active">All Time</button>
             </div>
-            <label class="agent-toggle wide-toggle" style="margin:0;padding:8px 12px;">
-              <span data-i18n="econ.autoTariff">Auto-tariff by request model (all clients)</span>
+            <div class="econ-model-inline">
+              <strong id="econ-active-codex-model">gpt-6.3-astra</strong>
+              <span id="econ-active-codex-meta" class="route-pill omni">Auto</span>
+              <span id="econ-active-tariff-pill" class="badge">$8 / $0.40 / $40</span>
+            </div>
+          </div>
+          <div class="econ-control-right">
+            <label class="econ-auto-tariff">
+              <span data-i18n="econ.autoTariff">Auto-tariff</span>
               <input id="econ-auto-detect-model" class="switch" type="checkbox" checked>
             </label>
           </div>
         </div>
 
-        <!-- Block A: Primary Hero KPI Cards (Real Benefit, Actual Tokens Spent, Money Spent/Saved, Cache Dynamics) -->
-        <div class="econ-kpi-grid">
-          <div class="econ-kpi-card highlight-green">
-            <span class="econ-kpi-label" data-i18n="econ.kpi.netSaved">🎯 Real Translator Benefit (Net Saved)</span>
-            <div class="econ-kpi-value-row">
-              <strong id="econ-kpi-saved-usd" class="econ-kpi-value green">$0.0000</strong>
-              <span id="econ-kpi-saved-pct" class="route-pill omni">0.0%</span>
+        <!-- 2. Hero Financial Metrics Strip (concise #1 style) -->
+        <div class="econ-kpi-strip">
+          <div class="kpi-item kpi-accent">
+            <span class="kpi-label" data-i18n="econ.kpi.netSaved">Net Saved</span>
+            <div class="kpi-value-line">
+              <strong id="econ-kpi-saved-usd" class="kpi-value pos">$0.00</strong>
+              <span id="econ-kpi-saved-pct" class="kpi-delta">0.0%</span>
             </div>
-            <span id="econ-kpi-saved-sub" class="econ-kpi-sub">Without translator: $0.0000 → With translator: $0.0000</span>
-            <span id="econ-kpi-nocache-benefit" class="econ-kpi-sub">Translator benefit without cache: +$0.0000</span>
+            <span id="econ-kpi-saved-sub" class="kpi-sub">Without translator: $0.00</span>
+            <span id="econ-kpi-nocache-benefit" class="kpi-sub hidden"></span>
           </div>
 
-          <div class="econ-kpi-card">
-            <span class="econ-kpi-label" data-i18n="econ.kpi.tokensSpentSaved">🪙 Tokens Spent &amp; Saved</span>
-            <div class="econ-kpi-value-row">
-              <strong id="econ-kpi-saved-tokens" class="econ-kpi-value green">0</strong>
-              <span id="econ-kpi-turns-badge" class="badge">Turns: 0</span>
+          <div class="kpi-item">
+            <span class="kpi-label" data-i18n="econ.kpi.totalSpent">Actual Spent (API eq.)</span>
+            <div class="kpi-value-line">
+              <strong id="econ-kpi-spent" class="kpi-value">$0.00</strong>
+              <span id="econ-kpi-turns-badge" class="kpi-delta muted-pill">0 turns</span>
             </div>
-            <span id="econ-kpi-actual-tokens" class="econ-kpi-sub">Actual spent: 0 tok. (without translator: 0 tok.)</span>
-            <span id="econ-kpi-saved-tokens-sub" class="econ-kpi-sub">Saved: In 0 · Out 0</span>
+            <span id="econ-kpi-spent-sub" class="kpi-sub">Model $0.00 + Translator $0.00</span>
+            <span id="econ-kpi-virtual" class="kpi-sub hidden"></span>
+            <span id="econ-kpi-raw-baseline-sub" class="kpi-sub hidden"></span>
           </div>
 
-          <div class="econ-kpi-card">
-            <span class="econ-kpi-label" data-i18n="econ.kpi.totalSpent">💵 Actual Cost in Money (Total Spent $)</span>
-            <div class="econ-kpi-value-row">
-              <strong id="econ-kpi-spent" class="econ-kpi-value">$0.0000</strong>
-              <span id="econ-kpi-virtual" class="badge">Without plugin: $0.0000</span>
+          <div class="kpi-item">
+            <span class="kpi-label" data-i18n="econ.kpi.tokensSpentSaved">Tokens Saved</span>
+            <div class="kpi-value-line">
+              <strong id="econ-kpi-saved-tokens" class="kpi-value pos">0</strong>
             </div>
-            <span id="econ-kpi-spent-sub" class="econ-kpi-sub">Model: $0.0000 + Translator: $0.0000</span>
-            <span id="econ-kpi-raw-baseline-sub" class="econ-kpi-sub">Raw baseline without translation &amp; cache: $0.0000</span>
+            <span id="econ-kpi-saved-tokens-sub" class="kpi-sub">In +0 · Out +0</span>
+            <span id="econ-kpi-actual-tokens" class="kpi-sub hidden"></span>
           </div>
 
-          <div class="econ-kpi-card">
-            <span class="econ-kpi-label" data-i18n="econ.kpi.cacheDynamics">⚡ Prompt Cache Dynamics</span>
-            <div class="econ-kpi-value-row">
-              <strong id="econ-kpi-cache-rate" class="econ-kpi-value">0.0%</strong>
-              <span id="econ-kpi-cache-usd" class="route-pill omni">Cache saved: $0.0000</span>
+          <div class="kpi-item">
+            <span class="kpi-label" data-i18n="econ.kpi.cacheDynamics">Prompt Cache Hit Rate</span>
+            <div class="kpi-value-line">
+              <strong id="econ-kpi-cache-rate" class="kpi-value">0.0%</strong>
+              <span id="econ-kpi-cache-usd" class="kpi-delta">+$0.00</span>
             </div>
-            <span id="econ-kpi-cache-sub" class="econ-kpi-sub">Cached: 0 / 0 input tokens</span>
-            <span id="econ-kpi-cache-nat-sub" class="econ-kpi-sub">New uncached input: 0 tok.</span>
+            <span id="econ-kpi-cache-sub" class="kpi-sub">0 / 0 input tokens</span>
+            <span id="econ-kpi-cache-nat-sub" class="kpi-sub hidden"></span>
           </div>
         </div>
 
-        <!-- Block B: Top Row — Selected Period Card + Dedicated Translator Usage Widget (immediately visible) -->
-        <div id="econ-top-row" class="econ-top-row">
-          <div id="econ-period-cards-grid" class="econ-period-cards-grid single-period hidden">
-            <div id="econ-pcard-today" class="econ-period-card hidden" data-select-period="today">
-              <div class="econ-period-card-head">
-                <strong data-i18n="econ.pcard.today">📅 Today</strong>
-                <span id="p-today-turns" class="badge">0 turns</span>
-              </div>
-              <div class="econ-period-card-rows">
-                <div class="econ-s-row"><span data-i18n="econ.pcard.tokensSpent">Tokens spent (Actual):</span><strong id="p-today-tokens">0 tok.</strong></div>
-                <div class="econ-s-row"><span data-i18n="econ.pcard.moneySpent">Money spent (Actual):</span><strong id="p-today-spent">$0.0000</strong></div>
-                <div class="econ-s-row"><span data-i18n="econ.pcard.cacheDyn">Cache dynamics (Hit % / $):</span><strong id="p-today-cache">0.0% (saved $0.0000)</strong></div>
-                <div class="econ-s-row total"><span data-i18n="econ.pcard.benefit">Translator benefit:</span><strong id="p-today-saved" class="econ-pos">+0 tok. · +$0.0000</strong></div>
-              </div>
-            </div>
-
-            <div id="econ-pcard-week" class="econ-period-card hidden" data-select-period="week">
-              <div class="econ-period-card-head">
-                <strong data-i18n="econ.pcard.week">📆 Past 7 Days (Week)</strong>
-                <span id="p-week-turns" class="badge">0 turns</span>
-              </div>
-              <div class="econ-period-card-rows">
-                <div class="econ-s-row"><span data-i18n="econ.pcard.tokensSpent">Tokens spent (Actual):</span><strong id="p-week-tokens">0 tok.</strong></div>
-                <div class="econ-s-row"><span data-i18n="econ.pcard.moneySpent">Money spent (Actual):</span><strong id="p-week-spent">$0.0000</strong></div>
-                <div class="econ-s-row"><span data-i18n="econ.pcard.cacheDyn">Cache dynamics (Hit % / $):</span><strong id="p-week-cache">0.0% (saved $0.0000)</strong></div>
-                <div class="econ-s-row total"><span data-i18n="econ.pcard.benefit">Translator benefit:</span><strong id="p-week-saved" class="econ-pos">+0 tok. · +$0.0000</strong></div>
-              </div>
-            </div>
-
-            <div id="econ-pcard-month" class="econ-period-card hidden" data-select-period="month">
-              <div class="econ-period-card-head">
-                <strong data-i18n="econ.pcard.month">🗓️ Past 30 Days (Month)</strong>
-                <span id="p-month-turns" class="badge">0 turns</span>
-              </div>
-              <div class="econ-period-card-rows">
-                <div class="econ-s-row"><span data-i18n="econ.pcard.tokensSpent">Tokens spent (Actual):</span><strong id="p-month-tokens">0 tok.</strong></div>
-                <div class="econ-s-row"><span data-i18n="econ.pcard.moneySpent">Money spent (Actual):</span><strong id="p-month-spent">$0.0000</strong></div>
-                <div class="econ-s-row"><span data-i18n="econ.pcard.cacheDyn">Cache dynamics (Hit % / $):</span><strong id="p-month-cache">0.0% (saved $0.0000)</strong></div>
-                <div class="econ-s-row total"><span data-i18n="econ.pcard.benefit">Translator benefit:</span><strong id="p-month-saved" class="econ-pos">+0 tok. · +$0.0000</strong></div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Dedicated Translator Spend Widget (Only Translator Model Usage) -->
-          <div id="econ-translator-widget" class="econ-period-card econ-translator-widget">
-            <div class="econ-period-card-head">
-              <div>
-                <strong data-i18n="econ.trw.title">🌐 Translator Usage &amp; Spend</strong>
-                <span id="econ-trw-model-meta" class="muted" style="font-size:11.5px;margin-left:8px;">—</span>
-              </div>
-              <span id="econ-trw-calls-badge" class="route-pill omni" style="margin:0;padding:3px 9px;font-size:11.5px;">0 calls</span>
-            </div>
-            <div class="econ-trw-metrics">
-              <div class="econ-trw-stat">
-                <span data-i18n="econ.trw.spent">Translator spent (Period):</span>
-                <strong id="econ-trw-cost" class="econ-trw-big">$0.000000</strong>
-              </div>
-              <div class="econ-trw-stat">
-                <span data-i18n="econ.trw.tokens">Translator tokens (In / Out):</span>
-                <strong id="econ-trw-tokens">0 tok. (0 / 0)</strong>
-              </div>
-              <div class="econ-trw-stat">
-                <span data-i18n="econ.trw.avg">Average per translation:</span>
-                <strong id="econ-trw-avg">$0.000000 · 0 tok.</strong>
-              </div>
-              <div class="econ-trw-stat">
-                <span data-i18n="econ.trw.quota">Share of $10/mo AI Studio credits:</span>
-                <strong id="econ-trw-quota">0.000% ($10.0000 left)</strong>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Token Expense Breakdown Widget (Selected Period Only) -->
-        <div id="econ-token-spend-widget" class="editor translator-card econ-card econ-spend-widget">
-          <div class="editor-heading">
-            <div>
-              <h2 data-i18n="econ.spend.title">🪙 Token Expense Breakdown</h2>
-              <p class="muted" data-i18n="econ.spend.subtitle" style="margin:4px 0 0 0;">
-                Where your tokens and budget go for the selected period: uncached input, cached reads, cache writes, model output, and translator overhead.
-              </p>
-            </div>
-            <div class="heading-actions">
-              <span id="econ-spend-avg-pill" class="badge">Avg / turn: $0.0000 · 0 tok.</span>
-              <span id="econ-spend-period-badge" class="route-pill omni" style="margin:0;">Period: All Time</span>
-            </div>
-          </div>
-          <div class="econ-stacked-bar econ-spend-bar" role="img" aria-label="Token spend breakdown" data-i18n-aria-label="econ.spend.title">
-            <div id="econ-spend-seg-uncached" class="econ-bar-seg uncached" style="width: 25%"></div>
-            <div id="econ-spend-seg-cached" class="econ-bar-seg cached" style="width: 25%"></div>
-            <div id="econ-spend-seg-write" class="econ-bar-seg write" style="width: 0%"></div>
-            <div id="econ-spend-seg-output" class="econ-bar-seg output" style="width: 45%"></div>
-            <div id="econ-spend-seg-translator" class="econ-bar-seg translator" style="width: 5%"></div>
-          </div>
-          <div class="econ-spend-grid">
-            <div class="econ-legend-item">
-              <span class="econ-dot uncached"></span>
-              <div>
-                <strong data-i18n="econ.spend.uncached">New Input (Uncached)</strong>
-                <small id="econ-spend-uncached-val">0 tok. · $0.0000 (0.0%)</small>
-              </div>
-            </div>
-            <div class="econ-legend-item">
-              <span class="econ-dot cached"></span>
-              <div>
-                <strong data-i18n="econ.spend.cached">Cached Input (Reads)</strong>
-                <small id="econ-spend-cached-val">0 tok. · $0.0000 (0.0%)</small>
-              </div>
-            </div>
-            <div class="econ-legend-item">
-              <span class="econ-dot write"></span>
-              <div>
-                <strong data-i18n="econ.spend.write">Cache Write</strong>
-                <small id="econ-spend-write-val">0 tok. · $0.0000 (0.0%)</small>
-              </div>
-            </div>
-            <div class="econ-legend-item">
-              <span class="econ-dot output"></span>
-              <div>
-                <strong data-i18n="econ.spend.output">Model Output (+ Thinking)</strong>
-                <small id="econ-spend-output-val">0 tok. · $0.0000 (0.0%)</small>
-              </div>
-            </div>
-            <div class="econ-legend-item">
-              <span class="econ-dot translator"></span>
-              <div>
-                <strong data-i18n="econ.spend.translator">Translator Overhead</strong>
-                <small id="econ-spend-translator-val">0 tok. · $0.0000 (0.0%)</small>
-              </div>
-            </div>
-            <div class="econ-legend-item econ-spend-total-item">
-              <span class="econ-dot total"></span>
-              <div>
-                <strong data-i18n="econ.spend.total">Total Spend (Selected Period)</strong>
-                <small id="econ-spend-total-val">0 tok. · $0.0000</small>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Block C: Single Unified Model Unit-Economics Table -->
-        <div class="editor translator-card econ-card">
-          <div class="editor-heading">
-            <div>
-              <h2 data-i18n="econ.table.title">Unified Unit-Economics &amp; Dynamics Table by Model</h2>
-              <p id="econ-by-model-subtitle" class="muted" data-i18n="econ.table.subtitle" style="margin:4px 0 0 0;">
-                Actual token and money spend, prompt cache dynamics, and real translator savings broken down for each model used.
-              </p>
-            </div>
-            <span id="econ-active-period-badge" class="route-pill omni" style="margin:0;">Period: All Time</span>
-          </div>
-          <div class="econ-table-wrap" style="max-height:360px;">
-            <table id="econ-by-model-table" class="econ-table">
-              <thead>
-                <tr>
-                  <th data-i18n="econ.th.model">Model &amp; Rate ($/1M)</th>
-                  <th data-i18n="econ.th.turns">Turns</th>
-                  <th data-i18n="econ.th.actualTokens">Tokens Spent (Actual: New / Cache / Out)</th>
-                  <th data-i18n="econ.th.actualUsd">Money Spent (Actual $)</th>
-                  <th data-i18n="econ.th.cacheDyn">Cache Dynamics (Hit % · Saved $)</th>
-                  <th data-i18n="econ.th.withoutTrans">Without Translator (Tokens · $)</th>
-                  <th data-i18n="econ.th.savedTokens">Tokens Saved (Compression)</th>
-                  <th data-i18n="econ.th.netBenefit">Real Translator Benefit ($ &amp; %)</th>
-                  <th data-i18n="econ.th.totalBenefit">Total Benefit (Trans + Cache)</th>
-                </tr>
-              </thead>
-              <tbody id="econ-by-model-tbody">
-                <tr>
-                  <td colspan="9" class="empty" data-i18n="econ.table.empty">No data for the selected period.</td>
-                </tr>
-              </tbody>
-              <tfoot id="econ-by-model-tfoot"></tfoot>
-            </table>
-          </div>
-        </div>
-
-        <div class="econ-charts-grid">
-          <div class="editor translator-card econ-card">
-            <div class="editor-heading">
-              <h2 data-i18n="econ.structure.title">Input Token Structure</h2>
-              <span id="econ-encoding-badge" class="badge">o200k_base</span>
-            </div>
-            <p class="muted" data-i18n="econ.structure.desc" style="margin-top:0;margin-bottom:12px;">
-              Ratio of cached input tokens (green), new English tokens (blue), and tokens eliminated by translating from your native language to English (gray dashed).
-            </p>
-            <div class="econ-stacked-bar" role="img" aria-label="Input token structure" data-i18n-aria-label="econ.structure.title">
-              <div id="econ-bar-seg-cached" class="econ-bar-seg cached" style="width: 33.3%" title="Cached tokens" data-i18n-title="econ.structure.cached"></div>
-              <div id="econ-bar-seg-uncached" class="econ-bar-seg uncached" style="width: 33.3%" title="New EN tokens" data-i18n-title="econ.structure.uncached"></div>
-              <div id="econ-bar-seg-cutoff" class="econ-bar-seg cutoff" style="width: 33.4%" title="Tokens cut off by translation" data-i18n-title="econ.structure.cutoff"></div>
-            </div>
-            <div class="econ-legend-row">
-              <div class="econ-legend-item">
-                <span class="econ-dot cached"></span>
-                <div>
-                  <strong data-i18n="econ.structure.cached">Cached Tokens (Cached EN)</strong>
-                  <small id="econ-legend-cached">0 tokens (0.0%)</small>
+        <!-- 3. Primary 2-Column Row: Chart (left) + 4-Scenario Matrix (right) -->
+        <div class="econ-row-2col">
+          <div class="econ-panel-card">
+            <div class="econ-chart-shell">
+              <div class="econ-chart-toolbar">
+                <div class="econ-section-title-group">
+                  <h2 data-i18n="econ.chart.title">Expenditure Dynamics</h2>
+                  <span id="econ-chart-granularity" class="badge">Auto</span>
+                  <span id="econ-active-period-badge" class="muted">All Time</span>
+                </div>
+                <div class="econ-series-toggles">
+                  <button type="button" id="chart-toggle-virtual" class="series-toggle-btn" data-series="virtual">
+                    <span class="series-swatch virtual"></span>
+                    <span data-i18n="econ.chart.virtual">Without translation</span>
+                  </button>
+                  <button type="button" id="chart-toggle-actual" class="series-toggle-btn" data-series="actual">
+                    <span class="series-swatch actual"></span>
+                    <span data-i18n="econ.chart.actual">Actual (EN + cache)</span>
+                  </button>
+                  <div class="segmented-mini" role="group" aria-label="Chart mode">
+                    <button type="button" id="chart-mode-cum" class="active" data-chart-mode="cumulative">Cumulative</button>
+                    <button type="button" id="chart-mode-int" data-chart-mode="interval">Interval</button>
+                  </div>
                 </div>
               </div>
-              <div class="econ-legend-item">
-                <span class="econ-dot uncached"></span>
-                <div>
-                  <strong data-i18n="econ.structure.uncached">New EN Tokens (Uncached EN)</strong>
-                  <small id="econ-legend-uncached">0 tokens (0.0%)</small>
+              <div id="econ-chart-box" class="econ-canvas-wrap">
+                <canvas id="econ-chart-canvas" aria-label="Expenditure dynamics chart"></canvas>
+                <div id="econ-chart-tooltip" class="chart-tooltip hidden"></div>
+              </div>
+              <div class="econ-chart-meta-foot">
+                <span id="econ-chart-summary-left">Hover for exact values, timestamp, and savings.</span>
+                <span id="econ-chart-summary-right"></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="econ-panel-card">
+            <div class="econ-section-head">
+              <div class="econ-section-title-group">
+                <h2 data-i18n="econ.blocks.title">Scenario Comparison</h2>
+              </div>
+              <div class="segmented-mini" role="group" aria-label="Scenario bar scale">
+                <button type="button" id="sc-scale-split" class="active" data-sc-scale="split" title="Scale No-Cache and With-Cache pairs separately">Split</button>
+                <button type="button" id="sc-scale-global" data-sc-scale="global" title="Scale all 4 scenarios against the highest baseline">Global</button>
+              </div>
+            </div>
+            <div class="scenario-matrix">
+              <div class="sc-row">
+                <div class="sc-name">
+                  <strong data-i18n="econ.b1.title">Without translation · No cache</strong>
+                  <span>Baseline (native, full rate)</span>
+                </div>
+                <div class="sc-bar-track"><div id="sc-bar-b1" class="sc-bar-fill baseline" style="width: 100%"></div></div>
+                <div id="b1-total-usd" class="sc-bar-val">$0.00</div>
+                <div class="sc-delta">Baseline</div>
+              </div>
+              <div class="sc-row">
+                <div class="sc-name">
+                  <strong data-i18n="econ.b3.title">With translation · No cache</strong>
+                  <span>Translation effect only</span>
+                </div>
+                <div class="sc-bar-track"><div id="sc-bar-b3" class="sc-bar-fill" style="width: 90%"></div></div>
+                <div id="b3-total-usd" class="sc-bar-val">$0.00</div>
+                <div id="b3-saved-vs-b1" class="sc-delta pos">+$0.00</div>
+              </div>
+              <div class="sc-row">
+                <div class="sc-name">
+                  <strong data-i18n="econ.b2.title">Without translation · With cache</strong>
+                  <span>Caching effect only</span>
+                </div>
+                <div class="sc-bar-track"><div id="sc-bar-b2" class="sc-bar-fill" style="width: 10%"></div></div>
+                <div id="b2-total-usd" class="sc-bar-val">$0.00</div>
+                <div id="b2-cache-saved" class="sc-delta pos">-$0.00</div>
+              </div>
+              <div class="sc-row actual">
+                <div class="sc-name">
+                  <strong data-i18n="econ.b4.title">With translation · With cache</strong>
+                  <span>Actual spend (EN + cache)</span>
+                </div>
+                <div class="sc-bar-track"><div id="sc-bar-b4" class="sc-bar-fill actual" style="width: 9%"></div></div>
+                <div id="b4-total-usd" class="sc-bar-val econ-pos">$0.00</div>
+                <div id="sum-diff-final-usd" class="sc-delta pos">+$0.00</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Secondary 2-Column Row: Cost by Model (left) + Distribution Switcher (right) -->
+        <div class="econ-row-2col-bottom">
+          <div class="econ-panel-card">
+            <div class="econ-section-head">
+              <div class="econ-section-title-group">
+                <h2 data-i18n="econ.table.title">Cost by Model</h2>
+              </div>
+              <span class="muted">Click header to sort · Row for details</span>
+            </div>
+            <div class="table-shell">
+              <table id="econ-by-model-table" class="econ-table">
+                <thead>
+                  <tr>
+                    <th class="sortable" data-sort="model" data-i18n="econ.th.model">Model</th>
+                    <th class="sortable num-col" data-sort="turnsCount" data-i18n="econ.th.turns">Turns</th>
+                    <th class="sortable num-col" data-sort="costActualUsd" data-i18n="econ.th.actualUsd">Actual ($)</th>
+                    <th class="sortable num-col" data-sort="cacheHitRatePercent" data-i18n="econ.th.cacheDyn">Cache Hit</th>
+                    <th class="sortable num-col" data-sort="savedTokens" data-i18n="econ.th.savedTokens">Saved (tok.)</th>
+                    <th class="sortable num-col sort-active" data-sort="savedUsd" data-i18n="econ.th.netBenefit">Net Benefit</th>
+                  </tr>
+                </thead>
+                <tbody id="econ-by-model-tbody">
+                  <tr>
+                    <td colspan="6" class="empty" data-i18n="econ.table.empty">No data for the selected period.</td>
+                  </tr>
+                </tbody>
+                <tfoot id="econ-by-model-tfoot"></tfoot>
+              </table>
+            </div>
+          </div>
+
+          <div class="econ-panel-card">
+            <div class="econ-section-head">
+              <div class="econ-section-title-group">
+                <h2 id="struct-card-title" data-i18n="econ.spend.title">Cost Distribution</h2>
+              </div>
+              <div class="segmented-mini" role="group" aria-label="Distribution view">
+                <button type="button" id="struct-tab-cost" class="active" data-struct-tab="cost">Cost ($)</button>
+                <button type="button" id="struct-tab-tokens" data-struct-tab="tokens">Tokens</button>
+              </div>
+            </div>
+
+            <div id="struct-pane-cost" class="struct-pane structure-block">
+              <div class="dist-bar" role="img" aria-label="Cost distribution">
+                <div id="econ-spend-seg-uncached" class="dist-seg uncached" style="width: 25%"></div>
+                <div id="econ-spend-seg-cached" class="dist-seg cached" style="width: 25%"></div>
+                <div id="econ-spend-seg-write" class="dist-seg write" style="width: 0%"></div>
+                <div id="econ-spend-seg-output" class="dist-seg output" style="width: 45%"></div>
+                <div id="econ-spend-seg-translator" class="dist-seg translator" style="width: 5%"></div>
+              </div>
+              <div class="dist-legend">
+                <div class="dist-legend-row">
+                  <span class="dist-legend-name"><span class="dist-dot uncached"></span><span data-i18n="econ.spend.uncached">Uncached input</span></span>
+                  <span id="econ-spend-uncached-val" class="dist-legend-val">$0.00</span>
+                  <span id="econ-spend-uncached-pct" class="dist-legend-pct">0.0%</span>
+                </div>
+                <div class="dist-legend-row">
+                  <span class="dist-legend-name"><span class="dist-dot cached"></span><span data-i18n="econ.spend.cached">Cached reads</span></span>
+                  <span id="econ-spend-cached-val" class="dist-legend-val">$0.00</span>
+                  <span id="econ-spend-cached-pct" class="dist-legend-pct">0.0%</span>
+                </div>
+                <div class="dist-legend-row">
+                  <span class="dist-legend-name"><span class="dist-dot write"></span><span data-i18n="econ.spend.write">Cache write</span></span>
+                  <span id="econ-spend-write-val" class="dist-legend-val">$0.00</span>
+                  <span id="econ-spend-write-pct" class="dist-legend-pct">0.0%</span>
+                </div>
+                <div class="dist-legend-row">
+                  <span class="dist-legend-name"><span class="dist-dot output"></span><span data-i18n="econ.spend.output">Model output</span></span>
+                  <span id="econ-spend-output-val" class="dist-legend-val">$0.00</span>
+                  <span id="econ-spend-output-pct" class="dist-legend-pct">0.0%</span>
+                </div>
+                <div class="dist-legend-row">
+                  <span class="dist-legend-name"><span class="dist-dot translator"></span><span data-i18n="econ.spend.translator">Translator (turn-linked)</span></span>
+                  <span id="econ-spend-translator-val" class="dist-legend-val">$0.00</span>
+                  <span id="econ-spend-translator-pct" class="dist-legend-pct">0.0%</span>
                 </div>
               </div>
-              <div class="econ-legend-item">
-                <span class="econ-dot cutoff"></span>
-                <div>
-                  <strong data-i18n="econ.structure.cutoff">Cut Off by Translation</strong>
-                  <small id="econ-legend-cutoff">0 tokens (0.0%)</small>
+              <div class="muted" style="margin-top:4px;font-variant-numeric:tabular-nums;" id="econ-spend-avg-pill">Avg / turn: $0.00</div>
+              <span id="econ-spend-total-val" class="hidden"></span>
+              <span id="econ-spend-period-badge" class="hidden"></span>
+            </div>
+
+            <div id="struct-pane-tokens" class="struct-pane structure-block hidden">
+              <div class="dist-bar" role="img" aria-label="Input token distribution">
+                <div id="econ-bar-seg-cached" class="dist-seg cached" style="width: 33.3%"></div>
+                <div id="econ-bar-seg-uncached" class="dist-seg uncached" style="width: 33.3%"></div>
+                <div id="econ-bar-seg-cutoff" class="dist-seg cutoff" style="width: 33.4%"></div>
+              </div>
+              <div class="dist-legend">
+                <div class="dist-legend-row">
+                  <span class="dist-legend-name"><span class="dist-dot cached"></span><span data-i18n="econ.structure.cached">Cached EN input</span></span>
+                  <span id="econ-legend-cached" class="dist-legend-val">0 tok.</span>
+                  <span id="econ-legend-cached-pct" class="dist-legend-pct">0.0%</span>
+                </div>
+                <div class="dist-legend-row">
+                  <span class="dist-legend-name"><span class="dist-dot uncached"></span><span data-i18n="econ.structure.uncached">New EN input</span></span>
+                  <span id="econ-legend-uncached" class="dist-legend-val">0 tok.</span>
+                  <span id="econ-legend-uncached-pct" class="dist-legend-pct">0.0%</span>
+                </div>
+                <div class="dist-legend-row">
+                  <span class="dist-legend-name"><span class="dist-dot cutoff"></span><span data-i18n="econ.structure.cutoff">Cut off by translation</span></span>
+                  <span id="econ-legend-cutoff" class="dist-legend-val">0 tok.</span>
+                  <span id="econ-legend-cutoff-pct" class="dist-legend-pct">0.0%</span>
                 </div>
               </div>
-            </div>
-          </div>
-
-          <div class="editor translator-card econ-card">
-            <div class="editor-heading">
-              <h2 data-i18n="econ.chart.title">Cumulative Cost Dynamics</h2>
-              <div class="econ-chart-legend-inline">
-                <span class="econ-line-tag virtual" data-i18n="econ.chart.virtual">--- Without Plugin (Native Lang)</span>
-                <span class="econ-line-tag actual" data-i18n="econ.chart.actual">─── With Plugin (EN + Cache)</span>
-              </div>
-            </div>
-            <div id="econ-chart-box" class="econ-chart-box">
-              <svg id="econ-chart-svg" viewBox="0 0 640 220" preserveAspectRatio="none" aria-label="Cumulative costs chart" data-i18n-aria-label="econ.chart.title"></svg>
+              <div class="muted mono" style="margin-top:4px;" id="econ-encoding-badge">o200k_base</div>
             </div>
           </div>
         </div>
 
-        <div class="editor translator-card econ-card">
-          <div class="editor-heading">
-            <h2 data-i18n="econ.blocks.title">Separated Scenario Blocks: No Cache vs With Cache · Without Translation vs With Translation</h2>
-            <span class="badge" data-i18n="econ.blocks.badge">All 4 Scenarios Breakdown</span>
+        <!-- Compact Inline Translator Usage Strip (all clients) -->
+        <div id="econ-translator-widget" class="translator-inline-strip">
+          <div class="tr-strip-item">
+            <span data-i18n="econ.trw.title">All-client translator spend</span>
+            <strong id="econ-trw-cost">$0.00</strong>
           </div>
-          <div class="econ-blocks-grid">
-            <!-- Block 1: Without Translation & Without Cache -->
-            <div class="econ-scenario-card">
-              <div class="econ-scenario-head">
-                <strong data-i18n="econ.b1.title">1. Without Translation · No Cache</strong>
-                <span class="badge" data-i18n="econ.nativeNoCache">Native · 0% Cache</span>
-              </div>
-              <div class="econ-scenario-rows">
-                <div class="econ-s-row"><span data-i18n="econ.b1.in">All Input (Native, full rate):</span><strong id="b1-in-tokens">0 tok. ($0.0000)</strong></div>
-                <div class="econ-s-row"><span data-i18n="econ.b1.cached">Cached Input:</span><strong data-i18n="econ.zeroTokens">0 tok. ($0.0000)</strong></div>
-                <div class="econ-s-row"><span data-i18n="econ.b1.out">Output (Native):</span><strong id="b1-out-tokens">0 tok. ($0.0000)</strong></div>
-                <div class="econ-s-row"><span data-i18n="econ.b1.cacheSaved">Cache savings:</span><strong>$0.0000</strong></div>
-                <div class="econ-s-row"><span data-i18n="econ.b1.trans">Translator cost:</span><strong>$0.0000</strong></div>
-                <div class="econ-s-row total"><span data-i18n="econ.b1.total">Cost without translation &amp; cache:</span><strong id="b1-total-usd" class="econ-neg">$0.0000</strong></div>
-              </div>
-            </div>
-
-            <!-- Block 2: Without Translation & With Cache -->
-            <div class="econ-scenario-card">
-              <div class="econ-scenario-head">
-                <strong data-i18n="econ.b2.title">2. Without Translation · With Cache</strong>
-                <span class="badge" data-i18n="econ.nativeCache">Native · Prompt Cache</span>
-              </div>
-              <div class="econ-scenario-rows">
-                <div class="econ-s-row"><span data-i18n="econ.b2.uncached">Uncached Input (Native):</span><strong id="b2-uncached-tokens">0 tok. ($0.0000)</strong></div>
-                <div class="econ-s-row"><span data-i18n="econ.b2.cached">Cached Input (Native Cached):</span><strong id="b2-cached-tokens">0 tok. ($0.0000)</strong></div>
-                <div class="econ-s-row"><span data-i18n="econ.b2.out">Output (Native):</span><strong id="b2-out-tokens">0 tok. ($0.0000)</strong></div>
-                <div class="econ-s-row"><span data-i18n="econ.b2.cacheSaved">Cache discount (native):</span><strong id="b2-cache-saved" class="econ-pos">-$0.0000</strong></div>
-                <div class="econ-s-row"><span data-i18n="econ.b2.trans">Translator cost:</span><strong>$0.0000</strong></div>
-                <div class="econ-s-row total"><span data-i18n="econ.b2.total">Cost without translation (cached):</span><strong id="b2-total-usd">$0.0000</strong></div>
-              </div>
-            </div>
-
-            <!-- Block 3: With Translation & Without Cache -->
-            <div class="econ-scenario-card">
-              <div class="econ-scenario-head">
-                <strong data-i18n="econ.b3.title">3. With Translation (EN) · No Cache</strong>
-                <span class="badge" data-i18n="econ.englishNoCache">EN · 0% Cache</span>
-              </div>
-              <div class="econ-scenario-rows">
-                <div class="econ-s-row"><span data-i18n="econ.b3.in">All Input (EN, full rate):</span><strong id="b3-in-tokens">0 tok. ($0.0000)</strong></div>
-                <div class="econ-s-row"><span data-i18n="econ.b3.cached">Cached Input:</span><strong data-i18n="econ.zeroTokens">0 tok. ($0.0000)</strong></div>
-                <div class="econ-s-row"><span data-i18n="econ.b3.out">Output (EN):</span><strong id="b3-out-tokens">0 tok. ($0.0000)</strong></div>
-                <div class="econ-s-row"><span data-i18n="econ.b3.trans">Translator cost:</span><strong id="b3-trans-usd">$0.0000</strong></div>
-                <div class="econ-s-row"><span data-i18n="econ.b3.savedVsB1">Translation-only benefit (vs Block 1):</span><strong id="b3-saved-vs-b1" class="econ-pos">+$0.0000 (0.0%)</strong></div>
-                <div class="econ-s-row total"><span data-i18n="econ.b3.total">Cost with translation (no cache):</span><strong id="b3-total-usd">$0.0000</strong></div>
-              </div>
-            </div>
-
-            <!-- Block 4: With Translation & With Cache (Actual) -->
-            <div class="econ-scenario-card active-scenario">
-              <div class="econ-scenario-head">
-                <strong data-i18n="econ.b4.title">4. With Translation (EN) · With Cache (ACTUAL)</strong>
-                <span class="route-pill omni" data-i18n="econ.b4.badge" style="margin:0;padding:3px 8px;font-size:11px;">Actual Spend</span>
-              </div>
-              <div class="econ-scenario-rows">
-                <div class="econ-s-row"><span data-i18n="econ.b4.uncached">Uncached Input (EN):</span><strong id="b4-uncached-tokens">0 tok. ($0.0000)</strong></div>
-                <div class="econ-s-row"><span data-i18n="econ.b4.cached">Cached Input (EN Cached):</span><strong id="b4-cached-tokens">0 tok. ($0.0000)</strong></div>
-                <div class="econ-s-row"><span data-i18n="econ.b4.out">Output (EN):</span><strong id="b4-out-tokens">0 tok. ($0.0000)</strong></div>
-                <div class="econ-s-row"><span data-i18n="econ.b4.cacheSaved">Cache discount (EN Cache Saved):</span><strong id="b4-cache-saved" class="econ-pos">-$0.0000</strong></div>
-                <div class="econ-s-row"><span data-i18n="econ.b4.trans">Translator cost:</span><strong id="b4-trans-usd">$0.0000</strong></div>
-                <div class="econ-s-row total"><span data-i18n="econ.b4.total">Actual cost (EN + Cache):</span><strong id="b4-total-usd" class="econ-pos">$0.0000</strong></div>
-              </div>
-            </div>
+          <div class="tr-strip-item">
+            <span data-i18n="econ.trw.tokens">Translator tokens (In / Out)</span>
+            <strong id="econ-trw-tokens">0 tok.</strong>
+          </div>
+          <div class="tr-strip-item">
+            <span data-i18n="econ.trw.avg">Average per call</span>
+            <strong id="econ-trw-avg">$0.0000 · 0 tok.</strong>
+          </div>
+          <div class="tr-strip-item">
+            <span data-i18n="econ.trw.quota">Share of $10/mo credit</span>
+            <strong id="econ-trw-quota">0.0%</strong>
+          </div>
+          <div class="tr-strip-item">
+            <span id="econ-trw-model-meta">Model</span>
+            <strong id="econ-trw-calls-badge">0 calls</strong>
           </div>
         </div>
 
-        <!-- Block 5: Consolidated Final Summary Table -->
-        <div class="editor translator-card econ-card">
-          <div class="editor-heading">
-            <h2 data-i18n="econ.sum.title">Consolidated Summary: Without Translation vs With Translation</h2>
-            <span id="econ-consolidated-badge" class="route-pill omni" data-i18n="econ.sum.badge" style="margin:0;">Consolidated Balance</span>
-          </div>
-          <div class="econ-table-wrap">
-            <table class="econ-table econ-summary-table">
-              <thead>
-                <tr>
-                  <th data-i18n="econ.sum.thMetric">Metric / Cost Item</th>
-                  <th data-i18n="econ.sum.thWithout">Total WITHOUT TRANSLATION (Native)</th>
-                  <th data-i18n="econ.sum.thWith">Total WITH TRANSLATION (EN)</th>
-                  <th data-i18n="econ.sum.thDelta">Difference / Net Benefit</th>
-                </tr>
-              </thead>
-              <tbody id="econ-consolidated-tbody">
-                <tr>
-                  <td data-i18n="econ.sum.r1">1. Uncached Input Tokens</td>
-                  <td id="sum-nat-uncached">0 tok. ($0.0000)</td>
-                  <td id="sum-en-uncached">0 tok. ($0.0000)</td>
-                  <td id="sum-diff-uncached" class="econ-pos">0 tok. ($0.0000)</td>
-                </tr>
-                <tr>
-                  <td data-i18n="econ.sum.r2">2. Cached Input Tokens</td>
-                  <td id="sum-nat-cached">0 tok. ($0.0000)</td>
-                  <td id="sum-en-cached">0 tok. ($0.0000)</td>
-                  <td id="sum-diff-cached" class="econ-pos">0 tok. ($0.0000)</td>
-                </tr>
-                <tr>
-                  <td data-i18n="econ.sum.r3">3. Total Input Tokens (Uncached + Cached)</td>
-                  <td id="sum-nat-in-total">0 tok. ($0.0000)</td>
-                  <td id="sum-en-in-total">0 tok. ($0.0000)</td>
-                  <td id="sum-diff-in-total" class="econ-pos">0 tok. ($0.0000)</td>
-                </tr>
-                <tr>
-                  <td data-i18n="econ.sum.r4">4. Output Tokens</td>
-                  <td id="sum-nat-out">0 tok. ($0.0000)</td>
-                  <td id="sum-en-out">0 tok. ($0.0000)</td>
-                  <td id="sum-diff-out" class="econ-pos">0 tok. ($0.0000)</td>
-                </tr>
-                <tr>
-                  <td data-i18n="econ.sum.r5">5. Total Dialogue Tokens (Input + Output)</td>
-                  <td id="sum-nat-all-tok">0 tok.</td>
-                  <td id="sum-en-all-tok">0 tok.</td>
-                  <td id="sum-diff-all-tok" class="econ-pos">0 tok.</td>
-                </tr>
-                <tr>
-                  <td data-i18n="econ.sum.r6">6. Cost WITHOUT Caching (100% full rate)</td>
-                  <td id="sum-nat-nocache-usd">$0.0000</td>
-                  <td id="sum-en-nocache-usd">$0.0000</td>
-                  <td id="sum-diff-nocache-usd" class="econ-pos">+$0.0000 (0.0%)</td>
-                </tr>
-                <tr>
-                  <td data-i18n="econ.sum.r7">7. Savings from Prompt Caching Discount</td>
-                  <td id="sum-nat-cache-disc">-$0.0000</td>
-                  <td id="sum-en-cache-disc">-$0.0000</td>
-                  <td id="sum-diff-cache-info" class="muted">Cache discount</td>
-                </tr>
-                <tr>
-                  <td data-i18n="econ.sum.r8">8. Translator Overhead Cost</td>
-                  <td>$0.0000</td>
-                  <td id="sum-en-trans-usd">$0.0000</td>
-                  <td id="sum-diff-trans-usd">$0.0000</td>
-                </tr>
-                <tr class="econ-summary-final-row">
-                  <td><strong data-i18n="econ.sum.r9">FINAL TOTAL WITH CACHE</strong></td>
-                  <td><strong id="sum-nat-final-usd">$0.0000</strong></td>
-                  <td><strong id="sum-en-final-usd" class="econ-pos">$0.0000</strong></td>
-                  <td><strong id="sum-diff-final-usd" class="econ-pos">+$0.0000 (0.0%)</strong></td>
-                </tr>
-                <tr class="econ-summary-subfinal-row">
-                  <td data-i18n="econ.sum.r10">Combined Benefit (Translation + Cache) vs Uncached Native Baseline</td>
-                  <td id="sum-raw-baseline">$0.0000 (uncached baseline)</td>
-                  <td id="sum-raw-actual">$0.0000 (actual with translation &amp; cache)</td>
-                  <td><strong id="sum-raw-total-benefit" class="econ-pos">+$0.0000 (0.0%)</strong></td>
-                </tr>
-              </tbody>
-            </table>
+        <!-- Hidden legacy DOM hooks for full compatibility -->
+        <div id="econ-top-row" class="hidden" aria-hidden="true">
+          <div id="econ-period-cards-grid">
+            <div id="econ-pcard-today"><span id="p-today-turns"></span><span id="p-today-tokens"></span><span id="p-today-spent"></span><span id="p-today-cache"></span><span id="p-today-saved"></span></div>
+            <div id="econ-pcard-week"><span id="p-week-turns"></span><span id="p-week-tokens"></span><span id="p-week-spent"></span><span id="p-week-cache"></span><span id="p-week-saved"></span></div>
+            <div id="econ-pcard-month"><span id="p-month-turns"></span><span id="p-month-tokens"></span><span id="p-month-spent"></span><span id="p-month-cache"></span><span id="p-month-saved"></span></div>
           </div>
         </div>
+        <div class="hidden" aria-hidden="true">
+          <span id="b1-in-tokens"></span><span id="b1-out-tokens"></span>
+          <span id="b2-uncached-tokens"></span><span id="b2-cached-tokens"></span><span id="b2-out-tokens"></span>
+          <span id="b3-in-tokens"></span><span id="b3-out-tokens"></span><span id="b3-trans-usd"></span>
+          <span id="b4-uncached-tokens"></span><span id="b4-cached-tokens"></span><span id="b4-out-tokens"></span><span id="b4-cache-saved"></span><span id="b4-trans-usd"></span>
+          <span id="econ-consolidated-badge"></span>
+          <table><tbody id="econ-consolidated-tbody">
+            <tr><td id="sum-nat-uncached"></td><td id="sum-en-uncached"></td><td id="sum-diff-uncached"></td></tr>
+            <tr><td id="sum-nat-cached"></td><td id="sum-en-cached"></td><td id="sum-diff-cached"></td></tr>
+            <tr><td id="sum-nat-in-total"></td><td id="sum-en-in-total"></td><td id="sum-diff-in-total"></td></tr>
+            <tr><td id="sum-nat-out"></td><td id="sum-en-out"></td><td id="sum-diff-out"></td></tr>
+            <tr><td id="sum-nat-all-tok"></td><td id="sum-en-all-tok"></td><td id="sum-diff-all-tok"></td></tr>
+            <tr><td id="sum-nat-nocache-usd"></td><td id="sum-en-nocache-usd"></td><td id="sum-diff-nocache-usd"></td></tr>
+            <tr><td id="sum-nat-cache-disc"></td><td id="sum-en-cache-disc"></td><td id="sum-diff-cache-info"></td></tr>
+            <tr><td id="sum-en-trans-usd"></td><td id="sum-diff-trans-usd"></td></tr>
+            <tr><td id="sum-nat-final-usd"></td><td id="sum-en-final-usd"></td></tr>
+            <tr><td id="sum-raw-baseline"></td><td id="sum-raw-actual"></td><td id="sum-raw-total-benefit"></td></tr>
+          </tbody></table>
+        </div>
 
-        <!-- Per-Model Tariff Configurator & Table -->
-        <div class="editor translator-card econ-card">
-          <div class="editor-heading">
-            <h2 data-i18n="econ.rates.title">Per-Model Tariff Configuration (Input · Output · Caching per 1M Tokens)</h2>
-            <div class="heading-actions">
-              <span id="econ-sync-status" class="badge">OpenAI Pricing (4h auto-sync)</span>
-              <button id="econ-sync-pricing" class="secondary" data-i18n="econ.rates.syncLive">↻ Sync OpenAI Prices</button>
-              <button id="econ-export-csv" class="secondary" data-i18n="econ.rates.exportCsv">⬇ Export CSV</button>
-              <button id="econ-export-json" class="secondary" data-i18n="econ.rates.exportJson">⬇ Export JSON</button>
+        <!-- 7. Collapsible Tariffs & Export -->
+        <details class="econ-disclosure">
+          <summary>
+            <span data-i18n="econ.rates.title">Tariffs, Sync &amp; Export</span>
+            <span id="econ-sync-status" class="badge">OpenAI Pricing (4h auto-sync)</span>
+          </summary>
+          <div class="econ-disclosure-body">
+            <div class="button-row">
+              <button id="econ-sync-pricing" class="secondary" data-i18n="econ.rates.syncLive">Sync OpenAI Prices</button>
+              <button id="econ-export-csv" class="secondary" data-i18n="econ.rates.exportCsv">Export CSV</button>
+              <button id="econ-export-json" class="secondary" data-i18n="econ.rates.exportJson">Export JSON</button>
               <button id="econ-reset-stats" class="quiet" data-i18n="econ.rates.resetSession">Reset Session Stats</button>
             </div>
+            <div class="econ-controls-grid">
+              <label><span data-i18n="econ.rates.modelSelect">Model</span>
+                <select id="econ-preset-select" aria-label="Model tariff"></select>
+              </label>
+              <label><span data-i18n="econ.rates.priceIn">Input $/1M</span>
+                <input id="econ-price-in" type="number" step="0.01" min="0" value="2.5">
+              </label>
+              <label><span data-i18n="econ.rates.priceCached">Cached $/1M</span>
+                <input id="econ-price-cached" type="number" step="0.01" min="0" value="0.25">
+              </label>
+              <label><span data-i18n="econ.rates.cacheDisc">Discount %</span>
+                <input id="econ-cache-discount" type="number" step="1" min="0" max="100" value="90">
+              </label>
+              <label><span data-i18n="econ.rates.priceWrite30m">Write 30m</span>
+                <input id="econ-price-write-30m" type="number" step="0.01" min="0" value="3.125">
+              </label>
+              <label><span data-i18n="econ.rates.priceWrite12h">Write 12h</span>
+                <input id="econ-price-write-12h" type="number" step="0.01" min="0" value="6.25">
+              </label>
+              <label><span data-i18n="econ.rates.priceOut">Output $/1M</span>
+                <input id="econ-price-out" type="number" step="0.01" min="0" value="10">
+              </label>
+              <label><span data-i18n="econ.rates.priceTrans">Translator $/1M</span>
+                <input id="econ-price-trans" type="number" step="0.01" min="0" value="0">
+              </label>
+            </div>
+            <div class="button-row">
+              <button id="econ-save-model-rate" class="primary" data-i18n="econ.rates.saveBtn">Save Rate</button>
+              <button id="econ-reset-model-rate" class="secondary" data-i18n="econ.rates.resetBtn">Reset to Default</button>
+            </div>
+            <div class="table-shell" style="max-height:240px;overflow-y:auto;">
+              <table class="econ-table">
+                <thead>
+                  <tr>
+                    <th data-i18n="econ.rates.thModel">Model</th>
+                    <th data-i18n="econ.rates.thDesc">Context</th>
+                    <th class="num-col" data-i18n="econ.rates.thIn">Input $/1M</th>
+                    <th class="num-col" data-i18n="econ.rates.thCache">Cached $/1M</th>
+                    <th class="num-col" data-i18n="econ.rates.thOut">Output $/1M</th>
+                    <th data-i18n="econ.rates.thStatus">Status</th>
+                    <th data-i18n="econ.rates.thAction">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="econ-models-rate-tbody"></tbody>
+              </table>
+            </div>
           </div>
-          <p class="muted" data-i18n="econ.rates.desc" style="margin-top:0;margin-bottom:12px;">
-            Select any model (`gpt-6.*`, `claude-*`, `gemini-*`, `grok-*`, `kimi-*`, `deepseek-*`, `glm-*`) or custom preset to configure its input ($/1M), cached input ($/1M or discount %), and output ($/1M) token rates. New rates apply from today without altering historical past days.
-          </p>
-          <div class="econ-controls-grid">
-            <label><span data-i18n="econ.rates.modelSelect">Model for configuration / calculation</span>
-              <select id="econ-preset-select" aria-label="Model tariff" data-i18n-aria-label="econ.rates.modelSelect"></select>
-            </label>
-            <label><span data-i18n="econ.rates.priceIn">Input ($ per 1M, P_in)</span>
-              <input id="econ-price-in" type="number" step="0.01" min="0" value="2.5">
-            </label>
-            <label><span data-i18n="econ.rates.priceCached">Cached Input ($ per 1M, P_cached)</span>
-              <input id="econ-price-cached" type="number" step="0.01" min="0" value="0.25">
-            </label>
-            <label><span data-i18n="econ.rates.cacheDisc">Cache Discount (% off Input)</span>
-              <input id="econ-cache-discount" type="number" step="1" min="0" max="100" value="90">
-            </label>
-            <label><span data-i18n="econ.rates.priceWrite30m">30m Cache Write ($ per 1M)</span>
-              <input id="econ-price-write-30m" type="number" step="0.01" min="0" value="3.125">
-            </label>
-            <label><span data-i18n="econ.rates.priceWrite12h">12h Cache Write ($ per 1M)</span>
-              <input id="econ-price-write-12h" type="number" step="0.01" min="0" value="6.25">
-            </label>
-            <label><span data-i18n="econ.rates.priceOut">Output ($ per 1M, P_out)</span>
-              <input id="econ-price-out" type="number" step="0.01" min="0" value="10">
-            </label>
-            <label><span data-i18n="econ.rates.priceTrans">Translator ($ per 1M, C_trans)</span>
-              <input id="econ-price-trans" type="number" step="0.01" min="0" value="0">
-            </label>
-          </div>
-          <div class="button-row" style="margin-top:12px;">
-            <button id="econ-save-model-rate" class="primary" data-i18n="econ.rates.saveBtn">💾 Save Rate for Selected Model</button>
-            <button id="econ-reset-model-rate" class="secondary" data-i18n="econ.rates.resetBtn">↺ Reset Model Rate to Default</button>
-          </div>
+        </details>
 
-          <div class="econ-table-wrap" style="margin-top:14px;max-height:240px;">
-            <table class="econ-table">
-              <thead>
-                <tr>
-                  <th data-i18n="econ.rates.thModel">Model</th>
-                  <th data-i18n="econ.rates.thDesc">Description / Context</th>
-                  <th data-i18n="econ.rates.thIn">Input ($ / 1M)</th>
-                  <th data-i18n="econ.rates.thCache">Caching ($ / 1M · Discount %)</th>
-                  <th data-i18n="econ.rates.thOut">Output ($ / 1M)</th>
-                  <th data-i18n="econ.rates.thStatus">Tariff Status</th>
-                  <th data-i18n="econ.rates.thAction">Action</th>
-                </tr>
-              </thead>
-              <tbody id="econ-models-rate-tbody"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="editor translator-card econ-card">
-          <div class="editor-heading">
-            <h2 data-i18n="econ.turns.title">Turn-by-Turn Request Log</h2>
+        <!-- 8. Collapsible Technical Request Log -->
+        <details class="econ-disclosure">
+          <summary>
+            <span data-i18n="econ.turns.title">Turn-by-Turn Request Log</span>
             <span id="econ-daily-summary" class="badge">Session active</span>
+          </summary>
+          <div class="econ-disclosure-body">
+            <div class="table-shell" style="max-height:360px;overflow-y:auto;">
+              <table class="econ-table">
+                <thead>
+                  <tr>
+                    <th data-i18n="econ.turns.thStep">Step · Model</th>
+                    <th class="num-col" data-i18n="econ.turns.thIn">In (Cache / New)</th>
+                    <th class="num-col" data-i18n="econ.turns.thOut">Out (EN / Virtual)</th>
+                    <th class="num-col" data-i18n="econ.ratio">Ratio</th>
+                    <th class="num-col" data-i18n="econ.turns.thSavedTok">Saved Tok.</th>
+                    <th class="num-col" data-i18n="econ.turns.thPrice">Cost ($)</th>
+                    <th class="num-col" data-i18n="econ.turns.thBenefit">Benefit ($)</th>
+                  </tr>
+                </thead>
+                <tbody id="econ-turns-tbody">
+                  <tr>
+                    <td colspan="7" class="empty" data-i18n="econ.turns.empty">No requests recorded yet.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
-          <div class="econ-table-wrap">
-            <table class="econ-table">
-              <thead>
-                <tr>
-                  <th data-i18n="econ.turns.thStep">Step # · Model · Effort</th>
-                  <th data-i18n="econ.turns.thIn">In (Cached / New EN)</th>
-                  <th data-i18n="econ.turns.thOut">Out (EN / Virtual)</th>
-                  <th data-i18n="econ.ratio">K_ratio</th>
-                  <th data-i18n="econ.turns.thSavedTok">Tokens Saved</th>
-                  <th data-i18n="econ.turns.thPrice">Request Cost ($)</th>
-                  <th data-i18n="econ.turns.thBenefit">Benefit ($)</th>
-                </tr>
-              </thead>
-              <tbody id="econ-turns-tbody">
-                <tr>
-                  <td colspan="7" class="empty" data-i18n="econ.turns.empty">No requests recorded in the current session yet. Send a message to the Agent while the translator is enabled.</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
+        </details>
       </div>
     </section>
 
@@ -767,11 +666,11 @@
             <strong data-i18n="conn.hubTitle">Мастер подключения провайдеров (API и нативные CLI)</strong>
             <span data-i18n="conn.hubSubtitle">Выберите облачный API или локальный CLI / сервер на ПК — модели и лучший тариф подберутся автоматически.</span>
           </div>
-          <button id="btn-scan-providers" type="button" class="secondary" data-i18n="conn.scanBtn">↻ Сканировать CLI и серверы</button>
+          <button id="btn-scan-providers" type="button" class="secondary" data-i18n="conn.scanBtn">Сканировать CLI и серверы</button>
         </div>
         <div class="preset-tabs">
-          <button type="button" data-preset-cat="api" class="preset-tab active" data-i18n="conn.catApi">🌐 Облачные API</button>
-          <button type="button" data-preset-cat="local" class="preset-tab" data-i18n="conn.catLocal">🖥 Нативные CLI и локальные серверы</button>
+          <button type="button" data-preset-cat="api" class="preset-tab active" data-i18n="conn.catApi">Облачные API</button>
+          <button type="button" data-preset-cat="local" class="preset-tab" data-i18n="conn.catLocal">Нативные CLI и локальные серверы</button>
         </div>
         <div id="provider-preset-grid" class="preset-grid"></div>
       </div>
@@ -814,9 +713,13 @@
           </label>
           <div class="button-row">
             <button id="refresh-connection" class="primary" data-i18n="conn.refreshBtn">Load / Refresh Models</button>
-            <button id="recommend-connection" type="button" class="secondary accent-btn" data-i18n="conn.recommendBtn">🏆 Тест и подобрать лучшую (цена/качество)</button>
+            <button id="recommend-connection" type="button" class="secondary accent-btn" data-i18n="conn.recommendBtn">Тест и подобрать лучшую (цена/качество)</button>
             <button id="check-connection" class="secondary" data-i18n="conn.checkBtn">Check Model Status (Online/Offline)</button>
           </div>
+          <label class="toggle" style="margin:8px 0 4px 0;">
+            <input id="connection-include-paid" type="checkbox" />
+            <span data-i18n="conn.includePaidLabel">Include paid models when checking / recommending (OpenRouter, OrcaRouter, Numes)</span>
+          </label>
           <p id="connection-hint" class="muted"></p>
           <div id="connection-recommend-box" class="recommend-box hidden"></div>
         </div>

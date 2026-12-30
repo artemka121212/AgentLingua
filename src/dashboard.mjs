@@ -7,6 +7,8 @@ import {
   normalizeURL,
   parseModels,
   normalizeModel,
+  isFreeModelMeta,
+  isMultiModelPaidRouterUrl,
   translateBridgeConfig,
   isOwnTranslateBridgeUrl,
   extractRootOpenaiBaseUrl,
@@ -115,6 +117,7 @@ export function createDashboardController({
   adminToken,
   economics,
   nativeBridge = null,
+  updater = null,
   routeHealth = null,
   resolveRoute = null,
   fetchImpl = fetch,
@@ -781,11 +784,19 @@ export function createDashboardController({
         });
       }
       if (translator.autoFallback === true && translator.enableCascade !== false) {
+        const allowPaid = translator.allowPaidRouterModels === true;
         for (const [otherId, otherConn] of Object.entries(state.connections || {})) {
           if (!otherConn || otherId === selectedId) continue;
-          const otherModel = otherConn.model || otherConn.models?.find(m => m.eligible)?.id || '';
+          const otherBase = otherConn.baseURL || otherConn.baseUrl || '';
+          const isPaidRouter = isMultiModelPaidRouterUrl(otherBase);
+          const otherModel =
+            isPaidRouter && !allowPaid
+              ? (otherConn.model && isFreeModelMeta(otherConn.model)
+                  ? otherConn.model
+                  : otherConn.models?.find(m => m.eligible && isFreeModelMeta(m))?.id || '')
+              : otherConn.model || otherConn.models?.find(m => m.eligible)?.id || '';
           if (!otherModel) continue;
-          if (!isBuiltInKind(otherConn.kind) && !(otherConn.baseURL || otherConn.baseUrl)) continue;
+          if (!isBuiltInKind(otherConn.kind) && !otherBase) continue;
           const isLocal = /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])/i.test(String(otherConn.baseURL || otherConn.baseUrl || ''));
           if (!isLocal && otherConn.kind !== 'native_cli' && !hasConnectionSecret(otherConn, translator)) continue;
           const k = `${otherId}::${otherModel}`;
@@ -819,6 +830,7 @@ export function createDashboardController({
       },
       gatewayPort: currentGatewayPort(),
       nativeCdp: nativeBridge ? nativeBridge.getStatus() : null,
+      updateStatus: updater ? updater.getStatus() : null,
       routeHealth: routeHealthReport,
       connections,
       models,
@@ -1047,10 +1059,17 @@ export function createDashboardController({
       freshConn.models = parsed;
       freshConn.fetchedAt = new Date().toISOString();
       if (!freshConn.model || !parsed.some(m => m.eligible && m.id === freshConn.model)) {
+        const eligibleList = parsed.filter(m => m.eligible);
+        const allowPaid = readTranslatorSettings(resolvedDataDir).allowPaidRouterModels === true;
+        const freePool =
+          isMultiModelPaidRouterUrl(expectedBaseUrl) && !allowPaid
+            ? eligibleList.filter(m => isFreeModelMeta(m))
+            : [];
+        const pickPool = freePool.length > 0 ? freePool : eligibleList;
         const preferred =
-          parsed.find(m => m.eligible && /flash-lite/i.test(m.id)) ||
-          parsed.find(m => m.eligible && /flash/i.test(m.id)) ||
-          parsed.find(m => m.eligible);
+          pickPool.find(m => /flash-lite/i.test(m.id)) ||
+          pickPool.find(m => /flash/i.test(m.id)) ||
+          pickPool[0];
         freshConn.model = preferred?.id ?? '';
       }
       freshState.connections[id] = freshConn;
@@ -1118,15 +1137,36 @@ export function createDashboardController({
 
     if (action === 'checkModels') {
       if (checkJob?.running) throw Error('Проверка уже выполняется.');
+      const state = loadState();
       const snap = getSnapshot();
-      const targets = snap.models.filter(m => !payload.connectionId || m.connectionId === payload.connectionId);
-      if (!targets.length) throw Error('Сначала загрузите список моделей.');
+      const savedAllowPaid = readTranslatorSettings(resolvedDataDir).allowPaidRouterModels === true;
+      const includePaid =
+        typeof payload.includePaid === 'boolean' ? payload.includePaid : savedAllowPaid;
+      let skippedPaid = 0;
+      const targets = snap.models.filter(m => {
+        if (payload.connectionId && m.connectionId !== payload.connectionId) return false;
+        if (!includePaid) {
+          const conn = state.connections[m.connectionId];
+          const base = conn?.baseURL || conn?.baseUrl || '';
+          if (isMultiModelPaidRouterUrl(base) && !isFreeModelMeta(m)) {
+            skippedPaid++;
+            return false;
+          }
+        }
+        return true;
+      });
+      if (!targets.length) {
+        if (skippedPaid > 0) {
+          return { started: false, total: 0, skippedPaid, message: 'Платные модели роутера пропущены, чтобы не тратить баланс.' };
+        }
+        throw Error('Сначала загрузите список моделей.');
+      }
       const batchSize = payload.batchSize === 20 ? 20 : 10;
       for (const t of targets) {
         checkQueue.set(modelKey(t.connectionId, t.id), { connectionId: t.connectionId, id: t.id });
       }
       launchChecks(batchSize);
-      return { started: true, total: targets.length, batchSize };
+      return { started: true, total: targets.length, skippedPaid, batchSize };
     }
 
     if (action === 'cancelCheck') {
@@ -1188,6 +1228,9 @@ export function createDashboardController({
       }
       const saved = syncTranslatorSettingsFromConnection(conn, patch);
       syncAgyRulesIfManagedHost(saved);
+      if (typeof patch.checkUpdates === 'boolean') {
+        updater?.syncEnabled?.();
+      }
       if (nativeBridge) {
         nativeBridge.pushSettings();
         if (saved.enabled && saved.antigravityOutputMode === 'cdp_native' && saved.antigravityAutoAttach !== false) {
@@ -1197,8 +1240,23 @@ export function createDashboardController({
       return {
         saved: true,
         translator: sanitizePublicTranslatorSettings(saved),
-        nativeCdp: nativeBridge ? nativeBridge.getStatus() : null
+        nativeCdp: nativeBridge ? nativeBridge.getStatus() : null,
+        updateStatus: updater ? updater.getStatus() : null
       };
+    }
+
+    if (action === 'checkUpdate') {
+      if (!updater) return { ok: false, available: false, reason: 'updater_unavailable' };
+      return await updater.check({
+        force: payload.force !== false,
+        notify: payload.notify !== false,
+        forceNotify: payload.forceNotify !== false
+      });
+    }
+
+    if (action === 'previewUpdatePopup') {
+      if (!updater) return { shown: false, reason: 'updater_unavailable' };
+      return updater.previewPopup({ targetLanguage: payload.targetLanguage || null });
     }
 
     if (action === 'setDefaultModel' || action === 'selectTranslatorModel') {
@@ -1495,7 +1553,12 @@ export function createDashboardController({
         activeConn = loadState().connections[cid] || conn;
       }
 
-      const eligibleModels = (activeConn.models || []).filter(m => m.eligible !== false);
+      const allEligible = (activeConn.models || []).filter(m => m.eligible !== false);
+      const isPaidRouter = isMultiModelPaidRouterUrl(activeConn.baseURL || activeConn.baseUrl || '');
+      const includePaid =
+        typeof payload.includePaid === 'boolean' ? payload.includePaid : t.allowPaidRouterModels === true;
+      const freeOnly = isPaidRouter && !includePaid ? allEligible.filter(m => isFreeModelMeta(m)) : [];
+      const eligibleModels = isPaidRouter && !includePaid ? freeOnly : allEligible;
       const initialRank = recommendBestModels(eligibleModels, {
         kind: activeConn.kind,
         baseUrl: activeConn.baseURL || activeConn.baseUrl || ''

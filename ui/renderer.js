@@ -43,23 +43,23 @@ const I18N = {
     'side.statusLabel': 'Translator Status',
     'side.turnOn': 'Turn ON',
     'side.turnOff': 'Turn OFF',
-    'nav.chat': '💬 Live Chat (RU)',
+    'nav.chat': 'Live Chat (RU)',
     'nav.translator': 'Translator (ON/OFF)',
     'nav.economics': 'Token Economics',
     'nav.connections': 'API Providers',
     'nav.models': 'Translator Models',
-    'side.refreshStatus': '↻ Refresh Status',
+    'side.refreshStatus': 'Refresh Status',
     'chat.title': 'Live Translated Chat (Antigravity EN → RU)',
     'chat.subtitle': 'The model writes 100% in concise English to save expensive frontier output tokens (~1.9x); Flash-Lite translates every reply in real time.',
-    'chat.modeCdpNative': '🚀 Zero-Leak Native Chat (CDP · 0% context leak · inline translation)',
-    'chat.modeTranslate': '⚡ 100% EN → RU in sidecar (Flash-Lite · ~1.9x savings)',
-    'chat.modeNative': '📝 Native RU in main chat (Thinking EN · Reply RU)',
+    'chat.modeCdpNative': 'Zero-Leak Native Chat (CDP · 0% context leak · inline translation)',
+    'chat.modeTranslate': '100% EN → RU in sidecar (Flash-Lite · ~1.9x savings)',
+    'chat.modeNative': 'Native RU in main chat (Thinking EN · Reply RU)',
     'dash.autoAttachToggle': 'Auto-attach to Antigravity Desktop windows via CDP (Zero-Leak inline chat translation)',
     'dash.statNativeCdp': 'Antigravity Native Chat (CDP Zero-Leak):',
-    'dash.btnNativeAttach': '🔌 Attach Antigravity Chat (CDP)',
-    'dash.btnNativeDetach': '⏹ Detach CDP',
-    'dash.btnNativeInspect': '🔍 Check CDP',
-    'chat.refresh': '↻ Refresh',
+    'dash.btnNativeAttach': 'Attach Antigravity Chat (CDP)',
+    'dash.btnNativeDetach': 'Detach CDP',
+    'dash.btnNativeInspect': 'Check CDP',
+    'chat.refresh': 'Refresh',
     'chat.jumpBottom': '↓ Latest reply',
     'dash.agyOutputModeLabel': 'Antigravity Reply Mode (Output Token Savings)',
     'dash.title': 'Intermediary Translator (User ↔ Agent)',
@@ -77,9 +77,9 @@ const I18N = {
     'dash.statGateway': 'Local Gateway:',
     'dash.statTranslated': 'Messages Translated:',
     'dash.statEconomics': 'Saved (Token Economics):',
-    'dash.btnEnable': '✓ Turn ON Translator',
-    'dash.btnDisable': '✕ Turn OFF Translator',
-    'dash.btnOpenEcon': '📊 Open Token Economics Dashboard',
+    'dash.btnEnable': 'Turn ON Translator',
+    'dash.btnDisable': 'Turn OFF Translator',
+    'dash.btnOpenEcon': 'Open Token Economics Dashboard',
     'dash.btnInstall': 'Enable Codex CLI Interception',
     'dash.btnDirect': 'Disable Codex Interception (Direct)',
     'dash.settingsHeader': 'Translator Settings (User → EN → Agent → Your Language)',
@@ -97,14 +97,17 @@ const I18N = {
     'dash.customPromptPlaceholder': 'e.g., Keep a formal tone, do not translate React component names or domain terms…',
     'dash.btnSaveSettings': 'Save Translator Settings',
     'dash.btnTestTranslation': 'Test Translation',
-    'dash.btnTestCodex': '🧪 Test Codex Failover',
-    'dash.failoverTitle': '🛡 Failover Chain, 3-Tier Cascade & Live Route Health',
-    'dash.btnClearCache': '🗑 Clear 30d Cache',
-    'dash.btnResetHealth': '↻ Reset Cooldowns',
+    'dash.btnTestCodex': 'Test Codex Failover',
+    'dash.failoverTitle': 'Failover Chain, 3-Tier Cascade & Live Route Health',
+    'dash.btnClearCache': 'Clear 30d Cache',
+    'dash.btnResetHealth': 'Reset Cooldowns',
     'dash.enableCascadeLabel': '3-Tier Safety Cascade (Fallback Chain → Google AI Pool → Zero-Key Codex GPT-6 Luna)',
     'dash.autoFallbackLabel': 'Allow Auto-Fallback to Other Configured Providers (opt-in)',
+    'dash.allowPaidRoutersLabel': 'Allow Paid Models on OpenRouter / OrcaRouter / Numes (off = Free only)',
+    'dash.checkUpdatesLabel': 'Desktop GitHub Update Notifications (native PC popup)',
+    'side.checkUpdateTitle': 'Check GitHub for updates',
     'dash.btnAddFallback': '＋ Add Fallback',
-    'dash.backupGoogleKeyLabel': '🔑 Backup Google AI Key (Multi-Key Rotation · DPAPI Encrypted)',
+    'dash.backupGoogleKeyLabel': 'Backup Google AI Key (Multi-Key Rotation · DPAPI Encrypted)',
     'dash.backupGoogleKeyPlaceholder': 'AIza... (optional 2nd Google AI key for instant 429 rotation)',
     'dash.btnSaveBackupKey': 'Save Key',
     'dash.btnClearBackupKey': 'Clear',
@@ -115,18 +118,18 @@ const I18N = {
     'econ.period.month': 'Month',
     'econ.period.all': 'All Time',
     'econ.autoTariff': 'Auto-tariff by request model (all clients)',
-    'econ.kpi.netSaved': '🎯 Real Translator Benefit (Net Saved)',
-    'econ.kpi.tokensSpentSaved': '🪙 Tokens Spent & Saved',
-    'econ.kpi.totalSpent': '💵 Actual Cost in Money (Total Spent $)',
-    'econ.kpi.cacheDynamics': '⚡ Prompt Cache Dynamics',
-    'econ.pcard.today': '📅 Today',
-    'econ.pcard.week': '📆 Past 7 Days (Week)',
-    'econ.pcard.month': '🗓️ Past 30 Days (Month)',
+    'econ.kpi.netSaved': 'Real Translator Benefit (Net Saved)',
+    'econ.kpi.tokensSpentSaved': 'Tokens Spent & Saved',
+    'econ.kpi.totalSpent': 'Actual Cost in Money (Total Spent $)',
+    'econ.kpi.cacheDynamics': 'Prompt Cache Dynamics',
+    'econ.pcard.today': 'Today',
+    'econ.pcard.week': 'Past 7 Days (Week)',
+    'econ.pcard.month': 'Past 30 Days (Month)',
     'econ.pcard.tokensSpent': 'Tokens spent (Actual):',
     'econ.pcard.moneySpent': 'Money spent (Actual):',
     'econ.pcard.cacheDyn': 'Cache dynamics (Hit % / $):',
     'econ.pcard.benefit': 'Translator benefit:',
-    'econ.spend.title': '🪙 Token Expense Breakdown',
+    'econ.spend.title': 'Token Expense Breakdown',
     'econ.spend.subtitle': 'Where your tokens and budget go for the selected period: uncached input, cached reads, cache writes, model output, and translator overhead.',
     'econ.spend.uncached': 'New Input (Uncached)',
     'econ.spend.cached': 'Cached Input (Reads)',
@@ -134,7 +137,7 @@ const I18N = {
     'econ.spend.output': 'Model Output (+ Thinking)',
     'econ.spend.translator': 'Translator Overhead',
     'econ.spend.total': 'Total Spend (Selected Period)',
-    'econ.trw.title': '🌐 Translator Usage & Spend',
+    'econ.trw.title': 'Translator Usage & Spend',
     'econ.trw.spent': 'Translator spent (Selected Period):',
     'econ.trw.tokens': 'Translator tokens (In / Out):',
     'econ.trw.avg': 'Average per translation:',
@@ -157,8 +160,8 @@ const I18N = {
     'econ.structure.uncached': 'New EN Tokens (Uncached EN)',
     'econ.structure.cutoff': 'Cut Off by Translation',
     'econ.chart.title': 'Cumulative Cost Dynamics',
-    'econ.chart.virtual': '--- Without Plugin (Native Lang)',
-    'econ.chart.actual': '─── With Plugin (EN + Cache)',
+    'econ.chart.virtual': 'Without translation',
+    'econ.chart.actual': 'Actual (EN + cache)',
     'econ.blocks.title': 'Separated Scenario Blocks: No Cache vs With Cache · Without Translation vs With Translation',
     'econ.blocks.badge': 'All 4 Scenarios Breakdown',
     'econ.b1.title': '1. Without Translation · No Cache',
@@ -207,9 +210,9 @@ const I18N = {
     'econ.sum.r9': 'FINAL TOTAL WITH CACHE',
     'econ.sum.r10': 'Combined Benefit (Translation + Cache) vs Uncached Native Baseline',
     'econ.rates.title': 'Per-Model Tariff Configuration (Input · Output · Caching per 1M Tokens)',
-    'econ.rates.syncLive': '↻ Sync OpenAI Prices',
-    'econ.rates.exportCsv': '⬇ Export CSV',
-    'econ.rates.exportJson': '⬇ Export JSON',
+    'econ.rates.syncLive': 'Sync OpenAI Prices',
+    'econ.rates.exportCsv': 'Export CSV',
+    'econ.rates.exportJson': 'Export JSON',
     'econ.rates.resetSession': 'Reset Session Stats',
     'econ.rates.desc': 'Select any model (`gpt-6.*`, `claude-*`, `gemini-*`, `grok-*`, `kimi-*`, `deepseek-*`, `glm-*`) or custom preset to configure its input ($/1M), cached input ($/1M or discount %), and output ($/1M) token rates. New rates apply from today without altering historical past days.',
     'econ.rates.modelSelect': 'Model for configuration / calculation',
@@ -220,7 +223,7 @@ const I18N = {
     'econ.rates.priceWrite12h': '12h Cache Write ($ per 1M)',
     'econ.rates.priceOut': 'Output ($ per 1M, P_out)',
     'econ.rates.priceTrans': 'Translator ($ per 1M, C_trans)',
-    'econ.rates.saveBtn': '💾 Save Rate for Selected Model',
+    'econ.rates.saveBtn': 'Save Rate for Selected Model',
     'econ.rates.resetBtn': '↺ Reset Model Rate to Default',
     'econ.rates.thModel': 'Model',
     'econ.rates.thDesc': 'Description / Context',
@@ -248,6 +251,7 @@ const I18N = {
     'conn.keyLabel': 'API Key (encrypted via Windows DPAPI)',
     'conn.refreshBtn': 'Load / Refresh Models',
     'conn.checkBtn': 'Check Model Status (Online/Offline)',
+    'conn.includePaidLabel': 'Include paid models when checking / recommending (OpenRouter, OrcaRouter, Numes)',
     'models.searchPlaceholder': 'Search translator models by ID or name…',
     'models.refreshAll': 'Refresh All Catalogs',
     'models.unchecked': 'Unchecked',
@@ -278,14 +282,14 @@ const I18N = {
     'conn.protocol.native_cli': 'Native PC CLI (gemini / claude / codex)',
     'conn.protocol.antigravity_direct': 'Antigravity Direct (Cloud Code OAuth)',
     'a11y.period': 'Statistics period',
-    'side.openProviders': '⚙ Configure Providers',
-    'dash.btnOpenProviders': '🔌 Providers & Best Model',
+    'side.openProviders': 'Configure Providers',
+    'dash.btnOpenProviders': 'Providers & Best Model',
     'conn.hubTitle': 'Provider Setup Wizard (Cloud API & Native PC CLI)',
     'conn.hubSubtitle': 'Pick a cloud API or a local CLI / runtime on this PC — models and best price/performance choice are detected automatically.',
-    'conn.scanBtn': '↻ Scan Local CLI & Servers',
-    'conn.catApi': '🌐 Cloud APIs',
-    'conn.catLocal': '🖥 Native PC CLI & Local Servers',
-    'conn.recommendBtn': '🏆 Test & Pick Best (Price/Quality)',
+    'conn.scanBtn': 'Scan Local CLI & Servers',
+    'conn.catApi': 'Cloud APIs',
+    'conn.catLocal': 'Native PC CLI & Local Servers',
+    'conn.recommendBtn': 'Test & Pick Best (Price/Quality)',
     'a11y.connectionFilter': 'Connection filter',
     'a11y.batchSize': 'Models per batch',
     'econ.nativeNoCache': 'Native language · No cache',
@@ -300,23 +304,23 @@ const I18N = {
     'side.statusLabel': 'Статус переводчика',
     'side.turnOn': 'Включить',
     'side.turnOff': 'Выключить',
-    'nav.chat': '💬 Живой чат (RU)',
+    'nav.chat': 'Живой чат (RU)',
     'nav.translator': 'Переводчик',
     'nav.economics': 'Экономика токенов',
     'nav.connections': 'API-провайдеры',
     'nav.models': 'Модели переводчика',
-    'side.refreshStatus': '↻ Обновить статус',
+    'side.refreshStatus': 'Обновить статус',
     'chat.title': 'Живой переведённый чат (Antigravity EN → RU)',
     'chat.subtitle': 'Основная модель пишет 100% на сжатом английском (~1.9x экономия дорогих output-токенов), а Flash-Lite мгновенно переводит ответы сюда.',
-    'chat.modeCdpNative': '🚀 Zero-Leak Нативный чат (CDP · 0% в контекст · прямо в окне)',
-    'chat.modeTranslate': '⚡ 100% EN → RU в боковой панели (Flash-Lite · Экономия x1.9)',
-    'chat.modeNative': '📝 Прямой RU в основном чате (Мысли EN · Ответ RU)',
+    'chat.modeCdpNative': 'Zero-Leak Нативный чат (CDP · 0% в контекст · прямо в окне)',
+    'chat.modeTranslate': '100% EN → RU в боковой панели (Flash-Lite · Экономия x1.9)',
+    'chat.modeNative': 'Прямой RU в основном чате (Мысли EN · Ответ RU)',
     'dash.autoAttachToggle': 'Автоподключение к окнам Antigravity по CDP (перевод прямо в чате без утечек в контекст)',
     'dash.statNativeCdp': 'Нативный чат Antigravity (CDP Zero-Leak):',
-    'dash.btnNativeAttach': '🔌 Подключить чат (CDP)',
-    'dash.btnNativeDetach': '⏹ Отключить CDP',
-    'dash.btnNativeInspect': '🔍 Проверить CDP',
-    'chat.refresh': '↻ Обновить',
+    'dash.btnNativeAttach': 'Подключить чат (CDP)',
+    'dash.btnNativeDetach': 'Отключить CDP',
+    'dash.btnNativeInspect': 'Проверить CDP',
+    'chat.refresh': 'Обновить',
     'chat.jumpBottom': '↓ К последнему ответу',
     'dash.agyOutputModeLabel': 'Режим ответов Antigravity (экономия вывода)',
     'dash.title': 'Переводчик между пользователем и агентом',
@@ -334,9 +338,9 @@ const I18N = {
     'dash.statGateway': 'Локальный шлюз:',
     'dash.statTranslated': 'Переведено сообщений:',
     'dash.statEconomics': 'Экономия токенов и средств:',
-    'dash.btnEnable': '✓ Включить переводчик',
-    'dash.btnDisable': '✕ Выключить переводчик',
-    'dash.btnOpenEcon': '📊 Открыть экономику токенов',
+    'dash.btnEnable': 'Включить переводчик',
+    'dash.btnDisable': 'Выключить переводчик',
+    'dash.btnOpenEcon': 'Открыть экономику токенов',
     'dash.btnInstall': 'Включить перехват (Codex CLI)',
     'dash.btnDirect': 'Прямое соединение Codex (без прокси)',
     'dash.settingsHeader': 'Настройки двустороннего перевода',
@@ -354,14 +358,17 @@ const I18N = {
     'dash.customPromptPlaceholder': 'Например: Сохраняй деловой тон, не переводи названия таблиц БД и термины React-компонентов…',
     'dash.btnSaveSettings': 'Сохранить настройки переводчика',
     'dash.btnTestTranslation': 'Проверить перевод (Тест)',
-    'dash.btnTestCodex': '🧪 Тест Codex Failover',
-    'dash.failoverTitle': '🛡 Цепочка резерва, 3-уровневый каскад и здоровье маршрутов',
-    'dash.btnClearCache': '🗑 Очистить кэш 30д',
-    'dash.btnResetHealth': '↻ Сбросить паузы',
+    'dash.btnTestCodex': 'Тест Codex Failover',
+    'dash.failoverTitle': 'Цепочка резерва, 3-уровневый каскад и здоровье маршрутов',
+    'dash.btnClearCache': 'Очистить кэш 30д',
+    'dash.btnResetHealth': 'Сбросить паузы',
     'dash.enableCascadeLabel': '3-уровневый каскад (Цепочка резерва → Пул Google AI → Codex GPT-6 Luna без ключа)',
     'dash.autoFallbackLabel': 'Авто-переключение на другие добавленные провайдеры (по выбору)',
+    'dash.allowPaidRoutersLabel': 'Разрешить платные модели в OpenRouter / OrcaRouter / Numes (выкл = только бесплатные)',
+    'dash.checkUpdatesLabel': 'Уведомления об обновлениях с GitHub (всплывающее окно на ПК)',
+    'side.checkUpdateTitle': 'Проверить обновления на GitHub',
     'dash.btnAddFallback': '＋ Добавить резерв',
-    'dash.backupGoogleKeyLabel': '🔑 Резервный ключ Google AI (мультиключ · шифрование DPAPI)',
+    'dash.backupGoogleKeyLabel': 'Резервный ключ Google AI (мультиключ · шифрование DPAPI)',
     'dash.backupGoogleKeyPlaceholder': 'AIza... (2-й ключ Google AI для мгновенной ротации при 429)',
     'dash.btnSaveBackupKey': 'Сохранить ключ',
     'dash.btnClearBackupKey': 'Удалить',
@@ -372,18 +379,18 @@ const I18N = {
     'econ.period.month': 'За месяц',
     'econ.period.all': 'За всё время',
     'econ.autoTariff': 'Авто-тариф по модели запроса (все клиенты)',
-    'econ.kpi.netSaved': '🎯 Чистая выгода от перевода',
-    'econ.kpi.tokensSpentSaved': '🪙 Расход и экономия токенов',
-    'econ.kpi.totalSpent': '💵 Фактические расходы',
-    'econ.kpi.cacheDynamics': '⚡ Эффективность кэширования запросов',
-    'econ.pcard.today': '📅 Сегодня',
-    'econ.pcard.week': '📆 За неделю (7 дней)',
-    'econ.pcard.month': '🗓️ За месяц (30 дней)',
+    'econ.kpi.netSaved': 'Чистая выгода от перевода',
+    'econ.kpi.tokensSpentSaved': 'Расход и экономия токенов',
+    'econ.kpi.totalSpent': 'Фактические расходы',
+    'econ.kpi.cacheDynamics': 'Эффективность кэширования запросов',
+    'econ.pcard.today': 'Сегодня',
+    'econ.pcard.week': 'За неделю (7 дней)',
+    'econ.pcard.month': 'За месяц (30 дней)',
     'econ.pcard.tokensSpent': 'Потрачено токенов (Факт):',
     'econ.pcard.moneySpent': 'Потрачено в деньгах (Факт):',
     'econ.pcard.cacheDyn': 'Попадания в кэш (% / экономия $):',
     'econ.pcard.benefit': 'Польза переводчика:',
-    'econ.spend.title': '🪙 Расходы по токенам',
+    'econ.spend.title': 'Расходы по токенам',
     'econ.spend.subtitle': 'Куда именно уходят токены и деньги за выбранный период: новый ввод, чтение кэша, запись кэша, вывод модели и переводчик.',
     'econ.spend.uncached': 'Новый ввод (Uncached)',
     'econ.spend.cached': 'Кэш-ввод (Cached)',
@@ -391,21 +398,21 @@ const I18N = {
     'econ.spend.output': 'Вывод модели (Output)',
     'econ.spend.translator': 'Переводчик (Translator)',
     'econ.spend.total': 'Итого расход за период',
-    'econ.trw.title': '🌐 Расходы переводчика',
+    'econ.trw.title': 'Расходы переводчика',
     'econ.trw.spent': 'Потрачено переводчиком за период:',
     'econ.trw.tokens': 'Токены переводчика (Вход / Выход):',
     'econ.trw.avg': 'Среднее на 1 перевод:',
     'econ.trw.quota': 'Доля от $10/мес квоты AI Studio:',
     'econ.table.title': 'Затраты и экономия по моделям',
     'econ.table.subtitle': 'Фактический расход токенов и денег, динамика кэша и реальная экономия от переводчика в разрезе каждой модели.',
-    'econ.th.model': 'Модель и тариф ($ за 1 млн)',
-    'econ.th.turns': 'Шагов',
-    'econ.th.actualTokens': 'Фактические токены (новые / кэш / ответ)',
-    'econ.th.actualUsd': 'Потрачено в деньгах (Факт $)',
-    'econ.th.cacheDyn': 'Кэш (попадания % · экономия $)',
-    'econ.th.withoutTrans': 'Без переводчика (Токены · $)',
-    'econ.th.savedTokens': 'Сэкономлено токенов (Сжатие)',
-    'econ.th.netBenefit': 'Реальная выгода переводчика ($ и %)',
+    'econ.th.model': 'Модель',
+    'econ.th.turns': 'Шаги',
+    'econ.th.actualTokens': 'Токены (факт)',
+    'econ.th.actualUsd': 'Факт ($)',
+    'econ.th.cacheDyn': 'Кэш (%)',
+    'econ.th.withoutTrans': 'Без перевода',
+    'econ.th.savedTokens': 'Сэкономлено',
+    'econ.th.netBenefit': 'Выгода',
     'econ.th.totalBenefit': 'Общая выгода (Перевод + Кэш)',
     'econ.table.empty': 'Нет данных за выбранный период.',
     'econ.structure.title': 'Структура входных токенов',
@@ -414,10 +421,10 @@ const I18N = {
     'econ.structure.uncached': 'Новые входные токены (английский)',
     'econ.structure.cutoff': 'Токены, сэкономленные переводом',
     'econ.chart.title': 'Накопительный график расходов',
-    'econ.chart.virtual': '--- Без плагина (родной язык)',
-    'econ.chart.actual': '─── С плагином (английский + кэш)',
-    'econ.blocks.title': 'Четыре сценария: с переводом и без перевода, с кэшем и без кэша',
-    'econ.blocks.badge': 'Детализация всех 4 сценариев',
+    'econ.chart.virtual': 'Без перевода',
+    'econ.chart.actual': 'Факт (EN + кэш)',
+    'econ.blocks.title': 'Сценарии расходов',
+    'econ.blocks.badge': '4 сценария',
     'econ.b1.title': '1. Без перевода · Без кэширования',
     'econ.b1.in': 'Весь ввод на родном языке (полный тариф):',
     'econ.b1.cached': 'Входные токены из кэша:',
@@ -464,9 +471,9 @@ const I18N = {
     'econ.sum.r9': 'ИТОГОВАЯ СТОИМОСТЬ С УЧЁТОМ КЭША',
     'econ.sum.r10': 'Суммарная выгода (Перевод + Кэш) относительно нативного запроса без кэша',
     'econ.rates.title': 'Тарифы моделей: ввод, ответ и кэширование за 1 млн токенов',
-    'econ.rates.syncLive': '↻ Обновить тарифы OpenAI',
-    'econ.rates.exportCsv': '⬇ Экспорт CSV',
-    'econ.rates.exportJson': '⬇ Экспорт JSON',
+    'econ.rates.syncLive': 'Обновить тарифы OpenAI',
+    'econ.rates.exportCsv': 'Экспорт CSV',
+    'econ.rates.exportJson': 'Экспорт JSON',
     'econ.rates.resetSession': 'Сбросить статистику сессии',
     'econ.rates.desc': 'Выберите любую модель (`gpt-6.*`, `claude-*`, `gemini-*`, `grok-*`, `kimi-*`, `deepseek-*`, `glm-*`) или пользовательский профиль для настройки стоимости входящих ($/1M), кэшированных ($/1M или % скидки) и исходящих ($/1M) токенов. Новые тарифы применяются начиная с сегодняшнего дня.',
     'econ.rates.modelSelect': 'Модель для настройки / расчёта',
@@ -477,7 +484,7 @@ const I18N = {
     'econ.rates.priceWrite12h': 'Запись в кэш 12ч ($ за 1 млн)',
     'econ.rates.priceOut': 'Ответ ($ за 1 млн, P_out)',
     'econ.rates.priceTrans': 'Переводчик ($ за 1 млн, C_trans)',
-    'econ.rates.saveBtn': '💾 Сохранить тариф для выбранной модели',
+    'econ.rates.saveBtn': 'Сохранить тариф для выбранной модели',
     'econ.rates.resetBtn': '↺ Сбросить тариф модели по умолчанию',
     'econ.rates.thModel': 'Модель',
     'econ.rates.thDesc': 'Описание / Контекст',
@@ -505,6 +512,7 @@ const I18N = {
     'conn.keyLabel': 'API-ключ (шифрование Windows DPAPI)',
     'conn.refreshBtn': 'Загрузить / обновить модели',
     'conn.checkBtn': 'Проверить статус моделей (доступна/недоступна)',
+    'conn.includePaidLabel': 'Включать платные модели при проверке и подборе (OpenRouter, OrcaRouter, Numes)',
     'models.searchPlaceholder': 'Найти модель переводчика по ID или названию…',
     'models.refreshAll': 'Обновить все каталоги',
     'models.unchecked': 'Не проверены',
@@ -535,14 +543,14 @@ const I18N = {
     'conn.protocol.native_cli': 'Нативный CLI на ПК (gemini / claude / codex)',
     'conn.protocol.antigravity_direct': 'Antigravity Direct (Cloud Code OAuth)',
     'a11y.period': 'Период статистики',
-    'side.openProviders': '⚙ Настроить провайдеры',
-    'dash.btnOpenProviders': '🔌 Провайдеры и подбор модели',
+    'side.openProviders': 'Настроить провайдеры',
+    'dash.btnOpenProviders': 'Провайдеры и подбор модели',
     'conn.hubTitle': 'Мастер подключения провайдеров (API и нативные CLI)',
     'conn.hubSubtitle': 'Выберите облачный API или локальный CLI / сервер на ПК — модели и лучший тариф подберутся автоматически.',
-    'conn.scanBtn': '↻ Сканировать CLI и серверы',
-    'conn.catApi': '🌐 Облачные API',
-    'conn.catLocal': '🖥 Нативные CLI и локальные серверы',
-    'conn.recommendBtn': '🏆 Тест и подобрать лучшую (цена/качество)',
+    'conn.scanBtn': 'Сканировать CLI и серверы',
+    'conn.catApi': 'Облачные API',
+    'conn.catLocal': 'Нативные CLI и локальные серверы',
+    'conn.recommendBtn': 'Тест и подобрать лучшую (цена/качество)',
     'a11y.connectionFilter': 'Фильтр подключений',
     'a11y.batchSize': 'Моделей в группе проверки',
     'econ.nativeNoCache': 'Родной язык · Без кэша',
@@ -557,23 +565,23 @@ const I18N = {
     'side.statusLabel': '翻译器状态',
     'side.turnOn': '开启',
     'side.turnOff': '关闭',
-    'nav.chat': '💬 实时对话译文',
+    'nav.chat': '实时对话译文',
     'nav.translator': '翻译器',
     'nav.economics': '词元成本分析',
     'nav.connections': 'API 提供商',
     'nav.models': '翻译器模型',
-    'side.refreshStatus': '↻ 刷新状态',
+    'side.refreshStatus': '刷新状态',
     'chat.title': '实时翻译对话（Antigravity EN → RU/ZH）',
     'chat.subtitle': '主模型全程使用紧凑英文回复以节省约 1.9 倍输出词元，由 Flash-Lite 实时翻译呈现。',
-    'chat.modeCdpNative': '🚀 零泄露原生聊天拦截 (CDP · 0% 上下文泄露 · 窗口内实时译文)',
-    'chat.modeTranslate': '⚡ 100% 英文生成 + Flash-Lite 实时译文 (~1.9x 节省)',
-    'chat.modeNative': '📝 直接在主聊天中使用母语回复',
+    'chat.modeCdpNative': '零泄露原生聊天拦截 (CDP · 0% 上下文泄露 · 窗口内实时译文)',
+    'chat.modeTranslate': '100% 英文生成 + Flash-Lite 实时译文 (~1.9x 节省)',
+    'chat.modeNative': '直接在主聊天中使用母语回复',
     'dash.autoAttachToggle': '自动通过 CDP 挂载 Antigravity 桌面窗口（零上下文泄露）',
     'dash.statNativeCdp': 'Antigravity 原生聊天 (CDP 零泄露):',
-    'dash.btnNativeAttach': '🔌 挂载原生聊天 (CDP)',
-    'dash.btnNativeDetach': '⏹ 断开 CDP',
-    'dash.btnNativeInspect': '🔍 检测 CDP',
-    'chat.refresh': '↻ 刷新',
+    'dash.btnNativeAttach': '挂载原生聊天 (CDP)',
+    'dash.btnNativeDetach': '断开 CDP',
+    'dash.btnNativeInspect': '检测 CDP',
+    'chat.refresh': '刷新',
     'chat.jumpBottom': '↓ 跳至最新回复',
     'dash.agyOutputModeLabel': 'Antigravity 回复模式（输出词元节省）',
     'dash.title': '用户与智能体之间的双向翻译',
@@ -591,9 +599,9 @@ const I18N = {
     'dash.statGateway': '本地网关:',
     'dash.statTranslated': '已翻译消息数:',
     'dash.statEconomics': '词元与费用节省：',
-    'dash.btnEnable': '✓ 开启翻译器 （开启）',
-    'dash.btnDisable': '✕ 关闭翻译器 （关闭）',
-    'dash.btnOpenEcon': '📊 打开词元成本面板',
+    'dash.btnEnable': '开启翻译器 （开启）',
+    'dash.btnDisable': '关闭翻译器 （关闭）',
+    'dash.btnOpenEcon': '打开词元成本面板',
     'dash.btnInstall': '启用 Codex CLI 拦截',
     'dash.btnDirect': '关闭 Codex 拦截 (直连)',
     'dash.settingsHeader': '双向翻译设置',
@@ -611,14 +619,17 @@ const I18N = {
     'dash.customPromptPlaceholder': '例如：保持专业语气，不要翻译数据库表名或 React 组件术语…',
     'dash.btnSaveSettings': '保存翻译器设置',
     'dash.btnTestTranslation': '测试翻译',
-    'dash.btnTestCodex': '🧪 测试 Codex 容灾链路',
-    'dash.failoverTitle': '🛡 容灾回退链路、三级级联与实时健康状态',
-    'dash.btnClearCache': '🗑 清空 30 天缓存',
-    'dash.btnResetHealth': '↻ 重置冷却',
+    'dash.btnTestCodex': '测试 Codex 容灾链路',
+    'dash.failoverTitle': '容灾回退链路、三级级联与实时健康状态',
+    'dash.btnClearCache': '清空 30 天缓存',
+    'dash.btnResetHealth': '重置冷却',
     'dash.enableCascadeLabel': '三级容灾级联（备用链 → Google AI 密钥池 → 零密钥 Codex GPT-6 Luna）',
     'dash.autoFallbackLabel': '允许自动回退到其他已配置的提供商（可选开启）',
+    'dash.allowPaidRoutersLabel': '允许在 OpenRouter / OrcaRouter / Numes 使用付费模型（关闭 = 仅免费模型）',
+    'dash.checkUpdatesLabel': 'GitHub 桌面更新提醒（原生系统弹窗）',
+    'side.checkUpdateTitle': '检查 GitHub 更新',
     'dash.btnAddFallback': '＋ 添加备用模型',
-    'dash.backupGoogleKeyLabel': '🔑 备用 Google AI 密钥（多密钥轮换 · DPAPI 加密）',
+    'dash.backupGoogleKeyLabel': '备用 Google AI 密钥（多密钥轮换 · DPAPI 加密）',
     'dash.backupGoogleKeyPlaceholder': 'AIza...（可选第 2 个 Google AI 密钥，用于 429 即时切换）',
     'dash.btnSaveBackupKey': '保存密钥',
     'dash.btnClearBackupKey': '清除',
@@ -629,18 +640,18 @@ const I18N = {
     'econ.period.month': '近 30 天',
     'econ.period.all': '全部时间',
     'econ.autoTariff': '按请求模型自动匹配费率（全部客户端）',
-    'econ.kpi.netSaved': '🎯 翻译净收益',
-    'econ.kpi.tokensSpentSaved': '🪙词元消耗与节省',
-    'econ.kpi.totalSpent': '💵 实际总费用',
-    'econ.kpi.cacheDynamics': '⚡ 提示缓存效率',
-    'econ.pcard.today': '📅 今天',
-    'econ.pcard.week': '📆 近 7 天',
-    'econ.pcard.month': '🗓️ 近 30 天',
+    'econ.kpi.netSaved': '翻译净收益',
+    'econ.kpi.tokensSpentSaved': '词元消耗与节省',
+    'econ.kpi.totalSpent': '实际总费用',
+    'econ.kpi.cacheDynamics': '提示缓存效率',
+    'econ.pcard.today': '今天',
+    'econ.pcard.week': '近 7 天',
+    'econ.pcard.month': '近 30 天',
     'econ.pcard.tokensSpent': '实际消耗词元:',
     'econ.pcard.moneySpent': '实际花费金额:',
     'econ.pcard.cacheDyn': '缓存命中与节省:',
     'econ.pcard.benefit': '翻译器净收益:',
-    'econ.spend.title': '🪙 词元消耗明细',
+    'econ.spend.title': '词元消耗明细',
     'econ.spend.subtitle': '所选时间段内的词元与费用分布：新输入、缓存命中、缓存写入、模型输出及翻译开销。',
     'econ.spend.uncached': '新输入 (Uncached)',
     'econ.spend.cached': '缓存输入 (Cached)',
@@ -648,7 +659,7 @@ const I18N = {
     'econ.spend.output': '模型输出 (Output)',
     'econ.spend.translator': '翻译开销 (Translator)',
     'econ.spend.total': '所选周期总消耗',
-    'econ.trw.title': '🌐 翻译器自身消耗',
+    'econ.trw.title': '翻译器自身消耗',
     'econ.trw.spent': '所选周期翻译器花费:',
     'econ.trw.tokens': '翻译器词元 (输入 / 输出):',
     'econ.trw.avg': '单次翻译平均:',
@@ -671,8 +682,8 @@ const I18N = {
     'econ.structure.uncached': '未缓存的英文输入词元',
     'econ.structure.cutoff': '翻译所节省的词元',
     'econ.chart.title': '累计费用变化',
-    'econ.chart.virtual': '--- 无插件（母语）',
-    'econ.chart.actual': '─── 启用插件（英文 + 缓存）',
+    'econ.chart.virtual': '无翻译',
+    'econ.chart.actual': '实际 (EN + 缓存)',
     'econ.blocks.title': '四种场景：启用或关闭翻译，使用或不使用缓存',
     'econ.blocks.badge': '4 种场景完整明细',
     'econ.b1.title': '1. 无翻译 · 无缓存',
@@ -721,9 +732,9 @@ const I18N = {
     'econ.sum.r9': '计入缓存后的最终费用',
     'econ.sum.r10': '对比无缓存母语基准的综合总节省（翻译 + 缓存）',
     'econ.rates.title': '各模型费率配置（每百万词元的输入、输出与缓存费用）',
-    'econ.rates.syncLive': '↻ 同步 OpenAI 价格',
-    'econ.rates.exportCsv': '⬇ 导出 CSV',
-    'econ.rates.exportJson': '⬇ 导出 JSON',
+    'econ.rates.syncLive': '同步 OpenAI 价格',
+    'econ.rates.exportCsv': '导出 CSV',
+    'econ.rates.exportJson': '导出 JSON',
     'econ.rates.resetSession': '重置当前会话统计',
     'econ.rates.desc': '选择任意模型（`gpt-6.*`、`claude-*`、`gemini-*`、`grok-*`、`kimi-*`、`deepseek-*`、`glm-*`）设置其输入 ($/1M)、缓存输入 ($/1M 或折扣 %) 和输出 ($/1M) 单价。修改费率仅从今天起生效，不会改动历史日期的统计。',
     'econ.rates.modelSelect': '选择要配置 / 核算的模型',
@@ -734,7 +745,7 @@ const I18N = {
     'econ.rates.priceWrite12h': '12小时缓存写入（美元/百万词元）',
     'econ.rates.priceOut': '输出（美元/百万词元，P_out）',
     'econ.rates.priceTrans': '翻译服务（美元/百万词元，C_trans）',
-    'econ.rates.saveBtn': '💾 保存所选模型费率',
+    'econ.rates.saveBtn': '保存所选模型费率',
     'econ.rates.resetBtn': '↺ 恢复模型默认费率',
     'econ.rates.thModel': '模型',
     'econ.rates.thDesc': '描述 / 上下文',
@@ -762,6 +773,7 @@ const I18N = {
     'conn.keyLabel': 'API 密钥（使用 Windows DPAPI 加密）',
     'conn.refreshBtn': '加载 / 刷新模型列表',
     'conn.checkBtn': '检测模型在线状态 (在线/离线)',
+    'conn.includePaidLabel': '检测和推荐时包含付费模型（OpenRouter、OrcaRouter、Numes）',
     'models.searchPlaceholder': '按 ID 或名称搜索翻译模型…',
     'models.refreshAll': '刷新全部目录',
     'models.unchecked': '未检测',
@@ -792,14 +804,14 @@ const I18N = {
     'conn.protocol.native_cli': '本机原生 CLI (gemini / claude / codex)',
     'conn.protocol.antigravity_direct': 'Antigravity Direct (Cloud Code OAuth)',
     'a11y.period': '统计周期',
-    'side.openProviders': '⚙ 配置提供商',
-    'dash.btnOpenProviders': '🔌 提供商与智能选模',
+    'side.openProviders': '配置提供商',
+    'dash.btnOpenProviders': '提供商与智能选模',
     'conn.hubTitle': '提供商配置向导（云端 API 与本机原生 CLI）',
     'conn.hubSubtitle': '选择云端 API 或本机 CLI / 本地服务 — 自动拉取模型并按性价比推荐最佳翻译模型。',
-    'conn.scanBtn': '↻ 扫描本机 CLI 与服务',
-    'conn.catApi': '🌐 云端 API',
-    'conn.catLocal': '🖥 本机原生 CLI 与本地服务',
-    'conn.recommendBtn': '🏆 实测并推荐最佳性价比模型',
+    'conn.scanBtn': '扫描本机 CLI 与服务',
+    'conn.catApi': '云端 API',
+    'conn.catLocal': '本机原生 CLI 与本地服务',
+    'conn.recommendBtn': '实测并推荐最佳性价比模型',
     'a11y.connectionFilter': '筛选连接',
     'a11y.batchSize': '每批检测的模型数',
     'econ.nativeNoCache': '母语 · 无缓存',
@@ -1027,7 +1039,7 @@ function renderProbeResult() {
   if (!probeResult) return;
   $('dash-probe-result').textContent = probeResult.pending
     ? L('Testing translation with the selected model…', 'Проверка перевода с выбранной моделью…', '正在使用所选模型测试翻译…')
-    : `${probeResult.success ? '✓' : '✗'} ${probeResult.success ? L('Success:', 'Успешно:', '成功：') : L('Error:', 'Ошибка:', '错误：')} ${localizeMessage(probeResult.detail)}`;
+    : `${probeResult.success ? '' : ''} ${probeResult.success ? L('Success:', 'Успешно:', '成功：') : L('Error:', 'Ошибка:', '错误：')} ${localizeMessage(probeResult.detail)}`;
 }
 
 async function request(action, payload = {}) {
@@ -1189,11 +1201,17 @@ function renderSidebarTranslatorBox() {
     : !interceptActive
       ? L('ON · Enable Interception', 'ВКЛ · Включите перехват', '已开启 · 请启用拦截')
       : isTranslating
-        ? `⏳ ${localizeMessage(t.status?.phase) || L('Translating…', 'Перевод…', '翻译中…')}`
+        ? `${localizeMessage(t.status?.phase) || L('Translating…', 'Перевод…', '翻译中…')}`
         : `${L('ENABLED (ON)', 'Включён', '已启用')} · ${t.model}`;
   $('btn-translator-on').classList.toggle('active', isOn);
   $('btn-translator-off').classList.toggle('active', !isOn);
-  $('translator-nav-state').textContent = !isOn ? L('OFF', 'ВЫКЛ', '已关闭') : isTranslating ? '⏳' : L('ON', 'ВКЛ', '已开启');
+  const __sw = $('translator-toggle-switch');
+  if (__sw) __sw.checked = isOn;
+  const __dot = $('side-status-dot');
+  if (__dot) __dot.classList.toggle('on', isOn);
+  const __lbl = $('side-status-label');
+  if (__lbl) __lbl.textContent = isOn ? L('Active', 'Активен', '运行中') : L('Paused', 'Пауза', '已暂停');
+  $('translator-nav-state').textContent = !isOn ? L('OFF', 'ВЫКЛ', '已关闭') : isTranslating ? '' : L('ON', 'ВКЛ', '已开启');
 }
 
 function translatorModelOptions(selected) {
@@ -1288,7 +1306,7 @@ function renderFailoverPanel() {
     tier3Pill.textContent = !cascadeOn
       ? L('Tier-3 Luna: OFF', 'Tier-3 Luna: ВЫКЛ', '三级 Luna: 关闭')
       : ready
-        ? L('✓ Tier-3 Luna Ready', '✓ Tier-3 Luna готов', '✓ 三级 Luna 就绪')
+        ? L('Tier-3 Luna Ready', 'Tier-3 Luna готов', '三级 Luna 就绪')
         : L('○ Tier-3 Luna (no auth)', '○ Tier-3 Luna (нет auth)', '○ 三级 Luna (未登录)');
     tier3Pill.className = `failover-pill ${cascadeOn && ready ? 'healthy' : 'ready'}`;
   }
@@ -1297,7 +1315,7 @@ function renderFailoverPanel() {
   if (backupStatus) {
     const has2 = state.translator?.hasCustomApiKey2 === true;
     backupStatus.textContent = has2
-      ? L('✓ Encrypted key active', '✓ Зашифрованный ключ активен', '✓ 加密备用密钥已启用')
+      ? L('Encrypted key active', 'Зашифрованный ключ активен', '加密备用密钥已启用')
       : L('Not set', 'Не задан', '未设置');
     backupStatus.className = `failover-pill ${has2 ? 'healthy' : 'ready'}`;
   }
@@ -1332,7 +1350,7 @@ function renderFailoverPanel() {
       const gStat = googleStats.get(r.model);
       if (gStat?.ewmaMs && gStat.samples >= 2) metaParts.push(`EWMA ${gStat.ewmaMs} ms`);
       if ((r.successCount || 0) > 0 || (r.errorCount || 0) > 0) {
-        metaParts.push(`${r.successCount || 0}✓/${r.errorCount || 0}✕`);
+        metaParts.push(`${r.successCount || 0}/${r.errorCount || 0}`);
       }
       if (r.remainingRequests !== null && r.remainingRequests !== undefined && r.limitRequests) {
         metaParts.push(`RPD ${r.remainingRequests}/${r.limitRequests}`);
@@ -1347,7 +1365,7 @@ function renderFailoverPanel() {
       let pillText = L('○ Ready', '○ Готов', '○ 就绪');
       let pillClass = 'ready';
       if (isCooling) {
-        pillText = `⏳ ${formatCooldownShort(r.cooldownRemainingMs)}`;
+        pillText = `${formatCooldownShort(r.cooldownRemainingMs)}`;
         pillClass = 'cooldown';
       } else if (r.status === 'healthy') {
         pillText = L('● Healthy', '● Активен', '● 健康');
@@ -1380,7 +1398,7 @@ function renderFailoverPanel() {
           };
           actions.append(downBtn);
         }
-        const delBtn = element('button', '✕', 'quiet');
+        const delBtn = element('button', '', 'quiet');
         delBtn.type = 'button';
         delBtn.title = L('Remove fallback', 'Удалить резерв', '移除备用');
         delBtn.onclick = () => {
@@ -1427,6 +1445,9 @@ function renderDashboard() {
   if ($('translator-auto-attach')) $('translator-auto-attach').checked = t.antigravityAutoAttach !== false;
   if ($('translator-enable-cascade')) $('translator-enable-cascade').checked = t.enableCascade !== false;
   if ($('translator-auto-fallback')) $('translator-auto-fallback').checked = t.autoFallback === true;
+  if ($('translator-allow-paid-routers')) $('translator-allow-paid-routers').checked = t.allowPaidRouterModels === true;
+  if ($('connection-include-paid')) $('connection-include-paid').checked = t.allowPaidRouterModels === true;
+  if ($('translator-check-updates')) $('translator-check-updates').checked = t.checkUpdates !== false;
   const agyModeVal = ['cdp_native', 'translate', 'native'].includes(t.antigravityOutputMode) ? t.antigravityOutputMode : 'native';
   if ($('antigravity-output-mode') && document.activeElement !== $('antigravity-output-mode')) {
     $('antigravity-output-mode').value = agyModeVal;
@@ -1461,7 +1482,7 @@ function renderDashboard() {
   } else if (!interceptActive) {
     badge.textContent = L('ENABLED · Interception bridge inactive', 'ВКЛЮЧЕН · Мост перехвата отключён', '已开启 · 拦截桥未激活');
   } else if (st.state === 'translating') {
-    badge.textContent = `⏳ ${localizeMessage(st.phase) || L('Translating…', 'Идёт перевод…', '正在翻译…')}`;
+    badge.textContent = `${localizeMessage(st.phase) || L('Translating…', 'Идёт перевод…', '正在翻译…')}`;
   } else if (t.autoLanguage !== false) {
     badge.textContent = L('ENABLED (ON) · Priority #1 (prompt language)', 'Включён · Приоритет №1 (язык запроса)', '已启用 · 优先级 #1（提问语言）');
   } else {
@@ -1472,28 +1493,28 @@ function renderDashboard() {
   if (livePill) {
     if (!hasProvider) {
       livePill.className = 'route-pill base';
-      livePill.textContent = L('⚠️ Not configured: add an API provider on the "API Providers" tab', '⚠️ Не настроен: добавьте API-провайдер на вкладке «API-провайдеры»', '⚠️ 未配置：请在“API 提供商”标签页添加提供商');
+      livePill.textContent = L('Not configured: add an API provider on the "API Providers" tab', 'Не настроен: добавьте API-провайдер на вкладке «API-провайдеры»', '未配置：请在“API 提供商”标签页添加提供商');
     } else if (!hasModel) {
       livePill.className = 'route-pill base';
-      livePill.textContent = L('⚠️ Not configured: select a translator model', '⚠️ Не настроен: выберите модель переводчика', '⚠️ 未配置：请选择翻译器模型');
+      livePill.textContent = L('Not configured: select a translator model', 'Не настроен: выберите модель переводчика', '未配置：请选择翻译器模型');
     } else if (!isOn) {
       livePill.className = 'route-pill base';
       livePill.textContent = L('Translator is OFF', 'Переводчик выключен', '翻译器已关闭');
     } else if (!interceptActive) {
       livePill.className = 'route-pill translating';
-      livePill.textContent = L('⚠️ Interception bridge is off — click "Install / Enable Interception"', '⚠️ Мост перехвата отключён — нажмите «Установить / Включить перехват»', '⚠️ 拦截桥已关闭 — 请点击“安装 / 启用拦截”');
+      livePill.textContent = L('Interception bridge is off — click "Install / Enable Interception"', 'Мост перехвата отключён — нажмите «Установить / Включить перехват»', '拦截桥已关闭 — 请点击“安装 / 启用拦截”');
     } else if (st.state === 'translating') {
       livePill.className = 'route-pill translating';
-      livePill.textContent = `⏳ ${localizeMessage(st.phase) || L('Translating message…', 'перевод сообщения…', '正在翻译消息…')}`;
+      livePill.textContent = `${localizeMessage(st.phase) || L('Translating message…', 'перевод сообщения…', '正在翻译消息…')}`;
     } else if (st.state === 'error') {
       livePill.className = 'route-pill base';
-      livePill.textContent = `⚠️ ${L('Translation error:', 'Ошибка перевода:', '翻译错误:')} ${localizeMessage(st.reason || 'unknown')}`;
+      livePill.textContent = `${L('Translation error:', 'Ошибка перевода:', '翻译错误:')} ${localizeMessage(st.reason || 'unknown')}`;
     } else if (st.phase) {
       livePill.className = 'route-pill omni';
-      livePill.textContent = `✓ ${L('Confirmed:', 'Подтверждено:', '已确认:')} ${localizeMessage(st.phase)}`;
+      livePill.textContent = `${L('Confirmed:', 'Подтверждено:', '已确认:')} ${localizeMessage(st.phase)}`;
     } else {
       livePill.className = 'route-pill omni';
-      livePill.textContent = `✓ ${L('Ready to translate', 'Готов к переводу', '准备就绪')} (${L('User → EN · Agent', 'Пользователь → EN · Агент', '用户 → 英文 · 智能体')} → ${(t.targetLanguage || 'ru').toUpperCase()})`;
+      livePill.textContent = `${L('Ready to translate', 'Готов к переводу', '准备就绪')} (${L('User → EN · Agent', 'Пользователь → EN · Агент', '用户 → 英文 · 智能体')} → ${(t.targetLanguage || 'ru').toUpperCase()})`;
     }
   }
 
@@ -1514,13 +1535,13 @@ function renderDashboard() {
         const row = element('div', null, 'translator-recent-item');
         const dirLabel =
           item.direction === 'user->agent'
-            ? L('👤 User prompt translated & sent to Agent (User → EN)', '👤 Запрос пользователя переведён и отправлен Агенту (пользователь → EN)', '👤 用户提问已翻译并发送给 智能体 (用户 → EN)')
-            : L('🤖 Agent response translated for User (Agent → User)', '🤖 Ответ Агента переведён для пользователя (агент → пользователь)', '🤖 智能体 回复已翻译为用户语言 (智能体 → 用户)');
+            ? L('User prompt translated & sent to Agent (User → EN)', 'Запрос пользователя переведён и отправлен Агенту (пользователь → EN)', '用户提问已翻译并发送给 智能体 (用户 → EN)')
+            : L('Agent response translated for User (Agent → User)', 'Ответ Агента переведён для пользователя (агент → пользователь)', '智能体 回复已翻译为用户语言 (智能体 → 用户)');
         const langPair = `${(item.sourceLanguage || '').toUpperCase()} → ${(item.targetLanguage || '').toUpperCase()}`;
         const sec = ((item.durationMs || 0) / 1000).toFixed(1) + L('s', 'с', '秒');
         const top = element('div', null, 'translator-recent-meta');
         top.append(
-          element('strong', `✓ ${dirLabel} [${langPair}]`),
+          element('strong', `${dirLabel} [${langPair}]`),
           element('span', `${item.model || ''} · ${sec} · ${item.at ? new Date(item.at).toLocaleTimeString(uiLocale()) : ''}`)
         );
         const pairBox = element('div', null, 'translator-recent-pair');
@@ -1566,11 +1587,11 @@ function renderDashboard() {
       const activeTag = nc.modeActive
         ? L('Active · 0% context leak', 'Активен · 0% утечек в контекст', '已激活 · 0% 上下文泄露')
         : L('Attached (standby)', 'Подключён (ожидание)', '已挂载（待机）');
-      $('stat-native-cdp').textContent = `✓ ${activeTag} (${ver} · ${nc.pages || 1} win)`;
+      $('stat-native-cdp').textContent = `${activeTag} (${ver} · ${nc.pages || 1} win)`;
     } else if (nc.busy) {
-      $('stat-native-cdp').textContent = L('⏳ Attaching via CDP…', '⏳ Подключение по CDP…', '⏳ 正在通过 CDP 挂载…');
+      $('stat-native-cdp').textContent = L('Attaching via CDP…', 'Подключение по CDP…', '正在通过 CDP 挂载…');
     } else if (nc.error) {
-      $('stat-native-cdp').textContent = `⚠️ ${nc.error}`;
+      $('stat-native-cdp').textContent = `${nc.error}`;
     } else {
       $('stat-native-cdp').textContent = L('Not attached (click Attach CDP)', 'Не подключён (нажмите «Подключить чат»)', '未挂载（点击挂载 CDP）');
     }
@@ -1611,127 +1632,467 @@ function formatSignedUsd(val, digits = 4) {
   return n < 0 ? `-$${abs}` : `+$${abs}`;
 }
 
-function renderCumulativeChart(series = []) {
-  const svg = $('econ-chart-svg');
-  if (!svg) return;
-  const ns = 'http://www.w3.org/2000/svg';
-  svg.replaceChildren();
+const __traChartState = {
+  mode: 'cumulative',
+  showActual: true,
+  showVirtual: true,
+  rawSeries: [],
+  buckets: [],
+  hoverIdx: -1,
+  bound: false,
+  resizeObs: null
+};
 
-  const W = 640;
-  const H = 220;
-  const padL = 58;
-  const padR = 18;
-  const padT = 18;
-  const padB = 30;
-  const plotW = W - padL - padR;
-  const plotH = H - padT - padB;
+function fmtChartMoney(v, maxVal) {
+  const n = Number(v) || 0;
+  if (maxVal >= 100) return '$' + n.toFixed(0);
+  if (maxVal >= 10) return '$' + n.toFixed(n === 0 ? 0 : 1);
+  if (maxVal >= 1) return '$' + n.toFixed(2);
+  return '$' + n.toFixed(3);
+}
 
-  const points = [{ step: 0, cumulativeActualUsd: 0, cumulativeVirtualUsd: 0 }, ...series];
-  const maxVal = Math.max(
-    0.0001,
-    ...points.map(p => Math.max(p.cumulativeActualUsd || 0, p.cumulativeVirtualUsd || 0))
-  );
+function fmtBucketLabel(tsMs, gran, step) {
+  if (!tsMs) return '#' + step;
+  const d = new Date(tsMs);
+  const loc = uiLocale();
+  if (gran === 'hour') {
+    return d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' });
+  }
+  if (gran === 'day') {
+    return d.toLocaleDateString(loc, { month: 'short', day: 'numeric' });
+  }
+  return d.toLocaleDateString(loc, { month: 'short', day: 'numeric' });
+}
 
-  const xFor = idx =>
-    points.length <= 1 ? padL + plotW / 2 : padL + (idx / (points.length - 1)) * plotW;
-  const yFor = val => padT + plotH - Math.min(1, Math.max(0, val / maxVal)) * plotH;
+function fmtBucketTooltipTime(tsMs, gran, count) {
+  if (!tsMs) return L('Request batch', 'Пакет запросов', '请求批次') + ' (' + count + ')';
+  const d = new Date(tsMs);
+  const loc = uiLocale();
+  const base = gran === 'hour'
+    ? d.toLocaleString(loc, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+    : d.toLocaleDateString(loc, { year: 'numeric', month: 'short', day: 'numeric' });
+  return base + ' · ' + count + ' ' + L('turns', 'шаг.', '轮');
+}
 
-  // Horizontal grid lines and Y labels
-  for (let g = 0; g <= 4; g++) {
-    const ratio = g / 4;
-    const y = padT + plotH * (1 - ratio);
-    const line = document.createElementNS(ns, 'line');
-    line.setAttribute('x1', String(padL));
-    line.setAttribute('x2', String(W - padR));
-    line.setAttribute('y1', String(y));
-    line.setAttribute('y2', String(y));
-    line.setAttribute('stroke', '#2a2a2e');
-    line.setAttribute('stroke-width', '1');
-    svg.appendChild(line);
+function buildChartBuckets(series = []) {
+  if (!Array.isArray(series) || series.length === 0) return { gran: 'step', buckets: [] };
+  const validTs = series.filter(s => s && s.at && !Number.isNaN(Date.parse(s.at)));
+  const useTime = validTs.length >= Math.max(2, Math.floor(series.length * 0.6));
 
-    const label = document.createElementNS(ns, 'text');
-    label.setAttribute('x', String(padL - 6));
-    label.setAttribute('y', String(y + 4));
-    label.setAttribute('text-anchor', 'end');
-    label.setAttribute('fill', '#8e8e93');
-    label.setAttribute('font-size', '10');
-    label.textContent = `$${(maxVal * ratio).toFixed(4)}`;
-    svg.appendChild(label);
+  if (!useTime) {
+    let prevA = 0, prevV = 0;
+    const buckets = series.map((s, idx) => {
+      const cumA = Number(s.cumulativeActualUsd || 0);
+      const cumV = Number(s.cumulativeVirtualUsd || 0);
+      const dA = Math.max(0, cumA - prevA);
+      const dV = Math.max(0, cumV - prevV);
+      prevA = cumA; prevV = cumV;
+      return {
+        ts: 0,
+        label: '#' + (s.step || idx + 1),
+        step: s.step || idx + 1,
+        count: 1,
+        cumA, cumV, intA: dA, intV: dV
+      };
+    });
+    return { gran: 'step', buckets };
   }
 
-  if (series.length === 0) {
-    const emptyTxt = document.createElementNS(ns, 'text');
-    emptyTxt.setAttribute('x', String(padL + plotW / 2));
-    emptyTxt.setAttribute('y', String(padT + plotH / 2));
-    emptyTxt.setAttribute('text-anchor', 'middle');
-    emptyTxt.setAttribute('fill', '#71717a');
-    emptyTxt.setAttribute('font-size', '12');
-    emptyTxt.textContent = L('Chart will populate automatically after the first intercepted Agent response', 'График построится автоматически после первого перехваченного ответа Агента', '拦截并处理首次 智能体 回复后将自动生成图表');
-    svg.appendChild(emptyTxt);
+  const times = validTs.map(s => Date.parse(s.at));
+  const minT = Math.min(...times);
+  const maxT = Math.max(...times);
+  const spanHours = Math.max(0.1, (maxT - minT) / 3600000);
+  const gran = spanHours <= 60 ? 'hour' : spanHours <= 24 * 60 ? 'day' : 'week';
+
+  const keyOf = ts => {
+    const d = new Date(ts);
+    if (gran === 'hour') return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours());
+    if (gran === 'day') return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+    const day = (d.getUTCDay() + 6) % 7;
+    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - day);
+  };
+
+  const map = new Map();
+  let prevA = 0, prevV = 0;
+  for (let i = 0; i < series.length; i++) {
+    const s = series[i];
+    const ts = s.at ? Date.parse(s.at) : minT;
+    const k = keyOf(Number.isNaN(ts) ? minT : ts);
+    const cumA = Number(s.cumulativeActualUsd || 0);
+    const cumV = Number(s.cumulativeVirtualUsd || 0);
+    const dA = Math.max(0, cumA - prevA);
+    const dV = Math.max(0, cumV - prevV);
+    prevA = cumA; prevV = cumV;
+    if (!map.has(k)) {
+      map.set(k, { ts: k, step: s.step || i + 1, count: 0, cumA, cumV, intA: 0, intV: 0 });
+    }
+    const b = map.get(k);
+    b.count += 1;
+    b.cumA = cumA;
+    b.cumV = cumV;
+    b.intA += dA;
+    b.intV += dV;
+  }
+
+  const buckets = Array.from(map.values()).sort((a, b) => a.ts - b.ts).map(b => ({
+    ...b,
+    label: fmtBucketLabel(b.ts, gran, b.step)
+  }));
+  return { gran, buckets };
+}
+
+function drawExpenditureChart() {
+  const canvas = $('econ-chart-canvas');
+  const wrap = $('econ-chart-box');
+  if (!canvas || !wrap) return;
+
+  const rect = wrap.getBoundingClientRect();
+  const W = Math.max(260, Math.floor(rect.width));
+  const H = Math.max(180, Math.floor(rect.height));
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+
+  if (canvas.width !== Math.floor(W * dpr) || canvas.height !== Math.floor(H * dpr)) {
+    canvas.width = Math.floor(W * dpr);
+    canvas.height = Math.floor(H * dpr);
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+
+  const padL = 12;
+  const padR = 68;
+  const padT = 18;
+  const padB = 28;
+  const plotW = Math.max(60, W - padL - padR);
+  const plotH = Math.max(60, H - padT - padB);
+
+  const { gran, buckets } = buildChartBuckets(__traChartState.rawSeries);
+  __traChartState.buckets = buckets;
+  __traChartState.gran = gran;
+
+  const granEl = $('econ-chart-granularity');
+  if (granEl) {
+    const gMap = {
+      hour: L('Hourly', 'По часам', '按小时'),
+      day: L('Daily', 'По дням', '按天'),
+      week: L('Weekly', 'По неделям', '按周'),
+      step: L('By step', 'По шагам', '按轮次')
+    };
+    granEl.textContent = gMap[gran] || gran;
+  }
+
+  if (!buckets.length) {
+    ctx.fillStyle = '#71717a';
+    ctx.font = '13px "Inter", "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(L('No expenditure data for the selected period.', 'Нет данных за выбранный период.', '所选周期暂无数据。'), padL + plotW / 2, padT + plotH / 2);
     return;
   }
 
-  const virtualCoords = points.map((p, i) => [xFor(i), yFor(p.cumulativeVirtualUsd || 0)]);
-  const actualCoords = points.map((p, i) => [xFor(i), yFor(p.cumulativeActualUsd || 0)]);
+  const isCum = __traChartState.mode === 'cumulative';
+  const isPaper = document.documentElement.dataset.theme === 'paper';
+  const colGridBase = isPaper ? '#d5cfc3' : '#323238';
+  const colGridDash = isPaper ? '#e0dbd0' : '#232327';
+  const colAxisText = isPaper ? '#71717a' : '#71717a';
+  const colActual = isPaper ? '#1f8a62' : '#4db88a';
+  const colVirtual = isPaper ? '#c44a55' : '#e06c75';
+  const colFill = isPaper ? 'rgba(31, 138, 98, 0.13)' : 'rgba(77, 184, 138, 0.11)';
+  const colVirtTagBg = isPaper ? '#f3dfe2' : '#3b2024';
+  const colVirtTagFg = isPaper ? '#9e303b' : '#f2a2a8';
+  const colActTagFg = isPaper ? '#f6f4ef' : '#111113';
+  const colCalloutBg = isPaper ? 'rgba(246, 244, 239, 0.94)' : 'rgba(24, 24, 27, 0.92)';
+  const colCalloutBorder = isPaper ? 'rgba(31, 138, 98, 0.35)' : 'rgba(77, 184, 138, 0.35)';
 
-  // Shaded savings polygon between Virtual and Actual curves
-  const polyPoints = [
-    ...virtualCoords.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`),
-    ...[...actualCoords].reverse().map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`)
-  ].join(' ');
-  const area = document.createElementNS(ns, 'polygon');
-  area.setAttribute('points', polyPoints);
-  area.setAttribute('fill', 'rgba(74, 202, 137, 0.14)');
-  svg.appendChild(area);
+  const valsA = buckets.map(b => (isCum ? b.cumA : b.intA));
+  const valsV = buckets.map(b => (isCum ? b.cumV : b.intV));
+  let maxVal = 0.0001;
+  if (__traChartState.showActual) maxVal = Math.max(maxVal, ...valsA);
+  if (__traChartState.showVirtual) maxVal = Math.max(maxVal, ...valsV);
+  maxVal *= 1.12;
 
-  // Line 1: Red dashed (Virtual Native cost without plugin)
-  const vPath = document.createElementNS(ns, 'polyline');
-  vPath.setAttribute('fill', 'none');
-  vPath.setAttribute('stroke', '#f87171');
-  vPath.setAttribute('stroke-width', '2.2');
-  vPath.setAttribute('stroke-dasharray', '6 4');
-  vPath.setAttribute('points', virtualCoords.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' '));
-  svg.appendChild(vPath);
+  const xAt = i => (buckets.length <= 1 ? padL + plotW / 2 : padL + (i / (buckets.length - 1)) * plotW);
+  const yAt = v => padT + plotH - Math.min(1, Math.max(0, v / maxVal)) * plotH;
 
-  // Line 2: Green solid (Actual EN + Cache cost with plugin)
-  const aPath = document.createElementNS(ns, 'polyline');
-  aPath.setAttribute('fill', 'none');
-  aPath.setAttribute('stroke', '#4aca89');
-  aPath.setAttribute('stroke-width', '2.5');
-  aPath.setAttribute('points', actualCoords.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' '));
-  svg.appendChild(aPath);
+  // Horizontal grid lines + right Y-axis labels
+  ctx.lineWidth = 1;
+  ctx.font = '11px "Inter", "Segoe UI", system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  const ticks = 4;
+  for (let i = 0; i <= ticks; i++) {
+    const ratio = i / ticks;
+    const y = Math.round(padT + plotH * (1 - ratio)) + 0.5;
+    ctx.beginPath();
+    ctx.strokeStyle = i === 0 ? colGridBase : colGridDash;
+    if (i > 0) ctx.setLineDash([3, 4]);
+    else ctx.setLineDash([]);
+    ctx.moveTo(padL, y);
+    ctx.lineTo(W - padR, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
 
-  // Step dots and X-axis step labels
-  const labelStride = Math.max(1, Math.ceil(points.length / 8));
-  points.forEach((p, idx) => {
-    const [vx, vy] = virtualCoords[idx];
-    const [ax, ay] = actualCoords[idx];
+    ctx.fillStyle = colAxisText;
+    ctx.fillText(fmtChartMoney(maxVal * ratio, maxVal), W - padR + 8, y + 3.5);
+  }
 
-    const vDot = document.createElementNS(ns, 'circle');
-    vDot.setAttribute('cx', String(vx));
-    vDot.setAttribute('cy', String(vy));
-    vDot.setAttribute('r', '3');
-    vDot.setAttribute('fill', '#f87171');
-    svg.appendChild(vDot);
-
-    const aDot = document.createElementNS(ns, 'circle');
-    aDot.setAttribute('cx', String(ax));
-    aDot.setAttribute('cy', String(ay));
-    aDot.setAttribute('r', '3.2');
-    aDot.setAttribute('fill', '#4aca89');
-    svg.appendChild(aDot);
-
-    if (idx % labelStride === 0 || idx === points.length - 1) {
-      const xLbl = document.createElementNS(ns, 'text');
-      xLbl.setAttribute('x', String(ax));
-      xLbl.setAttribute('y', String(H - 8));
-      xLbl.setAttribute('text-anchor', 'middle');
-      xLbl.setAttribute('fill', '#8e8e93');
-      xLbl.setAttribute('font-size', '10');
-      xLbl.textContent = idx === 0 ? L('Start', 'Старт', '起点') : `#${p.step}`;
-      svg.appendChild(xLbl);
+  // X-axis labels
+  const maxLabels = Math.max(3, Math.floor(plotW / 86));
+  const stride = Math.max(1, Math.ceil(buckets.length / maxLabels));
+  ctx.fillStyle = colAxisText;
+  ctx.font = '11px "Inter", "Segoe UI", system-ui, sans-serif';
+  for (let i = 0; i < buckets.length; i++) {
+    if (i % stride === 0 || i === buckets.length - 1) {
+      const x = isCum ? xAt(i) : padL + ((i + 0.5) / buckets.length) * plotW;
+      ctx.textAlign = i === 0 ? 'left' : i === buckets.length - 1 ? 'right' : 'center';
+      ctx.fillText(buckets[i].label, x, H - 8);
     }
-  });
+  }
+
+  if (isCum) {
+    // Semi-transparent savings area between Virtual and Actual
+    if (__traChartState.showActual && __traChartState.showVirtual && buckets.length > 1) {
+      ctx.beginPath();
+      buckets.forEach((_, i) => {
+        const x = xAt(i), y = yAt(valsV[i]);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      for (let i = buckets.length - 1; i >= 0; i--) {
+        ctx.lineTo(xAt(i), yAt(valsA[i]));
+      }
+      ctx.closePath();
+      ctx.fillStyle = colFill;
+      ctx.fill();
+    }
+
+    // Virtual (Without translation) dashed line
+    if (__traChartState.showVirtual) {
+      ctx.beginPath();
+      ctx.strokeStyle = colVirtual;
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([5, 4]);
+      ctx.lineJoin = 'round';
+      buckets.forEach((_, i) => {
+        const x = xAt(i), y = yAt(valsV[i]);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Actual (EN + cache) solid line
+    if (__traChartState.showActual) {
+      ctx.beginPath();
+      ctx.strokeStyle = colActual;
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
+      buckets.forEach((_, i) => {
+        const x = xAt(i), y = yAt(valsA[i]);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    // Subtle savings gap callout pill near the right side
+    if (__traChartState.showActual && __traChartState.showVirtual && buckets.length >= 2) {
+      const ci = Math.max(0, Math.min(buckets.length - 1, Math.floor((buckets.length - 1) * 0.78)));
+      const gapUsd = valsV[ci] - valsA[ci];
+      const gapPct = valsV[ci] > 0 ? (gapUsd / valsV[ci]) * 100 : 0;
+      if (gapUsd > 0.01 && Math.abs(yAt(valsA[ci]) - yAt(valsV[ci])) >= 8) {
+        const label = '+' + '$' + gapUsd.toFixed(2) + ' (' + gapPct.toFixed(1) + '%)';
+        ctx.font = '600 10.5px "Inter", "Segoe UI", system-ui, sans-serif';
+        const tw = ctx.measureText(label).width;
+        const pw = tw + 14;
+        const ph = 20;
+        const cx = Math.min(W - padR - pw - 8, Math.max(padL + 8, xAt(ci) - pw / 2));
+        const cy = Math.min(padT + plotH - ph - 6, yAt(valsA[ci]) + 12);
+        ctx.fillStyle = colCalloutBg;
+        ctx.strokeStyle = colCalloutBorder;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(cx, cy, pw, ph, 4) : ctx.rect(cx, cy, pw, ph);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = colActual;
+        ctx.textAlign = 'center';
+        ctx.fillText(label, cx + pw / 2, cy + 13.5);
+      }
+    }
+
+    // Right-axis TradingView-style end-value tags
+    const lastIdx = buckets.length - 1;
+    const drawEndTag = (y, text, bg, fg) => {
+      const tagW = padR - 6;
+      const tagH = 18;
+      const tx = W - padR + 4;
+      const ty = Math.min(padT + plotH - tagH / 2, Math.max(padT + tagH / 2, y)) - tagH / 2;
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(tx, ty, tagW, tagH, 3) : ctx.rect(tx, ty, tagW, tagH);
+      ctx.fill();
+      ctx.fillStyle = fg;
+      ctx.font = '600 10.5px "Inter", "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(text, tx + tagW / 2, ty + 12.5);
+    };
+    const endA = valsA[lastIdx], endV = valsV[lastIdx];
+    const yA = yAt(endA), yV = yAt(endV);
+    const adjV = Math.abs(yV - yA) < 20 ? yA - 20 : yV;
+    if (__traChartState.showVirtual) drawEndTag(adjV, '$' + endV.toFixed(endV >= 10 ? 0 : 2), colVirtTagBg, colVirtTagFg);
+    if (__traChartState.showActual) drawEndTag(yA, '$' + endA.toFixed(endA >= 10 ? 0 : 2), colActual, colActTagFg);
+  } else {
+    // Interval grouped bars
+    const slotW = plotW / buckets.length;
+    const barGap = 2;
+    const both = __traChartState.showActual && __traChartState.showVirtual;
+    const barW = Math.max(2, Math.min(26, (slotW * 0.72 - (both ? barGap : 0)) / (both ? 2 : 1)));
+    buckets.forEach((_, i) => {
+      const cx = padL + (i + 0.5) * slotW;
+      if (__traChartState.showVirtual) {
+        const y = yAt(valsV[i]);
+        const h = Math.max(1, padT + plotH - y);
+        const bx = both ? cx - barW - barGap / 2 : cx - barW / 2;
+        ctx.fillStyle = 'rgba(224, 108, 117, 0.72)';
+        ctx.fillRect(bx, y, barW, h);
+      }
+      if (__traChartState.showActual) {
+        const y = yAt(valsA[i]);
+        const h = Math.max(1, padT + plotH - y);
+        const bx = both ? cx + barGap / 2 : cx - barW / 2;
+        ctx.fillStyle = '#4db88a';
+        ctx.fillRect(bx, y, barW, h);
+      }
+    });
+  }
+
+  // Hover Crosshair + Active Point Dots
+  const hIdx = __traChartState.hoverIdx;
+  if (hIdx >= 0 && hIdx < buckets.length) {
+    const hx = isCum ? xAt(hIdx) : padL + ((hIdx + 0.5) / buckets.length) * plotW;
+    ctx.beginPath();
+    ctx.strokeStyle = 'rgba(237, 237, 239, 0.25)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.moveTo(Math.round(hx) + 0.5, padT);
+    ctx.lineTo(Math.round(hx) + 0.5, padT + plotH);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (isCum) {
+      if (__traChartState.showVirtual) {
+        ctx.beginPath(); ctx.fillStyle = '#e06c75'; ctx.arc(hx, yAt(valsV[hIdx]), 4, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#111113'; ctx.lineWidth = 1.5; ctx.stroke();
+      }
+      if (__traChartState.showActual) {
+        ctx.beginPath(); ctx.fillStyle = '#4db88a'; ctx.arc(hx, yAt(valsA[hIdx]), 4, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#111113'; ctx.lineWidth = 1.5; ctx.stroke();
+      }
+    }
+  }
+
+  // Summary Footer Variance
+  const lastB = buckets[buckets.length - 1];
+  const diff = lastB.cumV - lastB.cumA;
+  const pct = lastB.cumV > 0 ? (diff / lastB.cumV) * 100 : 0;
+  const sRight = $('econ-chart-summary-right');
+  if (sRight) {
+    sRight.textContent = (diff >= 0 ? '+' : '-') + '$' + Math.abs(diff).toFixed(2) + ' (' + pct.toFixed(1) + '%) ' + L('variance', 'разница', '差异');
+    sRight.style.color = diff >= 0 ? 'var(--pos)' : 'var(--neg)';
+  }
+}
+
+function bindChartInteractions() {
+  if (__traChartState.bound) return;
+  __traChartState.bound = true;
+
+  const canvas = $('econ-chart-canvas');
+  const tip = $('econ-chart-tooltip');
+  const wrap = $('econ-chart-box');
+
+  const btnCum = $('chart-mode-cum');
+  const btnInt = $('chart-mode-int');
+  if (btnCum) btnCum.onclick = () => {
+    __traChartState.mode = 'cumulative';
+    btnCum.classList.add('active'); btnInt?.classList.remove('active');
+    drawExpenditureChart();
+  };
+  if (btnInt) btnInt.onclick = () => {
+    __traChartState.mode = 'interval';
+    btnInt.classList.add('active'); btnCum?.classList.remove('active');
+    drawExpenditureChart();
+  };
+
+  const tVirt = $('chart-toggle-virtual');
+  const tAct = $('chart-toggle-actual');
+  if (tVirt) tVirt.onclick = () => {
+    __traChartState.showVirtual = !__traChartState.showVirtual;
+    if (!__traChartState.showVirtual && !__traChartState.showActual) __traChartState.showActual = true;
+    tVirt.classList.toggle('off', !__traChartState.showVirtual);
+    tAct?.classList.toggle('off', !__traChartState.showActual);
+    drawExpenditureChart();
+  };
+  if (tAct) tAct.onclick = () => {
+    __traChartState.showActual = !__traChartState.showActual;
+    if (!__traChartState.showVirtual && !__traChartState.showActual) __traChartState.showVirtual = true;
+    tAct.classList.toggle('off', !__traChartState.showActual);
+    tVirt?.classList.toggle('off', !__traChartState.showVirtual);
+    drawExpenditureChart();
+  };
+
+  if (canvas && tip && wrap) {
+    canvas.addEventListener('mousemove', e => {
+      const buckets = __traChartState.buckets;
+      if (!buckets.length) { tip.classList.add('hidden'); return; }
+      const r = canvas.getBoundingClientRect();
+      const mx = e.clientX - r.left;
+      const plotW = Math.max(60, r.width - 80);
+      const ratio = Math.min(1, Math.max(0, (mx - 12) / plotW));
+      const idx = Math.round(ratio * (buckets.length - 1));
+      if (idx !== __traChartState.hoverIdx) {
+        __traChartState.hoverIdx = idx;
+        drawExpenditureChart();
+      }
+      const b = buckets[idx];
+      const isCum = __traChartState.mode === 'cumulative';
+      const vA = isCum ? b.cumA : b.intA;
+      const vV = isCum ? b.cumV : b.intV;
+      const saved = vV - vA;
+      const pct = vV > 0 ? (saved / vV) * 100 : 0;
+
+      tip.replaceChildren();
+      const tEl = element('div', fmtBucketTooltipTime(b.ts, __traChartState.gran, b.count), 'ct-time');
+      const r1 = element('div', '', 'ct-row');
+      r1.append(element('span', L('Without translation', 'Без перевода', '无翻译'), 'ct-label'), element('span', '$' + vV.toFixed(4), 'ct-val'));
+      const r2 = element('div', '', 'ct-row');
+      r2.append(element('span', L('Actual (EN + cache)', 'Факт (EN + кэш)', '实际 (EN + 缓存)'), 'ct-label'), element('span', '$' + vA.toFixed(4), 'ct-val'));
+      const r3 = element('div', '', 'ct-row');
+      r3.append(element('span', L('Net saved', 'Экономия', '净节省'), 'ct-label'), element('span', (saved >= 0 ? '+$' : '-$') + Math.abs(saved).toFixed(4) + ' (' + pct.toFixed(1) + '%)', 'ct-val ' + (saved >= 0 ? 'pos' : 'neg')));
+      tip.append(tEl, r1, r2, r3);
+      tip.classList.remove('hidden');
+
+      const tipW = tip.offsetWidth || 200;
+      const tx = mx + 14 + tipW > r.width - 10 ? mx - tipW - 14 : mx + 14;
+      tip.style.left = Math.max(8, tx) + 'px';
+      tip.style.top = '18px';
+    });
+
+    canvas.addEventListener('mouseleave', () => {
+      __traChartState.hoverIdx = -1;
+      tip.classList.add('hidden');
+      drawExpenditureChart();
+    });
+  }
+
+  if (typeof ResizeObserver !== 'undefined' && wrap) {
+    __traChartState.resizeObs = new ResizeObserver(() => {
+      if (wrap.offsetWidth > 0 && wrap.offsetHeight > 0) drawExpenditureChart();
+    });
+    __traChartState.resizeObs.observe(wrap);
+  }
+}
+
+function renderCumulativeChart(series = []) {
+  __traChartState.rawSeries = Array.isArray(series) ? series : [];
+  bindChartInteractions();
+  drawExpenditureChart();
 }
 
 function renderEconomics() {
@@ -1870,9 +2231,9 @@ function renderEconomics() {
     if (econ.pricingSyncedAt) {
       const syncTime = new Date(econ.pricingSyncedAt).toLocaleTimeString(uiLocale());
       $('econ-sync-status').textContent = L(
-        `✓ OpenAI prices synced (${syncTime} · 4h auto)`,
-        `✓ Тарифы OpenAI обновлены (${syncTime} · авто 4ч)`,
-        `✓ OpenAI 价格已同步 (${syncTime} · 每 4 小时自动)`
+        `OpenAI prices synced (${syncTime} · 4h auto)`,
+        `Тарифы OpenAI обновлены (${syncTime} · авто 4ч)`,
+        `OpenAI 价格已同步 (${syncTime} · 每 4 小时自动)`
       );
     } else {
       $('econ-sync-status').textContent = L('OpenAI Pricing (4h auto-sync)', 'Тарифы OpenAI (авто-обновление 4ч)', 'OpenAI 价格 (每 4 小时自动同步)');
@@ -1882,18 +2243,22 @@ function renderEconomics() {
     $('econ-auto-detect-model').checked = econ.autoDetectModel !== false;
   }
 
-  // Hero KPI Cards (for active period)
+  // Hero KPI Cards (for active period) — 2-decimal display, full precision on hover
   const savedUsdVal = kpi.netSavedUsd || 0;
-  $('econ-kpi-saved-usd').textContent = formatSignedUsd(savedUsdVal, 4);
+  $('econ-kpi-saved-usd').textContent = formatSignedUsd(savedUsdVal, 2);
+  $('econ-kpi-saved-usd').title = formatSignedUsd(savedUsdVal, 6);
   const pctSign = (kpi.netSavingsPercent || 0) >= 0 ? '+' : '';
   $('econ-kpi-saved-pct').textContent = `${pctSign}${(kpi.netSavingsPercent || 0).toFixed(1)}%`;
   $('econ-kpi-saved-pct').className = 'route-pill ' + (savedUsdVal >= 0 ? 'omni' : 'base');
   $('econ-kpi-saved-sub').textContent =
-    `${L('Without translator:', 'Без переводчика:', '无翻译器:')} ${formatUsd(kpi.virtualTotalUsd, 4)} → ${L('With translator:', 'С переводчиком:', '启用翻译器:')} ${formatUsd(kpi.totalSpentUsd, 4)}`;
+    `${L('Without translator:', 'Без переводчика:', '无翻译器:')} ${formatUsd(kpi.virtualTotalUsd, 2)} → ${L('With translator:', 'С переводчиком:', '启用翻译器:')} ${formatUsd(kpi.totalSpentUsd, 2)}`;
+  $('econ-kpi-saved-sub').title =
+    `${formatUsd(kpi.virtualTotalUsd, 6)} → ${formatUsd(kpi.totalSpentUsd, 6)}`;
   if ($('econ-kpi-nocache-benefit')) {
     const ncSaved = kpi.savedNoCacheUsd || 0;
     $('econ-kpi-nocache-benefit').textContent =
-      `${L('Translator benefit without cache:', 'Выгода переводчика без учёта кэша:', '不含缓存的纯翻译收益:')} ${formatSignedUsd(ncSaved, 4)}`;
+      `${L('Translator benefit without cache:', 'Выгода переводчика без учёта кэша:', '不含缓存的纯翻译收益:')} ${formatSignedUsd(ncSaved, 2)}`;
+    $('econ-kpi-nocache-benefit').title = formatSignedUsd(ncSaved, 6);
   }
 
   const savedTokVal = kpi.tokensSavedTotal || 0;
@@ -1908,17 +2273,22 @@ function renderEconomics() {
   $('econ-kpi-saved-tokens-sub').textContent =
     `${L('Saved: In', 'Сэкономлено: Вход', '已节省：输入')} +${(kpi.inputSavedTokens || 0).toLocaleString(uiLocale())} · ${L('Out', 'Выход', '输出')} +${(kpi.outputSavedTokens || 0).toLocaleString(uiLocale())}`;
 
-  $('econ-kpi-spent').textContent = formatUsd(kpi.totalSpentUsd, 4);
-  $('econ-kpi-virtual').textContent = `${L('Without plugin:', 'Без плагина:', '无插件:')} ${formatUsd(kpi.virtualTotalUsd, 4)}`;
+  $('econ-kpi-spent').textContent = formatUsd(kpi.totalSpentUsd, 2);
+  $('econ-kpi-spent').title = formatUsd(kpi.totalSpentUsd, 6);
+  $('econ-kpi-virtual').textContent = `${L('Without plugin:', 'Без плагина:', '无插件:')} ${formatUsd(kpi.virtualTotalUsd, 2)}`;
+  $('econ-kpi-virtual').title = formatUsd(kpi.virtualTotalUsd, 6);
   $('econ-kpi-spent-sub').textContent =
-    `${L('Model:', 'Модель:', '模型:')} ${formatUsd(kpi.modelSpentUsd, 4)} + ${L('Translator:', 'Переводчик:', '翻译器:')} ${formatUsd(kpi.translatorSpentUsd, 4)}`;
+    `${L('Model:', 'Модель:', '模型:')} ${formatUsd(kpi.modelSpentUsd, 2)} + ${L('Translator:', 'Переводчик:', '翻译器:')} ${formatUsd(kpi.translatorSpentUsd, 2)}`;
+  $('econ-kpi-spent-sub').title =
+    `Model: ${formatUsd(kpi.modelSpentUsd, 6)} + Translator: ${formatUsd(kpi.translatorSpentUsd, 6)}`;
   if ($('econ-kpi-raw-baseline-sub')) {
     $('econ-kpi-raw-baseline-sub').textContent =
-      `${L('No trans & no cache:', 'Без перевода и кэша:', '无翻译无缓存:')} ${formatUsd(kpi.virtualNoCacheTotalUsd, 4)} (${L('total saved', 'общая выгода', '综合节省')} +${formatUsd(kpi.savedVsRawNoCacheUsd, 4)})`;
+      `${L('No trans & no cache:', 'Без перевода и кэша:', '无翻译无缓存:')} ${formatUsd(kpi.virtualNoCacheTotalUsd, 2)} (${L('total saved', 'общая выгода', '综合节省')} +${formatUsd(kpi.savedVsRawNoCacheUsd, 2)})`;
   }
 
   $('econ-kpi-cache-rate').textContent = `${(kpi.cacheHitRatePercent || 0).toFixed(1)}%`;
-  $('econ-kpi-cache-usd').textContent = `${L('Cache saved:', 'Экономия на кэше:', '缓存节省：')} +${formatUsd(kpi.cacheSavedUsd, 4)}`;
+  $('econ-kpi-cache-usd').textContent = `${L('Cache saved:', 'Экономия на кэше:', '缓存节省：')} +${formatUsd(kpi.cacheSavedUsd, 2)}`;
+  $('econ-kpi-cache-usd').title = `+${formatUsd(kpi.cacheSavedUsd, 6)}`;
   $('econ-kpi-cache-sub').textContent =
     `${L('Cached:', 'Из кэша:', '缓存命中:')} ${(kpi.totalInCached || 0).toLocaleString(uiLocale())} / ${(kpi.totalActualIn || 0).toLocaleString(uiLocale())} ${L('input tokens', 'входных токенов', '输入词元')}`;
   if ($('econ-kpi-cache-nat-sub')) {
@@ -1942,11 +2312,18 @@ function renderEconomics() {
   const transTok = Number(kpi.totalTranslatorTokens || 0);
   const totalAllTok = Number(kpi.totalActualTokens ?? inUncTok + inCacheWriteTok + inCachedTok + outTok) + transTok;
 
+  const fmtCompactTok = n => {
+    const v = Math.abs(Number(n) || 0);
+    if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(v >= 10_000_000 ? 1 : 2)}M`;
+    if (v >= 1_000) return `${(v / 1_000).toFixed(v >= 100_000 ? 0 : 1)}K`;
+    return `${Math.round(v)}`;
+  };
   if ($('econ-spend-avg-pill')) {
     const avgUsd = Number(kpi.avgCostPerTurnUsd ?? (kpi.turnsCount > 0 ? (kpi.totalSpentUsd || 0) / kpi.turnsCount : 0));
     const avgTok = Number(kpi.avgTokensPerTurn ?? (kpi.turnsCount > 0 ? Math.round((kpi.totalActualTokens || 0) / kpi.turnsCount) : 0));
     $('econ-spend-avg-pill').textContent =
-      `${L('Avg / turn:', 'Среднее / шаг:', '平均 / 轮:')} ${formatUsd(avgUsd, 4)} · ${avgTok.toLocaleString(uiLocale())} ${tokUnit}`;
+      `${L('Avg / turn:', 'Среднее / шаг:', '平均 / 轮:')} ${formatUsd(avgUsd, 2)} · ${fmtCompactTok(avgTok)} ${tokUnit}`;
+    $('econ-spend-avg-pill').title = `${formatUsd(avgUsd, 6)} · ${avgTok.toLocaleString(uiLocale())} ${tokUnit}`;
   }
   const hasSpend = uncachedCostUsd + cachedCostUsd + writeCostUsd + outCostUsd + transCostUsd > 0;
   if ($('econ-spend-seg-uncached')) $('econ-spend-seg-uncached').style.width = `${hasSpend ? (uncachedCostUsd / totalCostForBar) * 100 : 0}%`;
@@ -1955,23 +2332,20 @@ function renderEconomics() {
   if ($('econ-spend-seg-output')) $('econ-spend-seg-output').style.width = `${hasSpend ? (outCostUsd / totalCostForBar) * 100 : 0}%`;
   if ($('econ-spend-seg-translator')) $('econ-spend-seg-translator').style.width = `${hasSpend ? (transCostUsd / totalCostForBar) * 100 : 0}%`;
 
-  if ($('econ-spend-uncached-val')) {
-    $('econ-spend-uncached-val').textContent = `${inUncTok.toLocaleString(uiLocale())} ${tokUnit} · ${formatUsd(uncachedCostUsd, 4)} (${hasSpend ? pctShare(uncachedCostUsd) : '0.0'}%)`;
-  }
-  if ($('econ-spend-cached-val')) {
-    $('econ-spend-cached-val').textContent = `${inCachedTok.toLocaleString(uiLocale())} ${tokUnit} · ${formatUsd(cachedCostUsd, 4)} (${hasSpend ? pctShare(cachedCostUsd) : '0.0'}%)`;
-  }
-  if ($('econ-spend-write-val')) {
-    $('econ-spend-write-val').textContent = `${inCacheWriteTok.toLocaleString(uiLocale())} ${tokUnit} · ${formatUsd(writeCostUsd, 4)} (${hasSpend ? pctShare(writeCostUsd) : '0.0'}%)`;
-  }
-  if ($('econ-spend-output-val')) {
-    $('econ-spend-output-val').textContent = `${outTok.toLocaleString(uiLocale())} ${tokUnit} · ${formatUsd(outCostUsd, 4)} (${hasSpend ? pctShare(outCostUsd) : '0.0'}%)`;
-  }
-  if ($('econ-spend-translator-val')) {
-    $('econ-spend-translator-val').textContent = `${transTok.toLocaleString(uiLocale())} ${tokUnit} · ${formatUsd(transCostUsd, 4)} (${hasSpend ? pctShare(transCostUsd) : '0.0'}%)`;
-  }
+  const setSpendRow = (id, tok, usd) => {
+    const el = $(id);
+    if (!el) return;
+    const pct = hasSpend ? pctShare(usd) : '0.0';
+    el.textContent = `${formatUsd(usd, 2)} · ${fmtCompactTok(tok)} · ${pct}%`;
+    el.title = `${tok.toLocaleString(uiLocale())} ${tokUnit} · ${formatUsd(usd, 6)} (${pct}%)`;
+  };
+  setSpendRow('econ-spend-uncached-val', inUncTok, uncachedCostUsd);
+  setSpendRow('econ-spend-cached-val', inCachedTok, cachedCostUsd);
+  setSpendRow('econ-spend-write-val', inCacheWriteTok, writeCostUsd);
+  setSpendRow('econ-spend-output-val', outTok, outCostUsd);
+  setSpendRow('econ-spend-translator-val', transTok, transCostUsd);
   if ($('econ-spend-total-val')) {
-    $('econ-spend-total-val').textContent = `${totalAllTok.toLocaleString(uiLocale())} ${tokUnit} · ${formatUsd(kpi.totalSpentUsd, 4)} (${kpi.turnsCount || 0} ${L('turns', 'шаг.', '轮')})`;
+    $('econ-spend-total-val').textContent = `${fmtCompactTok(totalAllTok)} ${tokUnit} · ${formatUsd(kpi.totalSpentUsd, 2)}`;
   }
 
   // Populate active Period Card
@@ -2001,139 +2375,117 @@ function renderEconomics() {
     }
   }
 
-  // Populate Single Unified Model Unit-Economics Table
+  // Populate Compact Sortable & Expandable Cost-by-Model Table
+  window.__traModelSort ||= { key: 'costActualUsd', dir: 'desc' };
+  window.__traModelExpanded ||= new Set();
   const byModelTbody = $('econ-by-model-tbody');
   const byModelTfoot = $('econ-by-model-tfoot');
+  const byModelTable = $('econ-by-model-table');
+
+  if (byModelTable && !byModelTable.__sortBound) {
+    byModelTable.__sortBound = true;
+    for (const th of byModelTable.querySelectorAll('th.sortable')) {
+      th.addEventListener('click', () => {
+        const key = th.dataset.sort;
+        if (window.__traModelSort.key === key) {
+          window.__traModelSort.dir = window.__traModelSort.dir === 'desc' ? 'asc' : 'desc';
+        } else {
+          window.__traModelSort.key = key;
+          window.__traModelSort.dir = key === 'model' ? 'asc' : 'desc';
+        }
+        for (const h of byModelTable.querySelectorAll('th.sortable')) {
+          h.classList.toggle('sort-active', h === th);
+        }
+        renderEconomics();
+      });
+    }
+  }
+
   if (byModelTbody) {
     byModelTbody.replaceChildren();
     if (byModelTfoot) byModelTfoot.replaceChildren();
-    const modelRows = activePeriodObj.byModel || [];
-    if (!modelRows.length) {
+    const rawRows = [...(activePeriodObj.byModel || [])];
+    const sk = window.__traModelSort.key;
+    const sd = window.__traModelSort.dir === 'asc' ? 1 : -1;
+    rawRows.sort((a, b) => {
+      if (sk === 'model') return String(a.model || '').localeCompare(String(b.model || '')) * sd;
+      return ((Number(a[sk]) || 0) - (Number(b[sk]) || 0)) * sd;
+    });
+
+    if (!rawRows.length) {
       const row = element('tr');
       const td = element('td', tr('econ.table.empty'), 'empty');
-      td.colSpan = 9;
+      td.colSpan = 6;
       row.append(td);
       byModelTbody.append(row);
     } else {
-      for (const m of modelRows) {
-        const tr = element('tr');
-        const isCurrentCodex = m.model === econ.activeCodexModel;
-
-        // 1. Model & Tariff
-        const tdModel = element('td');
+      for (const m of rawRows) {
+        const isExp = window.__traModelExpanded.has(m.model);
+        const mainRow = element('tr', '', 'model-main-row' + (isExp ? ' expanded' : ''));
         const pr = m.pricing || {};
-        tdModel.append(
-          element('strong', m.model + (isCurrentCodex ? ' ★' : '')),
-          element(
-            'span',
-            `${L('Input', 'Вход', '输入')} $${Number(pr.priceInPerMillion ?? 0).toFixed(2)} · ${L('Cache', 'Кэш', '缓存')} $${Number(pr.priceCachedPerMillion ?? 0).toFixed(3)} (-${Number(pr.cacheDiscountPercent ?? 90).toFixed(0)}%) · ${L('Output', 'Выход', '输出')} $${Number(pr.priceOutPerMillion ?? 0).toFixed(2)}`,
-            'model-meta'
-          )
-        );
 
-        // 2. Turns
-        const tdTurns = element('td', String(m.turnsCount || 0));
+        const tdModel = element('td');
+        const chev = element('span', '▸', 'expand-chevron');
+        const nameEl = element('strong', m.model);
+        tdModel.append(chev, nameEl);
 
-        // 3. Actual Tokens Spent
-        const tdActTok = element('td');
-        tdActTok.append(
-          element('strong', `${(m.totalActualTokens || 0).toLocaleString(uiLocale())} ${tokUnit}`),
-          element(
-            'span',
-            `${L('New:', 'Нов:', '新:')} ${(m.inUncached || 0).toLocaleString(uiLocale())} · ${L('Cache:', 'Кэш:', '缓存:')} ${(m.inCached || 0).toLocaleString(uiLocale())} · ${L('Out:', 'Выход:', '输出：')} ${(m.outEn || 0).toLocaleString(uiLocale())}`,
-            'model-meta'
-          )
-        );
+        const tdTurns = element('td', String(m.turnsCount || 0), 'num-col');
+        const tdCost = element('td', formatUsd(m.costActualUsd, 2), 'num-col');
+        tdCost.title = formatUsd(m.costActualUsd, 6);
 
-        // 4. Actual Money Spent ($)
-        const tdActUsd = element('td');
-        tdActUsd.append(
-          element('strong', formatUsd(m.costActualUsd, 4)),
-          element('span', `${L('no cache:', 'без кэша:', '无缓存:')} ${formatUsd(m.costActualNoCacheUsd, 4)}`, 'model-meta')
-        );
+        const tdCache = element('td', (m.cacheHitRatePercent || 0).toFixed(1) + '%', 'num-col econ-pos');
+        tdCache.title = L('Cache saved: ', 'Экономия на кэше: ', '缓存节省: ') + '+' + formatUsd(m.cacheSavedUsd, 4);
 
-        // 5. Cache Dynamics
-        const tdCache = element('td');
-        tdCache.append(
-          element('strong', `${(m.cacheHitRatePercent || 0).toFixed(1)}% ${L('hit', 'попаданий', '命中率')}`, 'econ-pos'),
-          element('span', `${L('Cache saved:', 'Экономия на кэше:', '缓存节省：')} +${formatUsd(m.cacheSavedUsd, 4)}`, 'model-meta')
-        );
-
-        // 6. Without Translator (Virtual Native)
-        const tdVirt = element('td');
-        tdVirt.append(
-          element('strong', `${(m.totalVirtualTokens || 0).toLocaleString(uiLocale())} ${tokUnit}`),
-          element(
-            'span',
-            `${L('cached:', 'с кэшем:', '含缓存:')} ${formatUsd(m.costVirtualUsd, 4)} · ${L('no cache:', 'без кэша:', '无缓存:')} ${formatUsd(m.costVirtualNoCacheUsd, 4)}`,
-            'model-meta'
-          )
-        );
-
-        // 7. Tokens Saved by Translator
-        const tdSavedTok = element('td');
         const sTok = m.savedTokens || 0;
-        tdSavedTok.append(
-          element('strong', `${sTok >= 0 ? '+' : ''}${sTok.toLocaleString(uiLocale())} ${tokUnit}`, sTok >= 0 ? 'econ-pos' : 'econ-neg'),
-          element(
-            'span',
-            `${L('ratio', 'сжатие', '压缩比')} ${Number(m.avgKRatio || 1).toFixed(2)}× (${L('In', 'Вход', '输入')} +${(m.inputSavedTokens || 0).toLocaleString(uiLocale())} / ${L('Out', 'Выход', '输出')} +${(m.outputSavedTokens || 0).toLocaleString(uiLocale())})`,
-            'model-meta'
-          )
-        );
+        const tdSavedTok = element('td', (sTok >= 0 ? '+' : '') + sTok.toLocaleString(uiLocale()), 'num-col ' + (sTok >= 0 ? 'econ-pos' : 'econ-neg'));
 
-        // 8. Real Translator Benefit ($ and %)
-        const tdSavedUsd = element('td');
         const sUsd = m.savedUsd || 0;
-        tdSavedUsd.append(
-          element(
-            'strong',
-            `${formatSignedUsd(sUsd, 4)} (${m.savingsPercent >= 0 ? '+' : ''}${(m.savingsPercent || 0).toFixed(1)}%)`,
-            sUsd >= 0 ? 'econ-pos' : 'econ-neg'
-          ),
-          element('span', `${L('without cache:', 'без учёта кэша:', '不含缓存:')} ${formatSignedUsd(m.savedNoCacheUsd, 4)}`, 'model-meta')
-        );
+        const tdBenefit = element('td', formatSignedUsd(sUsd, 2) + ' (' + ((m.savingsPercent || 0)).toFixed(1) + '%)', 'num-col ' + (sUsd >= 0 ? 'econ-pos' : 'econ-neg'));
+        tdBenefit.title = formatSignedUsd(sUsd, 6);
 
-        // 9. Combined Benefit (Translator + Cache vs Raw Baseline)
-        const tdTotalBen = element('td');
-        const totBen = m.totalSavedVsRawNoCacheUsd || 0;
-        tdTotalBen.append(
-          element(
-            'strong',
-            `${formatSignedUsd(totBen, 4)} (${(m.totalSavingsVsRawPercent || 0) >= 0 ? '+' : ''}${(m.totalSavingsVsRawPercent || 0).toFixed(1)}%)`,
-            'econ-pos'
-          ),
-          element('span', `${L('vs baseline', 'от базы', '对比基准')} ${formatUsd(m.costVirtualNoCacheUsd, 4)}`, 'model-meta')
-        );
+        mainRow.append(tdModel, tdTurns, tdCost, tdCache, tdSavedTok, tdBenefit);
+        mainRow.addEventListener('click', () => {
+          if (window.__traModelExpanded.has(m.model)) window.__traModelExpanded.delete(m.model);
+          else window.__traModelExpanded.add(m.model);
+          renderEconomics();
+        });
+        byModelTbody.append(mainRow);
 
-        tr.append(tdModel, tdTurns, tdActTok, tdActUsd, tdCache, tdVirt, tdSavedTok, tdSavedUsd, tdTotalBen);
-        byModelTbody.append(tr);
+        if (isExp) {
+          const detRow = element('tr', '', 'model-detail-row');
+          const detTd = element('td');
+          detTd.colSpan = 6;
+          const grid = element('div', '', 'model-detail-grid');
+          const kv = (k, v) => {
+            const d = element('div', '', 'md-kv');
+            d.append(element('span', k), element('strong', v));
+            return d;
+          };
+          grid.append(
+            kv(L('Base Rate ($/1M)', 'Базовый тариф ($/1M)', '基础费率 ($/1M)'), 'In $' + Number(pr.priceInPerMillion ?? 0).toFixed(2) + ' · Cache $' + Number(pr.priceCachedPerMillion ?? 0).toFixed(3) + ' · Out $' + Number(pr.priceOutPerMillion ?? 0).toFixed(2)),
+            kv(L('Tokens (New / Cache / Out)', 'Токены (Нов / Кэш / Выход)', '词元 (新 / 缓存 / 输出)'), (m.inUncached || 0).toLocaleString(uiLocale()) + ' / ' + (m.inCached || 0).toLocaleString(uiLocale()) + ' / ' + (m.outEn || 0).toLocaleString(uiLocale())),
+            kv(L('Exact Actual Cost', 'Точная стоимость', '精确实际成本'), formatUsd(m.costActualUsd, 6)),
+            kv(L('Without Translator (cached)', 'Без переводчика (с кэшем)', '无翻译 (含缓存)'), formatUsd(m.costVirtualUsd, 6)),
+            kv(L('Cache Saved', 'Экономия на кэше', '缓存节省'), '+' + formatUsd(m.cacheSavedUsd, 6)),
+            kv(L('Benefit (No Cache)', 'Выгода без кэша', '无缓存收益'), formatSignedUsd(m.savedNoCacheUsd, 6)),
+            kv(L('Raw Baseline (No Trans/Cache)', 'База без перевода и кэша', '无翻译无缓存基准'), formatUsd(m.costVirtualNoCacheUsd, 6)),
+            kv(L('Total Benefit (Trans + Cache)', 'Общая выгода (Перевод + Кэш)', '总收益 (翻译 + 缓存)'), formatSignedUsd(m.totalSavedVsRawNoCacheUsd, 4) + ' (' + (m.totalSavingsVsRawPercent || 0).toFixed(1) + '%)')
+          );
+          detTd.append(grid);
+          detRow.append(detTd);
+          byModelTbody.append(detRow);
+        }
       }
 
       if (byModelTfoot) {
         const ftr = element('tr');
-        const avgK = actualTokTotal > 0 ? (virtualTokTotal / actualTokTotal).toFixed(2) : '1.00';
         ftr.append(
-          element('td', `${L('TOTAL', 'ИТОГО', '总计')} (${periodLabels[selectedEconPeriod] || activePeriodObj.label} · ${L('models:', 'моделей:', '模型数:')} ${modelRows.length})`),
-          element('td', String(kpi.turnsCount || 0)),
-          element(
-            'td',
-            `${actualTokTotal.toLocaleString(uiLocale())} ${tokUnit} (${L('New:', 'Нов:', '新:')} ${(kpi.totalInUncached || 0).toLocaleString(uiLocale())} / ${L('Cache:', 'Кэш:', '缓存:')} ${(kpi.totalInCached || 0).toLocaleString(uiLocale())} / ${L('Out:', 'Выход:', '输出：')} ${(kpi.totalOutEn || 0).toLocaleString(uiLocale())})`
-          ),
-          element('td', `${formatUsd(kpi.totalSpentUsd, 4)} (${L('no cache:', 'без кэша:', '无缓存:')} ${formatUsd(kpi.actualNoCacheTotalUsd, 4)})`),
-          element('td', `${(kpi.cacheHitRatePercent || 0).toFixed(1)}% · +${formatUsd(kpi.cacheSavedUsd, 4)}`, 'econ-pos'),
-          element('td', `${virtualTokTotal.toLocaleString(uiLocale())} ${tokUnit} · ${formatUsd(kpi.virtualTotalUsd, 4)}`),
-          element('td', `+${(kpi.tokensSavedTotal || 0).toLocaleString(uiLocale())} ${tokUnit} (${avgK}×)`, 'econ-pos'),
-          element(
-            'td',
-            `${formatSignedUsd(kpi.netSavedUsd, 4)} (${(kpi.netSavingsPercent || 0) >= 0 ? '+' : ''}${(kpi.netSavingsPercent || 0).toFixed(1)}%)`,
-            'econ-pos'
-          ),
-          element(
-            'td',
-            `${formatSignedUsd(kpi.savedVsRawNoCacheUsd, 4)} (${(kpi.savedVsRawNoCachePercent || 0) >= 0 ? '+' : ''}${(kpi.savedVsRawNoCachePercent || 0).toFixed(1)}%)`,
-            'econ-pos'
-          )
+          element('td', L('Total', 'Итого', '总计') + ' (' + rawRows.length + ')'),
+          element('td', String(kpi.turnsCount || 0), 'num-col'),
+          element('td', formatUsd(kpi.totalSpentUsd, 2), 'num-col'),
+          element('td', (kpi.cacheHitRatePercent || 0).toFixed(1) + '%', 'num-col econ-pos'),
+          element('td', '+' + (kpi.tokensSavedTotal || 0).toLocaleString(uiLocale()), 'num-col econ-pos'),
+          element('td', formatSignedUsd(kpi.netSavedUsd, 2) + ' (' + (kpi.netSavingsPercent || 0).toFixed(1) + '%)', 'num-col econ-pos')
         );
         byModelTfoot.append(ftr);
       }
@@ -2172,31 +2524,46 @@ function renderEconomics() {
   if ($('b1-in-tokens')) {
     $('b1-in-tokens').textContent = `${(b1.inputTokens || 0).toLocaleString(uiLocale())} ${tokUnit} (${formatUsd(b1.inputCostUsd, 4)})`;
     $('b1-out-tokens').textContent = `${(b1.outputTokens || 0).toLocaleString(uiLocale())} ${tokUnit} (${formatUsd(b1.outputCostUsd, 4)})`;
-    $('b1-total-usd').textContent = formatUsd(b1.totalCostUsd, 4);
+    $('b1-total-usd').textContent = formatUsd(b1.totalCostUsd, 2);
+    $('b1-total-usd').title = formatUsd(b1.totalCostUsd, 6);
   }
   if ($('b2-uncached-tokens')) {
     $('b2-uncached-tokens').textContent = `${(b2.uncachedInputTokens || 0).toLocaleString(uiLocale())} ${tokUnit} (${formatUsd(b2.uncachedInputCostUsd, 4)})`;
     $('b2-cached-tokens').textContent = `${(b2.cachedInputTokens || 0).toLocaleString(uiLocale())} ${tokUnit} (${formatUsd(b2.cachedInputCostUsd, 4)})`;
     $('b2-out-tokens').textContent = `${(b2.outputTokens || 0).toLocaleString(uiLocale())} ${tokUnit} (${formatUsd(b2.outputCostUsd, 4)})`;
-    $('b2-cache-saved').textContent = `-$${Math.abs(Number(b2.cacheSavedUsd) || 0).toFixed(4)}`;
-    $('b2-total-usd').textContent = formatUsd(b2.totalCostUsd, 4);
+    $('b2-cache-saved').textContent = `-$${Math.abs(Number(b2.cacheSavedUsd) || 0).toFixed(2)}`;
+    $('b2-cache-saved').title = `-$${Math.abs(Number(b2.cacheSavedUsd) || 0).toFixed(6)}`;
+    $('b2-total-usd').textContent = formatUsd(b2.totalCostUsd, 2);
+    $('b2-total-usd').title = formatUsd(b2.totalCostUsd, 6);
   }
   if ($('b3-in-tokens')) {
     $('b3-in-tokens').textContent = `${(b3.inputTokens || 0).toLocaleString(uiLocale())} ${tokUnit} (${formatUsd(b3.inputCostUsd, 4)})`;
     $('b3-out-tokens').textContent = `${(b3.outputTokens || 0).toLocaleString(uiLocale())} ${tokUnit} (${formatUsd(b3.outputCostUsd, 4)})`;
     $('b3-trans-usd').textContent = formatUsd(b3.translatorCostUsd, 4);
     const s3 = b3.savedVsNativeNoCacheUsd || 0;
-    $('b3-saved-vs-b1').textContent = `${formatSignedUsd(s3, 4)} (${(b3.savedVsNativeNoCachePercent || 0).toFixed(1)}%)`;
-    $('b3-total-usd').textContent = formatUsd(b3.totalCostUsd, 4);
+    $('b3-saved-vs-b1').textContent = `${formatSignedUsd(s3, 2)} (${(b3.savedVsNativeNoCachePercent || 0).toFixed(1)}%)`;
+    $('b3-saved-vs-b1').title = formatSignedUsd(s3, 6);
+    $('b3-total-usd').textContent = formatUsd(b3.totalCostUsd, 2);
+    $('b3-total-usd').title = formatUsd(b3.totalCostUsd, 6);
   }
   if ($('b4-uncached-tokens')) {
     $('b4-uncached-tokens').textContent = `${(b4.uncachedInputTokens || 0).toLocaleString(uiLocale())} ${tokUnit} (${formatUsd(b4.uncachedInputCostUsd, 4)})`;
     $('b4-cached-tokens').textContent = `${(b4.cachedInputTokens || 0).toLocaleString(uiLocale())} ${tokUnit} (${formatUsd(b4.cachedInputCostUsd, 4)})`;
     $('b4-out-tokens').textContent = `${(b4.outputTokens || 0).toLocaleString(uiLocale())} ${tokUnit} (${formatUsd(b4.outputCostUsd, 4)})`;
-    $('b4-cache-saved').textContent = `-$${Math.abs(Number(b4.cacheSavedUsd) || 0).toFixed(4)}`;
-    $('b4-trans-usd').textContent = formatUsd(b4.translatorCostUsd, 4);
-    $('b4-total-usd').textContent = formatUsd(b4.totalCostUsd, 4);
+    $('b4-cache-saved').textContent = `-$${Math.abs(Number(b4.cacheSavedUsd) || 0).toFixed(2)}`;
+    $('b4-trans-usd').textContent = formatUsd(b4.translatorCostUsd, 2);
+    $('b4-total-usd').textContent = formatUsd(b4.totalCostUsd, 2);
+    $('b4-total-usd').title = formatUsd(b4.totalCostUsd, 6);
   }
+  const scSplit = (window.__traScScale || 'split') !== 'global';
+  const maxNoCache = Math.max(0.0001, Number(b1.totalCostUsd || 0), Number(b3.totalCostUsd || 0));
+  const maxWithCache = Math.max(0.0001, Number(b2.totalCostUsd || 0), Number(b4.totalCostUsd || 0));
+  const scMaxAll = Math.max(maxNoCache, maxWithCache);
+  const wFor = (val, pairMax) => `${Math.max(2, (Number(val || 0) / (scSplit ? pairMax : scMaxAll)) * 100).toFixed(1)}%`;
+  if ($('sc-bar-b1')) $('sc-bar-b1').style.width = wFor(b1.totalCostUsd, maxNoCache);
+  if ($('sc-bar-b3')) $('sc-bar-b3').style.width = wFor(b3.totalCostUsd, maxNoCache);
+  if ($('sc-bar-b2')) $('sc-bar-b2').style.width = wFor(b2.totalCostUsd, maxWithCache);
+  if ($('sc-bar-b4')) $('sc-bar-b4').style.width = wFor(b4.totalCostUsd, maxWithCache);
 
   // Populate Block 5: Consolidated Final Summary Table
   const cs = blocks.consolidatedSummary || {};
@@ -2242,10 +2609,11 @@ function renderEconomics() {
       (csEn.translatorCostUsd || 0) > 0 ? `+${formatUsd(csEn.translatorCostUsd, 4)}` : `$0.0000 (${L('free', 'бесплатно', '免费')})`;
 
     $('sum-nat-final-usd').textContent = formatUsd(csNat.finalTotalCostUsd, 4);
-    $('sum-en-final-usd').textContent = formatUsd(csEn.finalTotalCostUsd, 4);
+    $('sum-en-final-usd').textContent = formatUsd(csEn.finalTotalCostUsd, 2);
     const netUsd = csDelta.netSavedWithCacheUsd || 0;
     $('sum-diff-final-usd').textContent =
-      `${L('NET BENEFIT:', 'ЧИСТАЯ ВЫГОДА:', '净收益:')} ${formatSignedUsd(netUsd, 4)} (${(csDelta.netSavedWithCachePercent || 0).toFixed(1)}%)`;
+      `${L('Net:', 'Выгода:', '净收益:')} ${formatSignedUsd(netUsd, 2)} (${(csDelta.netSavedWithCachePercent || 0).toFixed(1)}%)`;
+    $('sum-diff-final-usd').title = formatSignedUsd(netUsd, 6);
 
     $('sum-raw-baseline').textContent = `${formatUsd(csNat.costNoCacheUsd, 4)} (${L('without trans & cache', 'без перевода и без кэша', '无翻译无缓存')})`;
     $('sum-raw-actual').textContent = `${formatUsd(csEn.finalTotalCostUsd, 4)} (${L('with trans & cache', 'с переводом и с кэшем', '含翻译与缓存')})`;
@@ -2266,7 +2634,7 @@ function renderEconomics() {
       const isCurrentCodex = m.id === econ.activeCodexModel;
       const disc = Number(m.cacheDiscountPercent ?? 90).toFixed(0);
       const label =
-        `${m.id}${isCurrentCodex ? ` ★ [${L('Active', 'Активна', '当前使用')}]` : ''} — ${L('Input', 'Вход', '输入')} $${Number(m.priceInPerMillion).toFixed(2)} / ${L('Cache', 'Кэш', '缓存')} $${Number(m.priceCachedPerMillion).toFixed(3)} (-${disc}%) / ${L('Output', 'Выход', '输出')} $${Number(m.priceOutPerMillion).toFixed(2)}`;
+        `${m.id}${isCurrentCodex ? ` [${L('Active', 'Активна', '当前使用')}]` : ''} — ${L('Input', 'Вход', '输入')} $${Number(m.priceInPerMillion).toFixed(2)} / ${L('Cache', 'Кэш', '缓存')} $${Number(m.priceCachedPerMillion).toFixed(3)} (-${disc}%) / ${L('Output', 'Выход', '输出')} $${Number(m.priceOutPerMillion).toFixed(2)}`;
       const opt = element('option', label);
       opt.value = m.id;
       sel.append(opt);
@@ -2321,7 +2689,7 @@ function renderEconomics() {
       const tdId = element('td');
       tdId.append(
         element('strong', m.id),
-        isCurrentCodex ? element('span', ` ★ ${L('Active', 'Активна', '当前')}`, 'econ-pos') : element('span', '')
+        isCurrentCodex ? element('span', ` ${L('Active', 'Активна', '当前')}`, 'econ-pos') : element('span', '')
       );
       const ctxStr = m.contextWindow ? formatContext(m.contextWindow) : '';
       const tdDesc = element('td', [m.name !== m.id ? localizeMessage(m.name) : '', m.description ? localizeMessage(m.description) : '', ctxStr].filter(Boolean).join(' · ') || L('AI model', 'Модель ИИ', 'AI 模型'));
@@ -2415,7 +2783,7 @@ function renderConnections() {
   list.replaceChildren();
   for (const c of state.connections) {
     const b = element('button', null, 'item' + (c.id === connectionId ? ' selected' : ''));
-    const label = localizeMessage(c.name || c.id) + (c.id === state.selectedId ? ' ★' : '');
+    const label = localizeMessage(c.name || c.id) + (c.id === state.selectedId ? ' ' : '');
     b.append(element('strong', label), element('small', `${kindLabel(c.kind)} · ${c.baseUrl || L('URL not set', 'URL не задан', '未设置 URL')}`));
     b.onclick = async () => {
       await flush();
@@ -2544,8 +2912,8 @@ function renderRecommendationBox() {
   const head = element('div', null, 'recommend-head');
   head.append(
     element('strong', recommendingModels
-      ? L('⏳ Testing top models (price/quality + live latency probe)…', '⏳ Тестирую лучшие модели (цена/качество + живой замер скорости)…', '⏳ 正在实测候选模型（性价比 + 实时延迟）…')
-      : L(`🏆 Recommended Models (tested: ${rec.testedCount})`, `🏆 Подбор лучшей модели (протестировано: ${rec.testedCount})`, `🏆 推荐模型（已实测: ${rec.testedCount}）`)
+      ? L('Testing top models (price/quality + live latency probe)…', 'Тестирую лучшие модели (цена/качество + живой замер скорости)…', '正在实测候选模型（性价比 + 实时延迟）…')
+      : L(`Recommended Models (tested: ${rec.testedCount})`, `Подбор лучшей модели (протестировано: ${rec.testedCount})`, `推荐模型（已实测: ${rec.testedCount}）`)
     )
   );
   box.append(head);
@@ -2555,7 +2923,7 @@ function renderRecommendationBox() {
     const win = element('div', null, 'recommend-winner');
     const info = element('div', null, 'recommend-row-main');
     info.append(
-      element('strong', `★ ${rec.best.id} (${rec.best.score}/100)`),
+      element('strong', `${rec.best.id} (${rec.best.score}/100)`),
       element('span', `${L(rec.best.reasonEn, rec.best.reasonRu, rec.best.reasonEn)}${rec.best.latencyMs ? ` · ${rec.best.latencyMs} ms` : ''}`)
     );
     const applyBtn = element('button', L('Apply Best Model', 'Выбрать лучшую', '一键应用最佳模型'), 'primary');
@@ -2701,7 +3069,7 @@ function renderModels() {
     const useBtn = element(
       'button',
       isCurrentTranslatorModel
-        ? L('✓ Selected for Translator', '✓ Выбрана в переводчик', '✓ 已选为翻译模型')
+        ? L('Selected for Translator', 'Выбрана в переводчик', '已选为翻译模型')
         : L('Select for Translator', 'Выбрать для переводчика', '选为翻译模型'),
       'use-model-btn' + (isCurrentTranslatorModel ? ' active-model' : '')
     );
@@ -2978,12 +3346,12 @@ function renderLiveChat(data) {
     pill.textContent = !data.enabled
       ? L('OFF · Direct replies', 'ВЫКЛ · Прямые ответы', '已关闭 · 直出回复')
       : busy
-        ? `⏳ ${localizeMessage(data.status?.phase) || L('Translating…', 'Перевод…', '正在翻译…')}`
+        ? `${localizeMessage(data.status?.phase) || L('Translating…', 'Перевод…', '正在翻译…')}`
         : isCdpNative
-          ? `🚀 CDP Zero-Leak → ${(data.targetLanguage || 'ru').toUpperCase()} (${data.translatorModel || 'flash-lite'})`
+          ? `CDP Zero-Leak → ${(data.targetLanguage || 'ru').toUpperCase()} (${data.translatorModel || 'flash-lite'})`
           : isTranslate
-            ? `⚡ EN → ${(data.targetLanguage || 'ru').toUpperCase()} (${data.translatorModel || 'flash-lite'})`
-            : L('📝 Native chat mode', '📝 Прямой RU в чате', '📝 主聊天直出');
+            ? `EN → ${(data.targetLanguage || 'ru').toUpperCase()} (${data.translatorModel || 'flash-lite'})`
+            : L('Native chat mode', 'Прямой RU в чате', '主聊天直出');
   }
 
   if (convSel && document.activeElement !== convSel) {
@@ -3043,7 +3411,7 @@ function renderLiveChat(data) {
           ? `${(turn.sourceLanguage || 'ru').toUpperCase()} → EN`
           : (turn.sourceLanguage || 'en').toUpperCase();
       uMeta.append(
-        element('span', `👤 ${L('You', 'Вы', '用户')} · ${dirTxt}`),
+        element('span', `${L('You', 'Вы', '用户')} · ${dirTxt}`),
         element('span', turn.at ? new Date(turn.at).toLocaleTimeString(uiLocale()) : '')
       );
       userCard.append(uMeta, element('div', turn.userOriginal, 'lc-user-text'));
@@ -3054,24 +3422,24 @@ function renderLiveChat(data) {
     const asst = element('div', null, 'lc-assistant' + (turn.state !== 'done' ? ' is-pending' : ''));
     const head = element('div', null, 'lc-head');
     const badges = element('div', null, 'lc-badges');
-    badges.append(element('span', `🤖 ${turn.model || 'Antigravity'}`, 'lc-model-tag'));
+    badges.append(element('span', `${turn.model || 'Antigravity'}`, 'lc-model-tag'));
 
     const stPill = element('span', '', 'lc-status-pill');
     if (turn.state === 'waiting_agent') {
       stPill.className = 'lc-status-pill busy';
-      stPill.textContent = L('⏳ Waiting for agent…', '⏳ Ожидание ответа агента…', '⏳ 等待智能体回复…');
+      stPill.textContent = L('Waiting for agent…', 'Ожидание ответа агента…', '等待智能体回复…');
     } else if (turn.state === 'translating_reply') {
       stPill.className = 'lc-status-pill busy';
-      stPill.textContent = L('⏳ Translating EN → RU…', '⏳ Перевод EN → RU…', '⏳ 正在翻译…');
+      stPill.textContent = L('Translating EN → RU…', 'Перевод EN → RU…', '正在翻译…');
     } else if (turn.state === 'error') {
-      stPill.textContent = `⚠️ ${turn.error || 'Error'}`;
+      stPill.textContent = `${turn.error || 'Error'}`;
     } else if (turn.passthrough && isRussianTextHint(turn.replyTranslated || turn.replyEn)) {
       stPill.className = 'lc-status-pill ok';
-      stPill.textContent = L('📝 Direct RU', '📝 Напрямую RU', '📝 原文回复');
+      stPill.textContent = L('Direct RU', 'Напрямую RU', '原文回复');
     } else if (turn.replyTranslated && turn.replyTranslated !== turn.replyEn) {
       stPill.className = 'lc-status-pill ok';
       const secStr = turn.replyDurationMs ? ` · ${(turn.replyDurationMs / 1000).toFixed(1)}s` : '';
-      stPill.textContent = `✓ EN → ${(turn.targetLanguage || 'ru').toUpperCase()}${secStr}`;
+      stPill.textContent = `EN → ${(turn.targetLanguage || 'ru').toUpperCase()}${secStr}`;
     } else {
       stPill.textContent = L('EN (untranslated)', 'EN (без перевода)', '英文原文');
     }
@@ -3095,7 +3463,7 @@ function renderLiveChat(data) {
     if (hasDistinctTranslation) {
       const toggleLangBtn = element(
         'button',
-        showingEn ? L('🔄 Show RU', '🔄 Показать RU', '🔄 显示译文') : L('🔄 EN / RU', '🔄 EN / RU', '🔄 原文 / 译文'),
+        showingEn ? L('Show RU', 'Показать RU', '显示译文') : L('EN / RU', 'EN / RU', '原文 / 译文'),
         'lc-btn'
       );
       toggleLangBtn.type = 'button';
@@ -3110,7 +3478,7 @@ function renderLiveChat(data) {
     if (hasReply) {
       const copyBtn = element(
         'button',
-        L('📋 Copy', '📋 Копировать RU', '📋 复制'),
+        L('Copy', 'Копировать RU', '复制'),
         'lc-btn'
       );
       copyBtn.type = 'button';
@@ -3118,9 +3486,9 @@ function renderLiveChat(data) {
         const txt = (showingEn ? turn.replyEn : turn.replyTranslated) || turn.replyEn || turn.replyTranslated || '';
         try {
           await navigator.clipboard.writeText(txt);
-          copyBtn.textContent = L('✓ Copied', '✓ Скопировано', '✓ 已复制');
+          copyBtn.textContent = L('Copied', 'Скопировано', '已复制');
           setTimeout(() => {
-            copyBtn.textContent = L('📋 Copy', '📋 Копировать RU', '📋 复制');
+            copyBtn.textContent = L('Copy', 'Копировать RU', '复制');
           }, 1500);
         } catch {}
       };
@@ -3130,7 +3498,7 @@ function renderLiveChat(data) {
     if (turn.replyEn && (!turn.replyTranslated || (turn.backfilled && !turn.passthrough))) {
       const trBtn = element(
         'button',
-        turn.replyTranslated ? L('↻ Retranslate', '↻ Переперевести', '↻ 重新翻译') : L('↻ Translate to RU', '↻ Перевести на RU', '↻ 翻译成中文/俄文'),
+        turn.replyTranslated ? L('Retranslate', 'Переперевести', '重新翻译') : L('Translate to RU', 'Перевести на RU', '翻译成中文/俄文'),
         'lc-btn primary-inline'
       );
       trBtn.type = 'button';
@@ -3235,6 +3603,10 @@ function saveTranslator(overrideEnabled = undefined, overrideOutputMode = undefi
       antigravityAutoAttach: $('translator-auto-attach') ? $('translator-auto-attach').checked : true,
       enableCascade: $('translator-enable-cascade') ? $('translator-enable-cascade').checked : true,
       autoFallback: $('translator-auto-fallback') ? $('translator-auto-fallback').checked : (state?.translator?.autoFallback === true),
+      allowPaidRouterModels: $('translator-allow-paid-routers')
+        ? $('translator-allow-paid-routers').checked
+        : ($('connection-include-paid') ? $('connection-include-paid').checked : (state?.translator?.allowPaidRouterModels === true)),
+      checkUpdates: $('translator-check-updates') ? $('translator-check-updates').checked : (state?.translator?.checkUpdates !== false),
       autoLanguage: $('translator-auto-language').checked,
       showIndicators: $('translator-show-indicators') ? $('translator-show-indicators').checked : false,
       instructions: $('translator-instructions') ? $('translator-instructions').value : '',
@@ -3264,6 +3636,21 @@ function reload(full = false) {
     }
     if (!full && JSON.stringify(next) === JSON.stringify(state)) return;
     state = next;
+    if ($('brand-version') && state.version) {
+      $('brand-version').textContent = `v${state.version}`;
+    }
+    if ($('btn-check-update')) {
+      const upd = state.updateStatus;
+      $('btn-check-update').classList.toggle('accent-btn', Boolean(upd?.available));
+      if (upd?.available) {
+        const badge = upd.kind === 'commit' ? (upd.latestSha || '').slice(0, 7) : `v${upd.latestVersion}`;
+        $('btn-check-update').title = L(
+          `Update available (${badge}) — click to notify`,
+          `Доступно обновление (${badge}) — нажмите для уведомления`,
+          `发现新版本 (${badge}) — 点击查看`
+        );
+      }
+    }
     $('connection-count').textContent = state.connections.length;
     $('model-count').textContent = `${state.models.filter(m => m.enabled).length}/${state.models.length}`;
 
@@ -3481,6 +3868,42 @@ if ($('translator-enable-cascade')) {
 if ($('translator-auto-fallback')) {
   $('translator-auto-fallback').onchange = () => saveTranslator();
 }
+if ($('translator-allow-paid-routers')) {
+  $('translator-allow-paid-routers').onchange = () => {
+    if ($('connection-include-paid')) $('connection-include-paid').checked = $('translator-allow-paid-routers').checked;
+    saveTranslator();
+  };
+}
+if ($('connection-include-paid')) {
+  $('connection-include-paid').onchange = () => {
+    if ($('translator-allow-paid-routers')) $('translator-allow-paid-routers').checked = $('connection-include-paid').checked;
+    saveTranslator();
+  };
+}
+if ($('translator-check-updates')) {
+  $('translator-check-updates').onchange = () => saveTranslator();
+}
+if ($('btn-check-update')) {
+  $('btn-check-update').onclick = async () => {
+    $('btn-check-update').disabled = true;
+    try {
+      const res = await request('checkUpdate', { force: true, notify: true, forceNotify: true });
+      await reload(true);
+      if (res?.available) {
+        const target = res.kind === 'commit' ? (res.latestSha || '').slice(0, 7) : `v${res.latestVersion}`;
+        notify(L(`Update available: ${target}`, `Доступно обновление: ${target}`, `发现新版本：${target}`));
+      } else if (res?.ok) {
+        notify(L(`Up to date (v${res.currentVersion})`, `Установлена последняя версия (v${res.currentVersion})`, `已是最新版本 (v${res.currentVersion})`));
+      } else {
+        notify(L('Could not reach GitHub right now.', 'Не удалось проверить GitHub прямо сейчас.', '暂时无法连接 GitHub。'));
+      }
+    } catch (err) {
+      notify(localizeMessage(err.message));
+    } finally {
+      $('btn-check-update').disabled = false;
+    }
+  };
+}
 
 if ($('dash-save-backup-key')) {
   $('dash-save-backup-key').onclick = () => {
@@ -3616,7 +4039,10 @@ if ($('recommend-connection')) {
     $('recommend-connection').disabled = true;
     renderRecommendationBox();
     try {
-      const res = await request('recommendModels', { connectionId, refresh: false, liveTest: true, topN: 3 });
+      const includePaid = $('connection-include-paid')
+        ? $('connection-include-paid').checked
+        : ($('translator-allow-paid-routers')?.checked === true);
+      const res = await request('recommendModels', { connectionId, refresh: false, liveTest: true, topN: 3, includePaid });
       recommendationResult = res;
       await reload(true);
       if (res?.best?.id) {
@@ -3861,7 +4287,21 @@ $('check-connection').onclick = async () => {
   await flush();
   if (!connectionId) return;
   const batchSize = Number($('check-batch').value) === 20 ? 20 : 10;
-  await enqueue('checkModels', { connectionId, batchSize }, () => reload());
+  const includePaid = $('connection-include-paid')
+    ? $('connection-include-paid').checked
+    : ($('translator-allow-paid-routers')?.checked === true);
+  await enqueue('checkModels', { connectionId, batchSize, includePaid }, res => {
+    if (res?.skippedPaid > 0) {
+      notify(
+        L(
+          `Checking ${res.total} free models (skipped ${res.skippedPaid} paid models to protect balance).`,
+          `Проверяю ${res.total} бесплатных моделей (пропущено ${res.skippedPaid} платных для защиты баланса).`,
+          `正在检测 ${res.total} 个免费模型（已跳过 ${res.skippedPaid} 个付费模型以保护余额）。`
+        )
+      );
+    }
+    return reload();
+  });
 };
 
 $('refresh-all').onclick = async () => {
@@ -3872,7 +4312,19 @@ $('refresh-all').onclick = async () => {
 $('check-all').onclick = async () => {
   await flush();
   const batchSize = Number($('check-batch').value) === 20 ? 20 : 10;
-  await enqueue('checkModels', { connectionId: $('model-provider').value || null, batchSize }, () => reload());
+  const includePaid = $('translator-allow-paid-routers')?.checked === true;
+  await enqueue('checkModels', { connectionId: $('model-provider').value || null, batchSize, includePaid }, res => {
+    if (res?.skippedPaid > 0) {
+      notify(
+        L(
+          `Checking ${res.total} free models (skipped ${res.skippedPaid} paid models to protect balance).`,
+          `Проверяю ${res.total} бесплатных моделей (пропущено ${res.skippedPaid} платных для защиты баланса).`,
+          `正在检测 ${res.total} 个免费模型（已跳过 ${res.skippedPaid} 个付费模型以保护余额）。`
+        )
+      );
+    }
+    return reload();
+  });
 };
 
 $('cancel-check').onclick = () => enqueue('cancelCheck', {}, () => reload());
@@ -3961,3 +4413,84 @@ setInterval(() => {
     void pollLiveChat(false);
   }
 }, 1000);
+
+// === UI v2: Collapsible Sidebar, Single Toggle, Theme Skin & Distribution Switcher ===
+(function initUiV2Controls() {
+  try {
+    if (localStorage.getItem('tra_sidebar_collapsed') === '1') {
+      document.body.classList.add('sidebar-collapsed');
+    }
+  } catch {}
+  const collapseBtn = $('btn-collapse-sidebar');
+  if (collapseBtn) {
+    collapseBtn.addEventListener('click', () => {
+      const collapsed = document.body.classList.toggle('sidebar-collapsed');
+      try { localStorage.setItem('tra_sidebar_collapsed', collapsed ? '1' : '0'); } catch {}
+      setTimeout(() => { if (typeof drawExpenditureChart === 'function') drawExpenditureChart(); }, 180);
+    });
+  }
+  const sw = $('translator-toggle-switch');
+  if (sw) {
+    sw.addEventListener('change', () => {
+      const target = sw.checked ? $('btn-translator-on') : $('btn-translator-off');
+      if (target) target.click();
+    });
+  }
+
+  // Theme Skin: Dark (default) / Paper (warm soft light, not pure white)
+  const applyTheme = theme => {
+    const isPaper = theme === 'paper';
+    if (isPaper) document.documentElement.dataset.theme = 'paper';
+    else delete document.documentElement.dataset.theme;
+    const sun = $('theme-icon-sun');
+    const moon = $('theme-icon-moon');
+    if (sun) sun.classList.toggle('hidden', isPaper);
+    if (moon) moon.classList.toggle('hidden', !isPaper);
+    if (typeof drawExpenditureChart === 'function') drawExpenditureChart();
+  };
+  let savedTheme = 'dark';
+  try {
+    const qTheme = new URLSearchParams(location.search).get('theme');
+    savedTheme = qTheme === 'paper' || qTheme === 'dark' ? qTheme : (localStorage.getItem('tra_theme') || 'dark');
+  } catch {}
+  applyTheme(savedTheme);
+  const themeBtn = $('btn-theme-toggle');
+  if (themeBtn) {
+    themeBtn.addEventListener('click', () => {
+      const next = document.documentElement.dataset.theme === 'paper' ? 'dark' : 'paper';
+      try { localStorage.setItem('tra_theme', next); } catch {}
+      applyTheme(next);
+    });
+  }
+
+  // Cost ($) / Tokens distribution switcher
+  const tabCost = $('struct-tab-cost');
+  const tabTok = $('struct-tab-tokens');
+  const paneCost = $('struct-pane-cost');
+  const paneTok = $('struct-pane-tokens');
+  const cardTitle = $('struct-card-title');
+  const setStructTab = which => {
+    const isCost = which === 'cost';
+    tabCost?.classList.toggle('active', isCost);
+    tabTok?.classList.toggle('active', !isCost);
+    paneCost?.classList.toggle('hidden', !isCost);
+    paneTok?.classList.toggle('hidden', isCost);
+    if (cardTitle) {
+      cardTitle.textContent = isCost ? tr('econ.spend.title') : tr('econ.structure.title');
+    }
+  };
+  if (tabCost) tabCost.addEventListener('click', () => setStructTab('cost'));
+  if (tabTok) tabTok.addEventListener('click', () => setStructTab('tokens'));
+
+  // Scenario bar scale toggle: Split (pair-relative) / Global (all vs uncached baseline)
+  const scSplitBtn = $('sc-scale-split');
+  const scGlobalBtn = $('sc-scale-global');
+  const setScScale = mode => {
+    window.__traScScale = mode;
+    scSplitBtn?.classList.toggle('active', mode === 'split');
+    scGlobalBtn?.classList.toggle('active', mode === 'global');
+    if (typeof renderEconomics === 'function') renderEconomics();
+  };
+  if (scSplitBtn) scSplitBtn.addEventListener('click', () => setScScale('split'));
+  if (scGlobalBtn) scGlobalBtn.addEventListener('click', () => setScScale('global'));
+})();

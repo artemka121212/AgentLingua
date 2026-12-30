@@ -454,8 +454,11 @@ export function stripTranslationIndicators(text) {
     .replace(/\[(?:AGENTLINGUA|CODEX TRANSLATE|TRA TRANSLATOR|TRA BRIDGE)\s*[—-][^\]]*\]\s*/gi, '');
 }
 
-export function readTranslatorState(dataDir) {
-  const data = jsonRead(path.join(dataDir, 'translator-state.json'), null);
+const TRANSLATOR_STATE_CACHE_MIN_BYTES = 32_768;
+const TRANSLATOR_STATE_CACHE_MAX_DIRS = 8;
+const translatorStateCache = new Map();
+
+function normalizeTranslatorStateObject(data) {
   if (!data || typeof data !== 'object') {
     return {
       version: 1,
@@ -470,6 +473,43 @@ export function readTranslatorState(dataDir) {
   data.stats ||= { userTranslatedCount: 0, agentTranslatedCount: 0 };
   data.recentTranslations ||= [];
   data.status ||= { state: 'idle', reason: null, updatedAt: null };
+  return data;
+}
+
+function setTranslatorStateCache(filePath, st, data) {
+  if (!st || st.size < TRANSLATOR_STATE_CACHE_MIN_BYTES) {
+    translatorStateCache.delete(filePath);
+    return;
+  }
+  if (translatorStateCache.has(filePath)) translatorStateCache.delete(filePath);
+  else if (translatorStateCache.size >= TRANSLATOR_STATE_CACHE_MAX_DIRS) {
+    const oldest = translatorStateCache.keys().next().value;
+    if (oldest !== undefined) translatorStateCache.delete(oldest);
+  }
+  translatorStateCache.set(filePath, {
+    mtimeMs: st.mtimeMs,
+    ctimeMs: st.ctimeMs,
+    size: st.size,
+    data
+  });
+}
+
+export function readTranslatorState(dataDir) {
+  const filePath = path.resolve(dataDir, 'translator-state.json');
+  let st = null;
+  try { st = fs.statSync(filePath); } catch {}
+  if (!st) {
+    translatorStateCache.delete(filePath);
+    return normalizeTranslatorStateObject(null);
+  }
+  if (st.size >= TRANSLATOR_STATE_CACHE_MIN_BYTES) {
+    const cached = translatorStateCache.get(filePath);
+    if (cached && cached.mtimeMs === st.mtimeMs && cached.ctimeMs === st.ctimeMs && cached.size === st.size) {
+      return cached.data;
+    }
+  }
+  const data = normalizeTranslatorStateObject(jsonRead(filePath, null));
+  setTranslatorStateCache(filePath, st, data);
   return data;
 }
 
@@ -531,13 +571,25 @@ export function pruneTranslatorState(state, { maxThreads = 150, maxMessagesPerTh
 }
 
 export function updateTranslatorState(dataDir, mutator) {
+  const filePath = path.resolve(dataDir, 'translator-state.json');
   const fresh = readTranslatorState(dataDir);
-  const changed = mutator(fresh);
+  let changed;
+  try {
+    changed = mutator(fresh);
+  } catch (err) {
+    translatorStateCache.delete(filePath);
+    throw err;
+  }
   if (changed !== false) {
     fresh.version = 1;
     fresh.revision = crypto.randomUUID();
     pruneTranslatorState(fresh);
-    writeJSON(path.join(dataDir, 'translator-state.json'), fresh);
+    writeJSON(filePath, fresh);
+    try {
+      setTranslatorStateCache(filePath, fs.statSync(filePath), fresh);
+    } catch {
+      translatorStateCache.delete(filePath);
+    }
   }
   return fresh;
 }
@@ -3588,49 +3640,71 @@ export async function translateRequestInput({ body, threadId = 'default', dataDi
     const current = readTranslatorState(dataDir);
     const existing = findCachedUserMessage(current, key);
     if (detected && detected !== 'und') {
-      updateTranslatorState(dataDir, s => {
-        const t = (s.threads[threadId] ||= { initialLanguage: null, lastUserLanguage: null, messages: {} });
-        t.updatedAt = new Date().toISOString();
-        if (!t.initialLanguage || (t.initialLanguage === 'en' && detected !== 'en')) {
-          t.initialLanguage = detected;
-        }
-        if (detected !== 'en' || !t.lastUserLanguage) {
-          t.lastUserLanguage = detected;
-        }
-      });
+      const existingThread = current.threads?.[threadId];
+      const nextInitial =
+        !existingThread?.initialLanguage || (existingThread.initialLanguage === 'en' && detected !== 'en')
+          ? detected
+          : existingThread.initialLanguage;
+      const nextLast =
+        detected !== 'en' || !existingThread?.lastUserLanguage
+          ? detected
+          : existingThread.lastUserLanguage;
+      if (
+        !existingThread ||
+        existingThread.initialLanguage !== nextInitial ||
+        existingThread.lastUserLanguage !== nextLast
+      ) {
+        updateTranslatorState(dataDir, s => {
+          const t = (s.threads[threadId] ||= { initialLanguage: null, lastUserLanguage: null, messages: {} });
+          t.updatedAt = new Date().toISOString();
+          t.initialLanguage = nextInitial;
+          t.lastUserLanguage = nextLast;
+        });
+      }
     }
     if (settings.translateInput === false && !hasNonEnglishProse(rawText)) {
       return rawText;
     }
     if (existing && existing.status === 'translated' && existing.translatedText) {
-      try {
-        route.connection?.onUsage?.({
-          cached: true,
-          model: route.model || settings.model || 'cache',
-          connectionId: route.connection?.id || '',
-          inputTokens: 0,
-          outputTokens: 0,
-          usageSource: 'cache',
-          direction: 'user->agent',
-          threadId
-        });
-      } catch {}
-      updateTranslatorState(dataDir, s => {
-        const t = (s.threads[threadId] ||= { initialLanguage: null, lastUserLanguage: null, messages: {} });
-        t.updatedAt = new Date().toISOString();
-        t.messages ||= {};
-        if (!t.messages[key]) {
-          t.messages[key] = { ...existing, key };
+      if (allowNetwork) {
+        try {
+          route.connection?.onUsage?.({
+            cached: true,
+            model: route.model || settings.model || 'cache',
+            connectionId: route.connection?.id || '',
+            inputTokens: 0,
+            outputTokens: 0,
+            usageSource: 'cache',
+            direction: 'user->agent',
+            threadId
+          });
+        } catch {}
+        const existingThread = current.threads?.[threadId];
+        const origPreview = rawText.trim().slice(0, 240);
+        const transPreview = existing.translatedText.trim().slice(0, 240);
+        const needsSummaryUpdate =
+          !existingThread?.messages?.[key] ||
+          existingThread?.lastUserSummary?.originalPreview !== origPreview ||
+          existingThread?.lastUserSummary?.translatedPreview !== transPreview;
+        if (needsSummaryUpdate) {
+          updateTranslatorState(dataDir, s => {
+            const t = (s.threads[threadId] ||= { initialLanguage: null, lastUserLanguage: null, messages: {} });
+            t.updatedAt = new Date().toISOString();
+            t.messages ||= {};
+            if (!t.messages[key]) {
+              t.messages[key] = { ...existing, key };
+            }
+            t.lastUserSummary = {
+              originalPreview: origPreview,
+              translatedPreview: transPreview,
+              sourceLanguage: existing.sourceLanguage || detected || 'ru',
+              targetLanguage: 'en',
+              cached: true,
+              updatedAt: new Date().toISOString()
+            };
+          });
         }
-        t.lastUserSummary = {
-          originalPreview: rawText.trim().slice(0, 240),
-          translatedPreview: existing.translatedText.trim().slice(0, 240),
-          sourceLanguage: existing.sourceLanguage || detected || 'ru',
-          targetLanguage: 'en',
-          cached: true,
-          updatedAt: new Date().toISOString()
-        };
-      });
+      }
       return existing.translatedText;
     }
     if (!allowNetwork) {

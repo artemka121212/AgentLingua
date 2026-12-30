@@ -141,6 +141,7 @@ export function createDashboardController({
   const uiStateFile = path.join(resolvedDataDir, 'provider-ui-state.json');
 
   const keyCache = new Map();
+  const keyErrorCooldown = new Map();
   const codec = keyCodec || {
     protect: (id, plainKey) => {
       const credFile = path.join(resolvedDataDir, 'credentials', `${id}-${crypto.randomUUID()}.dpapi`);
@@ -149,18 +150,26 @@ export function createDashboardController({
       } else {
         credential(helper, 'Protect', credFile, plainKey, { platform: 'posix' });
       }
+      keyErrorCooldown.delete(credFile);
       keyCache.set(credFile, plainKey);
       return credFile;
     },
     read: credFile => {
       if (!credFile) return '';
       if (keyCache.has(credFile)) return keyCache.get(credFile);
-      const plain =
-        process.platform === 'win32' && fs.existsSync(helper)
-          ? credential(helper, 'Read', credFile)
-          : credential(helper, 'Read', credFile, undefined, { platform: 'posix' });
-      keyCache.set(credFile, plain);
-      return plain;
+      const errUntil = keyErrorCooldown.get(credFile) || 0;
+      if (errUntil > Date.now()) return '';
+      try {
+        const plain =
+          process.platform === 'win32' && fs.existsSync(helper)
+            ? credential(helper, 'Read', credFile)
+            : credential(helper, 'Read', credFile, undefined, { platform: 'posix' });
+        keyCache.set(credFile, plain);
+        return plain;
+      } catch (err) {
+        keyErrorCooldown.set(credFile, Date.now() + 30_000);
+        throw err;
+      }
     }
   };
 

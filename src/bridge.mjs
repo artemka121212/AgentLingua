@@ -709,6 +709,11 @@ export function createTranslatorBridge({
     }
 
     if (req.method === 'GET' && (pathname === '/health' || pathname === '/status')) {
+      if (urlObj.searchParams.get('lite') === '1') {
+        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: true, app: 'tra-translator', pid: process.pid }));
+        return true;
+      }
       const settings = readTranslatorSettings(dataDir);
       const state = readTranslatorState(dataDir);
       const auth = readAntigravityAuth(dataDir);
@@ -859,9 +864,11 @@ export function createTranslatorBridge({
       heartbeatLine = ': keepalive\n\n',
       toEconomicsBody = b => b
     }) => {
-      const rawBuf = await readRequestBuffer(req);
-      const rawText = decodeRequestBuffer(rawBuf, req.headers['content-encoding']);
+      let rawBuf = await readRequestBuffer(req);
+      let rawText = decodeRequestBuffer(rawBuf, req.headers['content-encoding']);
+      rawBuf = null;
       let body = JSON.parse(rawText);
+      rawText = null;
 
       const tSettings = readTranslatorSettings(dataDir);
       const tRoute = tSettings.enabled ? await resolveTranslatorRoute(tSettings) : null;
@@ -967,7 +974,7 @@ export function createTranslatorBridge({
         };
       };
 
-      const rawRequestBody = shouldTranslateInput && !isHelperOrReview ? structuredClone(body) : null;
+      let rawRequestBody = shouldTranslateInput && !isHelperOrReview ? structuredClone(body) : null;
       let turnContext = null;
       if (shouldTranslateInput) {
         try {
@@ -993,16 +1000,22 @@ export function createTranslatorBridge({
               translatedRequestBody: toEconomicsBody(body),
               translatorState: readTranslatorState(dataDir)
             });
+            if (turnContext) {
+              delete turnContext.enItems;
+              delete turnContext.nativeItems;
+            }
           } catch {}
         }
+        rawRequestBody = null;
       }
 
+      const requestModel = body.model || '';
       const onTurnCompleted = ({ usage, replyEnText, replyNativeText, translatorModel }) => {
         try {
           const effectiveTranslatorModel = turnUsageAcc.lastModel || translatorModel || tRoute?.model || '';
           economics.recordTurn({
             threadId,
-            model: body.model || '',
+            model: requestModel,
             reasoningEffort: requestEffort,
             translatorModel: effectiveTranslatorModel,
             turnContext,
@@ -1027,10 +1040,12 @@ export function createTranslatorBridge({
             : 'application/json, text/event-stream';
 
       const targetUrl = resolveBaseUpstreamUrl(req, routeInfo);
+      const serializedBody = JSON.stringify(body);
+      body = null;
       const upstreamRes = await fetchImpl(targetUrl, {
         method: 'POST',
         headers: forwardHeaders,
-        body: JSON.stringify(body),
+        body: serializedBody,
         signal: controller.signal,
         redirect: 'error'
       });

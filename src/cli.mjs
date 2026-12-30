@@ -9,6 +9,7 @@ import {
   readJsonConfigStrict,
   writeJSON,
   atomicWrite,
+  acquireDaemonStartupLock,
   hasManagedClaudeTranslate,
   hasManagedOpenCodeTranslate,
   recordInstallBackup,
@@ -141,7 +142,7 @@ function installCodexClient({ dataDir, codexHome, port, force = false }) {
     force,
     [gatewayUrl, 'http://127.0.0.1:3210/v1', 'http://localhost:3210/v1']
   );
-  createTranslatorBridge({ bridgeDir: dataDir, codexHome });
+  createTranslatorBridge({ bridgeDir: dataDir, codexHome, autoSyncPricing: false, enableNativeAutoWatch: false }).close();
   const bak = recordInstallBackup(dataDir, 'codex', {
     targetPath: cfgPath,
     snapshotName: 'codex-config.toml',
@@ -349,27 +350,41 @@ function uninstallAutostart() {
 }
 
 async function ensureDaemonStarted({ port, dataDir }) {
-  try {
-    const r = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(1000) });
-    if (r.ok) {
-      return { alreadyRunning: true, url: `http://127.0.0.1:${port}/` };
-    }
-  } catch {}
-
-  const child = spawn(
-    process.execPath,
-    [path.join(srcDir, 'server.mjs'), '--port', String(port), '--data-dir', dataDir],
-    { cwd: traRoot, detached: true, windowsHide: true, stdio: 'ignore' }
-  );
-  child.unref();
-  for (let i = 0; i < 16; i++) {
-    await new Promise(r => setTimeout(r, 250));
+  const probe = async (timeoutMs = 2500) => {
     try {
-      const r = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(1000) });
-      if (r.ok) {
-        return { alreadyRunning: false, pid: child.pid, url: `http://127.0.0.1:${port}/` };
+      const r = await fetch(`http://127.0.0.1:${port}/health?lite=1`, { signal: AbortSignal.timeout(timeoutMs) });
+      return r.ok;
+    } catch {
+      return false;
+    }
+  };
+  if (await probe(2500)) {
+    return { alreadyRunning: true, url: `http://127.0.0.1:${port}/` };
+  }
+
+  const releaseLock = acquireDaemonStartupLock(dataDir, 15_000);
+  let childPid = null;
+  try {
+    if (releaseLock) {
+      if (await probe(1500)) {
+        return { alreadyRunning: true, url: `http://127.0.0.1:${port}/` };
       }
-    } catch {}
+      const child = spawn(
+        process.execPath,
+        [path.join(srcDir, 'server.mjs'), '--port', String(port), '--data-dir', dataDir],
+        { cwd: traRoot, detached: true, windowsHide: true, stdio: 'ignore' }
+      );
+      childPid = child.pid;
+      child.unref();
+    }
+    for (let i = 0; i < 20; i++) {
+      await new Promise(r => setTimeout(r, 250));
+      if (await probe(1000)) {
+        return { alreadyRunning: !releaseLock, pid: childPid, url: `http://127.0.0.1:${port}/` };
+      }
+    }
+  } finally {
+    releaseLock?.();
   }
   throw new Error(`Timed out waiting for TRA Translator on 127.0.0.1:${port}`);
 }
@@ -620,7 +635,7 @@ function restoreSnapshotState(snap) {
   }
 
   if (cmd === 'on' || cmd === 'off') {
-    createTranslatorBridge({ bridgeDir: dataDir, codexHome });
+    createTranslatorBridge({ bridgeDir: dataDir, codexHome, autoSyncPricing: false, enableNativeAutoWatch: false }).close();
     const enabled = cmd === 'on';
     const next = saveTranslatorSettings(dataDir, { enabled });
     if (flags['gemini-dir'] || process.env.TRA_GEMINI_DIR || path.resolve(dataDir) === path.resolve(defaultBridgeDataDir())) {
@@ -741,7 +756,7 @@ function restoreSnapshotState(snap) {
   }
 
   if (cmd === 'install-antigravity') {
-    createTranslatorBridge({ bridgeDir: dataDir, codexHome });
+    createTranslatorBridge({ bridgeDir: dataDir, codexHome, autoSyncPricing: false, enableNativeAutoWatch: false }).close();
     const requestedMode =
       flags.mode === 'cdp_native' || flags.mode === 'translate' || flags.mode === 'native'
         ? String(flags.mode)
@@ -945,7 +960,7 @@ function restoreSnapshotState(snap) {
         }
       });
 
-      createTranslatorBridge({ bridgeDir: dataDir, codexHome });
+      createTranslatorBridge({ bridgeDir: dataDir, codexHome, autoSyncPricing: false, enableNativeAutoWatch: false }).close();
       const agyRes = installAntigravityPlugin({
         pluginsRoot,
         sourceRoot: traRoot,
@@ -1101,7 +1116,7 @@ function restoreSnapshotState(snap) {
   }
 
   if (cmd === 'status') {
-    createTranslatorBridge({ bridgeDir: dataDir, codexHome });
+    createTranslatorBridge({ bridgeDir: dataDir, codexHome, autoSyncPricing: false, enableNativeAutoWatch: false }).close();
     const settings = readTranslatorSettings(dataDir);
     const auth = readAntigravityAuth(dataDir);
     const agyStatus = antigravityPluginStatus({ pluginsRoot: path.join(geminiDir, 'config', 'plugins') });

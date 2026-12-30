@@ -1497,29 +1497,57 @@ function readBridgeInfo() {
   return { port, adminToken };
 }
 
+function acquireSidecarStartupLock(dataDir, staleMs = 15000) {
+  const lockPath = path.join(dataDir, 'server.starting.lock');
+  try { fs.mkdirSync(dataDir, { recursive: true }); } catch {}
+  const tryCreate = () => {
+    const fd = fs.openSync(lockPath, 'wx', 0o600);
+    try { fs.writeFileSync(fd, JSON.stringify({ pid: process.pid, at: Date.now() }), 'utf8'); } finally { fs.closeSync(fd); }
+    return () => { try { fs.rmSync(lockPath, { force: true }); } catch {} };
+  };
+  try { return tryCreate(); } catch (err) {
+    if (err?.code !== 'EEXIST') return null;
+    try {
+      const st = fs.statSync(lockPath);
+      if (Date.now() - st.mtimeMs > staleMs) {
+        fs.rmSync(lockPath, { force: true });
+        return tryCreate();
+      }
+    } catch {}
+    return null;
+  }
+}
+
 async function ensureBridgeOnline() {
   let { port } = readBridgeInfo();
-  try {
-    const r = await fetch(\`http://127.0.0.1:\${port}/health\`, { signal: AbortSignal.timeout(1000) });
-    if (r.ok) return port;
-  } catch {}
+  const probe = async (ms = 2500) => {
+    try {
+      const r = await fetch(\`http://127.0.0.1:\${port}/health?lite=1\`, { signal: AbortSignal.timeout(ms) });
+      return r.ok;
+    } catch { return false; }
+  };
+  if (await probe(2500)) return port;
 
   const serverScript = path.join(TRA_ROOT, 'src', 'server.mjs');
   if (fs.existsSync(serverScript)) {
-    const nodeCmd = /antigravity\\.exe$/i.test(process.execPath) ? 'node' : process.execPath;
-    const child = spawn(nodeCmd, [serverScript, '--port', String(port), '--data-dir', TRA_DATA_DIR], {
-      cwd: TRA_ROOT,
-      detached: true,
-      windowsHide: true,
-      stdio: 'ignore'
-    });
-    child.unref();
-    for (let i = 0; i < 16; i++) {
-      await new Promise(r => setTimeout(r, 250));
-      try {
-        const r = await fetch(\`http://127.0.0.1:\${port}/health\`, { signal: AbortSignal.timeout(800) });
-        if (r.ok) return port;
-      } catch {}
+    const releaseLock = acquireSidecarStartupLock(TRA_DATA_DIR, 15000);
+    try {
+      if (releaseLock && !(await probe(1500))) {
+        const nodeCmd = /antigravity\\.exe$/i.test(process.execPath) ? 'node' : process.execPath;
+        const child = spawn(nodeCmd, [serverScript, '--port', String(port), '--data-dir', TRA_DATA_DIR], {
+          cwd: TRA_ROOT,
+          detached: true,
+          windowsHide: true,
+          stdio: 'ignore'
+        });
+        child.unref();
+      }
+      for (let i = 0; i < 16; i++) {
+        await new Promise(r => setTimeout(r, 250));
+        if (await probe(1000)) return port;
+      }
+    } finally {
+      releaseLock?.();
     }
   }
   return port;

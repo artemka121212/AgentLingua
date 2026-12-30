@@ -24,6 +24,8 @@ const DEFAULT_COOLDOWN_MS = 30_000;
 const TRANSIENT_FAILURE_THRESHOLD = 2;
 const MAX_COOLDOWN_ENTRIES = 200;
 const MAX_HISTORY_RECORDS = 1500;
+const MAX_THREAD_META = 200;
+const MAX_PUSH_TARGETS = 500;
 const MAX_ACTIVE_CONCURRENCY = 4;
 const MAX_BACKGROUND_CONCURRENCY = 2;
 const AUTO_WATCH_INTERVAL_MS = 6_000;
@@ -371,6 +373,10 @@ class PushTargetRegistry {
   register(key, target) {
     let bucket = this.targets.get(key);
     if (!bucket) {
+      if (this.targets.size >= MAX_PUSH_TARGETS) {
+        const oldest = this.targets.keys().next().value;
+        if (oldest !== undefined) this.targets.delete(oldest);
+      }
       bucket = new Map();
       this.targets.set(key, bucket);
     }
@@ -382,6 +388,10 @@ class PushTargetRegistry {
     if (!bucket) return [];
     this.targets.delete(key);
     return [...bucket.values()];
+  }
+
+  clear() {
+    this.targets.clear();
   }
 }
 
@@ -645,23 +655,30 @@ export class NativeCdpBridge {
 
   _threadRecord(convId) {
     let rec = this.threadMeta.get(convId);
-    if (!rec) {
-      rec = {
-        model: '',
-        effort: '',
-        lastUserOriginal: '',
-        lastUserTranslated: '',
-        lastReplyEn: '',
-        lastReplyNative: ''
-      };
+    if (rec) {
+      this.threadMeta.delete(convId);
       this.threadMeta.set(convId, rec);
+      return rec;
     }
+    if (this.threadMeta.size >= MAX_THREAD_META) {
+      const oldest = this.threadMeta.keys().next().value;
+      if (oldest !== undefined) this.threadMeta.delete(oldest);
+    }
+    rec = {
+      model: '',
+      effort: '',
+      lastUserOriginal: '',
+      lastUserTranslated: '',
+      lastReplyEn: '',
+      lastReplyNative: ''
+    };
+    this.threadMeta.set(convId, rec);
     return rec;
   }
 
-  _targetLanguageFor(settings, convId, direction) {
+  _targetLanguageFor(settings, convId, direction, cachedState = null) {
     if (direction === 'input') return 'en';
-    const tState = readTranslatorState(this.dataDir);
+    const tState = cachedState || readTranslatorState(this.dataDir);
     const threadKey = `antigravity:${convId}`;
     const thread = tState.threads?.[threadKey] || null;
     return resolveTargetLanguage(settings, thread) || settings.targetLanguage || 'ru';
@@ -1034,6 +1051,7 @@ export class NativeCdpBridge {
     }
     const items = Array.isArray(req.items) ? req.items : [];
     const settings = readTranslatorSettings(this.dataDir);
+    const batchTranslatorState = items.some(it => it && it.kind !== 'user') ? readTranslatorState(this.dataDir) : null;
     let route = null;
     let routeError = null;
     try {
@@ -1061,7 +1079,7 @@ export class NativeCdpBridge {
         this.activeModel = String(item.agentModel);
       }
 
-      const targetLanguage = this._targetLanguageFor(settings, convId, 'output');
+      const targetLanguage = this._targetLanguageFor(settings, convId, 'output', batchTranslatorState);
       const cleanInput = stripTranslationIndicators(rawText);
       if (this._isAlreadyInTarget(cleanInput, targetLanguage, 'output')) {
         return { id: itemId, status: 'passthrough', text: rawText };
@@ -1256,6 +1274,10 @@ export class NativeCdpBridge {
       clearTimeout(this.saveTimer);
       this.saveTimer = null;
     }
+    this.threadMeta.clear();
+    this.pushTargets.clear();
+    this.inflight.clear();
+    this.seenGenIds.clear();
     void this.attachment.detach().catch(() => undefined);
   }
 }

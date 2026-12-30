@@ -8,7 +8,8 @@ import vm from 'node:vm';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createTranslatorBridge } from '../src/bridge.mjs';
-import { saveTranslatorSettings, protect, restore } from '../src/core/translator.mjs';
+import { saveTranslatorSettings, protect, restore, readTranslatorState, updateTranslatorState } from '../src/core/translator.mjs';
+import { acquireDaemonStartupLock } from '../src/core/lib.mjs';
 import {
   antigravityPluginStatus,
   installAntigravityPlugin,
@@ -922,6 +923,109 @@ test('server.mjs exits immediately on EADDRINUSE instead of leaving zombie CDP d
     assert.match(res.stderr, /failed to start/i);
   } finally {
     blocker.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('agy-hook.mjs SessionStart exits promptly without hanging when daemon is unreachable or nativeReconcile fails', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tra-hook-nohang-'));
+  try {
+    saveTranslatorSettings(tmpDir, {
+      enabled: true,
+      antigravityOutputMode: 'cdp_native',
+      antigravityAutoAttach: true
+    });
+    // Point to an unused local port and bogus gateway token so HTTP bridge fails;
+    // agy-hook.mjs must NEVER attach CDP in-process or stay alive.
+    const hookScript = path.join(traRoot, 'src', 'agy-hook.mjs');
+    const blocker = http.createServer((_req, res) => { res.writeHead(503); res.end('down'); });
+    await new Promise(r => blocker.listen(0, '127.0.0.1', r));
+    const deadPort = blocker.address().port;
+    // Close blocker immediately so port refuses connections; acquire lock first so hook doesn't spawn real server.mjs
+    blocker.close();
+    const releaseLock = acquireDaemonStartupLock(tmpDir, 60_000);
+    assert.ok(releaseLock, 'Lock should be acquired');
+    try {
+      const t0 = Date.now();
+      const res = spawnSync(process.execPath, [hookScript, '--data-dir', tmpDir], {
+        input: JSON.stringify({ hookEventName: 'SessionStart', conversationId: 'conv-hook-exit' }),
+        env: { ...process.env, TRA_PORT: String(deadPort), ANTIGRAVITY_DEVTOOLS_PORT_FILE: path.join(tmpDir, 'no-cdp') },
+        encoding: 'utf8',
+        timeout: 10_000
+      });
+      const elapsed = Date.now() - t0;
+      assert.equal(res.signal, null, 'agy-hook.mjs must exit cleanly, never time out or hang');
+      assert.equal(res.status, 0);
+      assert.deepEqual(JSON.parse(res.stdout.trim()), {});
+      assert.ok(elapsed < 9000, `Expected hook to finish quickly, took ${elapsed}ms`);
+    } finally {
+      releaseLock();
+    }
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('acquireDaemonStartupLock prevents concurrent spawns and reclaims stale locks', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tra-lock-'));
+  try {
+    const release1 = acquireDaemonStartupLock(tmpDir, 60_000);
+    assert.equal(typeof release1, 'function');
+    const release2 = acquireDaemonStartupLock(tmpDir, 60_000);
+    assert.equal(release2, null, 'Second concurrent caller must not acquire active lock');
+    release1();
+
+    const release3 = acquireDaemonStartupLock(tmpDir, 60_000);
+    assert.equal(typeof release3, 'function', 'Lock must be acquirable after release');
+    // Backdate mtime to simulate crashed holder
+    const lockPath = path.join(tmpDir, 'server.starting.lock');
+    const past = new Date(Date.now() - 60_000);
+    fs.utimesSync(lockPath, past, past);
+    const release4 = acquireDaemonStartupLock(tmpDir, 1000);
+    assert.equal(typeof release4, 'function', 'Stale lock must be reclaimed');
+    release4();
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('readTranslatorState uses stat-validated cache for large state files and invalidates on updateTranslatorState', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tra-state-cache-'));
+  try {
+    const bigText = 'x'.repeat(40_000);
+    updateTranslatorState(tmpDir, s => {
+      s.threads['t1'] = { updatedAt: new Date().toISOString(), messages: { m1: { originalText: bigText, translatedText: bigText } } };
+    });
+    const first = readTranslatorState(tmpDir);
+    const second = readTranslatorState(tmpDir);
+    assert.equal(first, second, 'Repeated reads of large unchanged translator-state.json must hit stat-validated cache');
+
+    updateTranslatorState(tmpDir, s => {
+      s.stats.agentTranslatedCount = 42;
+    });
+    const third = readTranslatorState(tmpDir);
+    assert.equal(third.stats.agentTranslatedCount, 42);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('/health?lite=1 responds immediately without touching heavy state', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tra-health-lite-'));
+  const bridge = createTranslatorBridge({ bridgeDir: tmpDir, autoSyncPricing: false, enableNativeAutoWatch: false });
+  const srv = http.createServer((req, res) => { void bridge.handleHttpRequest(req, res); });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  try {
+    const port = srv.address().port;
+    const r = await fetch(`http://127.0.0.1:${port}/health?lite=1`);
+    assert.equal(r.status, 200);
+    const body = await r.json();
+    assert.equal(body.ok, true);
+    assert.equal(body.app, 'tra-translator');
+    assert.equal(body.pid, process.pid);
+  } finally {
+    srv.close();
+    bridge.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

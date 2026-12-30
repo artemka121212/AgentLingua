@@ -991,3 +991,33 @@ export async function discover(baseURL, key, kind = 'omniroute') {
   const body = await r.json();
   return parseModels(Array.isArray(body) ? { data: body } : body.data ? body : { data: body.models || [] });
 }
+
+export function acquireDaemonStartupLock(dataDir, staleMs = 15_000) {
+  const dir = path.resolve(dataDir);
+  const lockPath = path.join(dir, 'server.starting.lock');
+  try { fs.mkdirSync(dir, { recursive: true }); } catch {}
+  const tryCreate = () => {
+    const fd = fs.openSync(lockPath, 'wx', 0o600);
+    try {
+      fs.writeFileSync(fd, JSON.stringify({ pid: process.pid, at: Date.now() }), 'utf8');
+    } finally {
+      fs.closeSync(fd);
+    }
+    return () => {
+      try { fs.rmSync(lockPath, { force: true }); } catch {}
+    };
+  };
+  try {
+    return tryCreate();
+  } catch (err) {
+    if (err?.code !== 'EEXIST') return null;
+    try {
+      const st = fs.statSync(lockPath);
+      if (Date.now() - st.mtimeMs > staleMs) {
+        fs.rmSync(lockPath, { force: true });
+        return tryCreate();
+      }
+    } catch {}
+    return null;
+  }
+}

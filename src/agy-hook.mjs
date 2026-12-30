@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { jsonRead, writeJSON } from './core/lib.mjs';
+import { jsonRead, writeJSON, acquireDaemonStartupLock } from './core/lib.mjs';
 import { readTranslatorSettings, isAutonomousOrcaDispatch } from './core/translator.mjs';
 import { extractCleanUserRequest, parseAntigravityTranscript } from './core/antigravity.mjs';
 import { createTranslatorBridge, defaultBridgeDataDir, DEFAULT_BRIDGE_PORT } from './bridge.mjs';
@@ -33,33 +33,80 @@ function saveHookState(filePath, state) {
   writeJSON(filePath, state);
 }
 
-async function ensureBridgeServerStarted(dataDir, port = Number(process.env.TRA_PORT || DEFAULT_BRIDGE_PORT)) {
-  try {
-    const res = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(2500) });
-    if (res.ok) return port;
-  } catch {}
+const DAEMON_ONLY_ACTIONS = new Set(['nativeReconcile', 'nativeAttach', 'nativeDetach', 'nativeStatus']);
 
-  try {
-    const nodeCmd = /antigravity\.exe$/i.test(process.execPath) ? 'node' : process.execPath;
-    const child = spawn(
-      nodeCmd,
-      [path.join(srcDir, 'server.mjs'), '--port', String(port), '--data-dir', dataDir],
-      {
-        cwd: traRoot,
-        detached: true,
-        windowsHide: true,
-        stdio: 'ignore'
-      }
-    );
-    child.unref();
-    for (let i = 0; i < 12; i++) {
-      await new Promise(r => setTimeout(r, 250));
-      try {
-        const res = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(1000) });
-        if (res.ok) return port;
-      } catch {}
+function readStdinWithTimeout(timeoutMs = 3000) {
+  return new Promise(resolve => {
+    if (process.stdin.isTTY) {
+      resolve('');
+      return;
     }
-  } catch {}
+    let chunks = '';
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      process.stdin.removeListener('data', onData);
+      process.stdin.removeListener('end', onEnd);
+      process.stdin.removeListener('error', onError);
+      try { process.stdin.pause(); } catch {}
+      try { process.stdin.unref?.(); } catch {}
+      resolve(chunks);
+    };
+    const onData = chunk => { chunks += String(chunk); };
+    const onEnd = () => finish();
+    const onError = () => finish();
+    const timer = setTimeout(finish, timeoutMs);
+    timer.unref?.();
+    process.stdin.setEncoding('utf8');
+    process.stdin.on('data', onData);
+    process.stdin.on('end', onEnd);
+    process.stdin.on('error', onError);
+    try { process.stdin.resume(); } catch {}
+  });
+}
+
+async function ensureBridgeServerStarted(dataDir, port = Number(process.env.TRA_PORT || DEFAULT_BRIDGE_PORT)) {
+  const probeHealth = async (timeoutMs = 2500) => {
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}/health?lite=1`, {
+        headers: { connection: 'close' },
+        signal: AbortSignal.timeout(timeoutMs)
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  };
+  if (await probeHealth(2500)) return port;
+
+  const releaseLock = acquireDaemonStartupLock(dataDir, 15_000);
+  try {
+    if (releaseLock) {
+      if (await probeHealth(1500)) return port;
+      const nodeCmd = /antigravity\.exe$/i.test(process.execPath) ? 'node' : process.execPath;
+      const child = spawn(
+        nodeCmd,
+        [path.join(srcDir, 'server.mjs'), '--port', String(port), '--data-dir', dataDir],
+        {
+          cwd: traRoot,
+          detached: true,
+          windowsHide: true,
+          stdio: 'ignore'
+        }
+      );
+      child.unref();
+    }
+    for (let i = 0; i < 16; i++) {
+      await new Promise(r => setTimeout(r, 250));
+      if (await probeHealth(1000)) return port;
+    }
+  } catch {
+    /* best-effort startup */
+  } finally {
+    releaseLock?.();
+  }
   return null;
 }
 
@@ -75,6 +122,7 @@ async function callBridgeAction(dataDir, action, payload, timeoutMs = 90000) {
         headers: {
           'content-type': 'application/json',
           host: `127.0.0.1:${port}`,
+          connection: 'close',
           'x-tra-bridge-token': token
         },
         body: JSON.stringify({ action, payload }),
@@ -87,9 +135,22 @@ async function callBridgeAction(dataDir, action, payload, timeoutMs = 90000) {
     } catch {}
   }
 
+  // Never run persistent CDP/daemon-only actions in-process inside a short-lived hook.
+  if (DAEMON_ONLY_ACTIONS.has(action)) {
+    return { skipped: true, reason: 'daemon_unreachable' };
+  }
+
   // Fallback in-process via Direct Antigravity Cloud Code (zero OmniRoute, zero daemon dependency)
-  const fallbackBridge = createTranslatorBridge({ bridgeDir: dataDir });
-  return await fallbackBridge.dispatchAction(action, payload);
+  const fallbackBridge = createTranslatorBridge({
+    bridgeDir: dataDir,
+    autoSyncPricing: false,
+    enableNativeAutoWatch: false
+  });
+  try {
+    return await fallbackBridge.dispatchAction(action, payload);
+  } finally {
+    try { fallbackBridge.close?.(); } catch {}
+  }
 }
 
 const ORCA_ENV_KEYS = [
@@ -131,7 +192,7 @@ async function run() {
   const dataDir = parseCliDataDir(process.argv.slice(2));
   let rawInput = '';
   try {
-    rawInput = fs.readFileSync(0, 'utf8');
+    rawInput = await readStdinWithTimeout(3000);
   } catch {}
 
   let payload = {};
@@ -370,4 +431,16 @@ async function run() {
   }
 }
 
-await run();
+const hardWatchdog = setTimeout(() => {
+  process.exit(0);
+}, 115_000);
+hardWatchdog.unref?.();
+
+try {
+  await run();
+} finally {
+  clearTimeout(hardWatchdog);
+  try { process.stdin.pause(); } catch {}
+  try { process.stdin.unref?.(); } catch {}
+  process.exitCode = 0;
+}

@@ -1,0 +1,240 @@
+{
+  "version": "1.3.2",
+  "description": "Balanced software-engineering token benchmark corpus for AgentLingua: Russian (RU) and Chinese (ZH) user prompts (prose-focused and code-mixed) plus English AI coding agent replies translated to RU and ZH.",
+  "userPrompts": [
+    {
+      "id": "ru-prose-1",
+      "lang": "ru",
+      "category": "prose",
+      "text": "Посмотри, пожалуйста, почему после перезапуска фонового сервиса у нас накапливаются лишние процессы и растёт потребление памяти. Не трогай пользовательские настройки и сначала объясни первопричину простыми словами, а потом предложи минимальный и безопасный план исправления с проверкой на тестах.",
+      "protectedLiterals": []
+    },
+    {
+      "id": "ru-prose-2",
+      "lang": "ru",
+      "category": "prose",
+      "text": "Мне нужно сравнить два подхода к кэшированию переводов между перезапусками: хранить всё в одном компактном JSON-файле с проверкой времени изменения или перенести историю в локальную базу данных. Оцени риски повреждения данных при аварийном завершении процесса, скорость холодного старта и сложность отката.",
+      "protectedLiterals": []
+    },
+    {
+      "id": "ru-prose-3",
+      "lang": "ru",
+      "category": "prose",
+      "text": "Сделай подробное ревью архитектуры маршрутизатора запросов: проверь, не теряются ли заголовки авторизации при переключении резервных серверов, корректно ли отрабатывают таймауты при зависании внешнего провайдера и нет ли утечек секретов в логах ошибок.",
+      "protectedLiterals": []
+    },
+    {
+      "id": "ru-prose-4",
+      "lang": "ru",
+      "category": "prose",
+      "text": "Объясни, как работает сохранение скидки на кэш промптов в длинной переписке с моделью. Почему даже небольшое изменение формулировки старого ответа в истории сбрасывает кэш и как гарантировать побайтовое совпадение префикса на каждом следующем шаге диалога.",
+      "protectedLiterals": []
+    },
+    {
+      "id": "ru-code-1",
+      "lang": "ru",
+      "category": "code_mixed",
+      "text": "В файле `src/core/route-health.mjs` метод `recordFailure()` ставит слишком короткую паузу после таймаута. Проверь, почему `TimeoutError` попадает в ветку на 15 секунд вместо 60:\n```js\nif (status >= 500 || /timeout|aborted/i.test(lower)) {\n  return { kind: 'transient_outage', cooldownMs: 15_000 };\n}\n```\nСделай отдельный интервал для таймаутов и добавь регрессионный тест в `test/native-cdp-zero-leak.test.mjs`.",
+      "protectedLiterals": [
+        "src/core/route-health.mjs",
+        "recordFailure()",
+        "TimeoutError",
+        "transient_outage",
+        "cooldownMs: 15_000",
+        "test/native-cdp-zero-leak.test.mjs"
+      ]
+    },
+    {
+      "id": "ru-code-2",
+      "lang": "ru",
+      "category": "code_mixed",
+      "text": "При запуске `node src/cli.mjs start --port 24131 --data-dir D:/AI/tools/tra/.local` иногда падает ошибка `EADDRINUSE` и второй процесс остаётся висеть в памяти. Посмотри обработчик `server.on('error')` в `src/server.mjs` и убедись, что при занятом порту `bridge.close()` и `process.exit(1)` вызываются немедленно.",
+      "protectedLiterals": [
+        "node src/cli.mjs start --port 24131 --data-dir D:/AI/tools/tra/.local",
+        "EADDRINUSE",
+        "server.on('error')",
+        "src/server.mjs",
+        "bridge.close()",
+        "process.exit(1)"
+      ]
+    },
+    {
+      "id": "ru-code-3",
+      "lang": "ru",
+      "category": "code_mixed",
+      "text": "Перепиши SQL-запрос для выборки активных сессий, чтобы убрать полное сканирование таблицы и избежать блокировки при одновременных записях:\n```sql\nSELECT session_id, user_id, updated_at\nFROM agent_sessions\nWHERE status = 'active' AND updated_at > NOW() - INTERVAL '24 hours'\nORDER BY updated_at DESC\nLIMIT 50;\n```\nПодскажи, какой составной индекс лучше создать в PostgreSQL и как проверить план через `EXPLAIN (ANALYZE, BUFFERS)`.",
+      "protectedLiterals": [
+        "SELECT session_id, user_id, updated_at",
+        "FROM agent_sessions",
+        "LIMIT 50;",
+        "EXPLAIN (ANALYZE, BUFFERS)"
+      ]
+    },
+    {
+      "id": "ru-code-4",
+      "lang": "ru",
+      "category": "code_mixed",
+      "text": "У нас сломался парсинг ссылок на локальные скриншоты вроде `[shot.png](<file:///D:/My Photos/render (1).png>)`. Проверь регулярку в `protect()` внутри `src/core/translator.mjs`, чтобы пути с пробелами и круглыми скобками сохранялись в токене `__CT_` без искажений.",
+      "protectedLiterals": [
+        "file:///D:/My Photos/render (1).png",
+        "protect()",
+        "src/core/translator.mjs"
+      ]
+    },
+    {
+      "id": "zh-prose-1",
+      "lang": "zh",
+      "category": "prose",
+      "text": "请帮我排查一下为什么后台服务重启之后会出现多个重复进程，而且内存占用持续升高。不要改动用户现有的本地配置文件，先用通俗的语言说明根本原因，再给出一个最小化且安全的修复方案，并补充对应的自动化测试。",
+      "protectedLiterals": []
+    },
+    {
+      "id": "zh-prose-2",
+      "lang": "zh",
+      "category": "prose",
+      "text": "我需要对比两种跨重启翻译缓存方案：一种是把缓存保存在单个带文件修改时间校验的紧凑 JSON 文件里，另一种是迁移到本地 SQLite 数据库。请从进程异常崩溃时的数据损坏风险、冷启动延迟以及一键回滚复杂度三个维度进行分析。",
+      "protectedLiterals": []
+    },
+    {
+      "id": "zh-prose-3",
+      "lang": "zh",
+      "category": "prose",
+      "text": "请对请求路由器的架构做一次全面安全审查：确认切换到备用服务商时认证请求头不会丢失，外部接口长时间无响应时超时熔断能够及时触发，并且错误日志与状态接口中绝对不会泄露任何明文密钥。",
+      "protectedLiterals": []
+    },
+    {
+      "id": "zh-prose-4",
+      "lang": "zh",
+      "category": "prose",
+      "text": "请解释在多轮编程对话中提示词缓存折扣是如何生效的。为什么哪怕只微调了历史回复中的几个词也会导致缓存失效，以及如何在本地代理层保证每一轮请求的前缀上下文都与原始英文完全一致。",
+      "protectedLiterals": []
+    },
+    {
+      "id": "zh-code-1",
+      "lang": "zh",
+      "category": "code_mixed",
+      "text": "在文件 `src/core/route-health.mjs` 中，`recordFailure()` 对超时错误设置的冷却时间太短了。请检查为什么 `TimeoutError` 会落到 15 秒而不是 60 秒：\n```js\nif (status >= 500 || /timeout|aborted/i.test(lower)) {\n  return { kind: 'transient_outage', cooldownMs: 15_000 };\n}\n```\n请为超时错误增加单独的冷却时长，并在 `test/native-cdp-zero-leak.test.mjs` 中补充回归测试。",
+      "protectedLiterals": [
+        "src/core/route-health.mjs",
+        "recordFailure()",
+        "TimeoutError",
+        "transient_outage",
+        "cooldownMs: 15_000",
+        "test/native-cdp-zero-leak.test.mjs"
+      ]
+    },
+    {
+      "id": "zh-code-2",
+      "lang": "zh",
+      "category": "code_mixed",
+      "text": "执行 `node src/cli.mjs start --port 24131 --data-dir D:/AI/tools/tra/.local` 时偶尔会遇到 `EADDRINUSE` 报错，但第二个进程仍滞留在后台。请检查 `src/server.mjs` 中的 `server.on('error')`，确保端口被占用时立刻执行 `bridge.close()` 和 `process.exit(1)`。",
+      "protectedLiterals": [
+        "node src/cli.mjs start --port 24131 --data-dir D:/AI/tools/tra/.local",
+        "EADDRINUSE",
+        "server.on('error')",
+        "src/server.mjs",
+        "bridge.close()",
+        "process.exit(1)"
+      ]
+    },
+    {
+      "id": "zh-code-3",
+      "lang": "zh",
+      "category": "code_mixed",
+      "text": "请优化下面这条查询活跃会话的 SQL 语句，避免全表扫描并降低高并发写入时的锁竞争：\n```sql\nSELECT session_id, user_id, updated_at\nFROM agent_sessions\nWHERE status = 'active' AND updated_at > NOW() - INTERVAL '24 hours'\nORDER BY updated_at DESC\nLIMIT 50;\n```\n同时说明在 PostgreSQL 中应该建立怎样的复合索引，并演示如何用 `EXPLAIN (ANALYZE, BUFFERS)` 验证执行计划。",
+      "protectedLiterals": [
+        "SELECT session_id, user_id, updated_at",
+        "FROM agent_sessions",
+        "LIMIT 50;",
+        "EXPLAIN (ANALYZE, BUFFERS)"
+      ]
+    },
+    {
+      "id": "zh-code-4",
+      "lang": "zh",
+      "category": "code_mixed",
+      "text": "本地截图链接（例如 `[shot.png](<file:///D:/My Photos/render (1).png>)`）在翻译后无法点击。请检查 `src/core/translator.mjs` 里的 `protect()` 正则规则，确保包含空格和括号的路径会被完整保护而不被破坏。",
+      "protectedLiterals": [
+        "file:///D:/My Photos/render (1).png",
+        "protect()",
+        "src/core/translator.mjs"
+      ]
+    }
+  ],
+  "agentReplies": [
+    {
+      "id": "reply-prose-1",
+      "category": "prose",
+      "text": "Root cause identified: the duplicate background daemons accumulated because auto-watch started before the HTTP port was bound, and a failed bind left the watcher timer alive in memory. When multiple session hooks started simultaneously without a startup lock, each one saw a slow health response and spawned another process. The minimal fix is to defer auto-watch until the server listen callback succeeds, exit immediately on port conflicts, and coordinate spawns with an atomic lock file.",
+      "protectedLiterals": []
+    },
+    {
+      "id": "reply-prose-2",
+      "category": "prose",
+      "text": "Between a single stat-cached JSON file and SQLite, the stat-cached JSON file wins for small read-heavy state because startup stays zero-dependency and rollback is just deleting one file. To avoid corruption on abrupt shutdown, write to a temporary sibling file and perform an atomic rename, and debounce rapid cache-hit updates instead of flushing synchronously on every request. Only move to SQLite once the cache grows past tens of megabytes or requires concurrent multi-process writes.",
+      "protectedLiterals": []
+    },
+    {
+      "id": "reply-prose-3",
+      "category": "prose",
+      "text": "The routing review uncovered two reliability gaps. First, when only one provider route remained outside cooldown, it inherited the full two-minute timeout budget instead of failing fast into the safety cascade, causing user-visible stalls whenever that free endpoint hung. Second, payment-required responses shared a short transient cooldown, so exhausted paid routes kept getting retried every fifteen seconds instead of backing off for ten minutes.",
+      "protectedLiterals": []
+    },
+    {
+      "id": "reply-prose-4",
+      "category": "prose",
+      "text": "Prompt caching discounts repeated input prefixes by up to ninety percent only when every byte from the start of the system instructions through the prior conversation turns matches the previous request. If a naive translation proxy re-translates historical messages or lets translated native text re-enter the history, the prefix hash changes and the provider bills full input pricing for the entire thread. Storing exact original English turns and restoring them verbatim keeps the cache hit rate intact across the whole session.",
+      "protectedLiterals": []
+    },
+    {
+      "id": "reply-code-1",
+      "category": "code_mixed",
+      "text": "Updated `src/core/route-health.mjs` so `TimeoutError` receives a 60-second base cooldown (escalating up to 180 seconds) while regular network hiccups keep 15 seconds:\n```js\nconst isTimeoutErr =\n  String(name || '') === 'TimeoutError' ||\n  /aborted due to timeout|\\btimeout\\b|etimedout/i.test(lower);\nreturn {\n  kind: 'transient_outage',\n  cooldownMs: isTimeoutErr ? 60_000 : TRANSIENT_BASE_COOLDOWN_MS\n};\n```\nAlso added a deterministic regression test in `test/native-cdp-zero-leak.test.mjs` verifying fast failover and cooldown skipping.",
+      "protectedLiterals": [
+        "src/core/route-health.mjs",
+        "TimeoutError",
+        "transient_outage",
+        "TRANSIENT_BASE_COOLDOWN_MS",
+        "test/native-cdp-zero-leak.test.mjs"
+      ]
+    },
+    {
+      "id": "reply-code-2",
+      "category": "code_mixed",
+      "text": "Fixed the startup race in `src/server.mjs` and `src/core/lib.mjs`. On `EADDRINUSE`, `server.on('error')` now calls `bridge.close()` and exits immediately with code `1` so no orphan timers remain. Verified cleanly with:\n```powershell\nnpm run check\nnpm test\nnode src/cli.mjs status\n```\nAll 87 automated tests pass and only a single `server.mjs` instance listens on `127.0.0.1:24131`.",
+      "protectedLiterals": [
+        "src/server.mjs",
+        "src/core/lib.mjs",
+        "EADDRINUSE",
+        "server.on('error')",
+        "bridge.close()",
+        "npm run check",
+        "npm test",
+        "node src/cli.mjs status",
+        "127.0.0.1:24131"
+      ]
+    },
+    {
+      "id": "reply-code-3",
+      "category": "code_mixed",
+      "text": "Create a partial composite index matching the equality filter and sort order so PostgreSQL serves the top 50 rows with a backward index scan:\n```sql\nCREATE INDEX CONCURRENTLY idx_agent_sessions_active_updated\nON agent_sessions (updated_at DESC)\nWHERE status = 'active';\n```\nRun `EXPLAIN (ANALYZE, BUFFERS)` afterward to confirm an `Index Scan` with zero heap sort and minimal shared buffer reads.",
+      "protectedLiterals": [
+        "CREATE INDEX CONCURRENTLY idx_agent_sessions_active_updated",
+        "ON agent_sessions (updated_at DESC)",
+        "WHERE status = 'active';",
+        "EXPLAIN (ANALYZE, BUFFERS)",
+        "Index Scan"
+      ]
+    },
+    {
+      "id": "reply-code-4",
+      "category": "code_mixed",
+      "text": "Fixed `protect()` in `src/core/translator.mjs` so angle-bracket links like `[shot.png](<file:///D:/My Photos/render (1).png>)` and parenthesized filenames are masked before translation and restored verbatim. Added unit coverage verifying that file pills and React URI handlers remain clickable after display translation.",
+      "protectedLiterals": [
+        "protect()",
+        "src/core/translator.mjs",
+        "file:///D:/My Photos/render (1).png"
+      ]
+    }
+  ]
+}

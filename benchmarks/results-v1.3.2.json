@@ -1,0 +1,2099 @@
+{
+  "meta": {
+    "version": "1.3.2",
+    "generatedAt": "2026-12-30T21:58:15.742Z",
+    "corpusFile": "benchmarks/prompts.json",
+    "promptCount": 16,
+    "replyTranslationCount": 16,
+    "hasTiktokenCl100k": true,
+    "hasTiktokenO200k": true,
+    "hasGeminiCountTokens": true,
+    "tokenizers": [
+      "cl100k_base",
+      "o200k_base",
+      "gemini_count_tokens"
+    ],
+    "modelsUsed": [
+      "openai/gpt-oss-20b",
+      "deepseek/deepseek-v4.1-flash-1214-free",
+      "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "particle-ai/particle-1:free"
+    ],
+    "medianLatencyMs": 2990,
+    "protectedLiterals": {
+      "passed": 82,
+      "total": 82,
+      "passRatePct": 100
+    }
+  },
+  "userPrompts": [
+    {
+      "id": "ru-prose-1",
+      "lang": "ru",
+      "category": "prose",
+      "nativeText": "Посмотри, пожалуйста, почему после перезапуска фонового сервиса у нас накапливаются лишние процессы и растёт потребление памяти. Не трогай пользовательские настройки и сначала объясни первопричину простыми словами, а потом предложи минимальный и безопасный план исправления с проверкой на тестах.",
+      "enText": "Please investigate why, after restarting the background service, we accumulate unnecessary processes and memory usage grows. Do not touch user settings; first explain the root cause in plain language, then suggest a minimal and safe fix plan with test verification.",
+      "model": "openai/gpt-oss-20b",
+      "ms": 859,
+      "usage": {
+        "inputTokens": 388,
+        "outputTokens": 421,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 0,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 176,
+          "en": 67
+        },
+        "cl100k_base": {
+          "native": 126,
+          "en": 46
+        },
+        "o200k_base": {
+          "native": 69,
+          "en": 46
+        },
+        "gemini_count_tokens": {
+          "native": 66,
+          "en": 46
+        }
+      }
+    },
+    {
+      "id": "ru-prose-2",
+      "lang": "ru",
+      "category": "prose",
+      "nativeText": "Мне нужно сравнить два подхода к кэшированию переводов между перезапусками: хранить всё в одном компактном JSON-файле с проверкой времени изменения или перенести историю в локальную базу данных. Оцени риски повреждения данных при аварийном завершении процесса, скорость холодного старта и сложность отката.",
+      "enText": "I need to compare two approaches to caching translations across restarts: storing everything in a single compact JSON file with modification-time checks, or moving the history to a local database. Assess the risks of data corruption during an abnormal process termination, cold start speed, and rollback complexity.",
+      "model": "deepseek/deepseek-v4.1-flash-1214-free",
+      "ms": 1447,
+      "usage": {
+        "inputTokens": 365,
+        "outputTokens": 181,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 0,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 180,
+          "en": 79
+        },
+        "cl100k_base": {
+          "native": 122,
+          "en": 55
+        },
+        "o200k_base": {
+          "native": 74,
+          "en": 55
+        },
+        "gemini_count_tokens": {
+          "native": 70,
+          "en": 55
+        }
+      }
+    },
+    {
+      "id": "ru-prose-3",
+      "lang": "ru",
+      "category": "prose",
+      "nativeText": "Сделай подробное ревью архитектуры маршрутизатора запросов: проверь, не теряются ли заголовки авторизации при переключении резервных серверов, корректно ли отрабатывают таймауты при зависании внешнего провайдера и нет ли утечек секретов в логах ошибок.",
+      "enText": "Do a detailed review of the request router architecture: check whether authorization headers are lost when switching to backup servers, whether timeouts are handled correctly when an external provider hangs, and whether there are any secret leaks in error logs.",
+      "model": "deepseek/deepseek-v4.1-flash-1214-free",
+      "ms": 1156,
+      "usage": {
+        "inputTokens": 365,
+        "outputTokens": 93,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 0,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 150,
+          "en": 66
+        },
+        "cl100k_base": {
+          "native": 108,
+          "en": 44
+        },
+        "o200k_base": {
+          "native": 66,
+          "en": 45
+        },
+        "gemini_count_tokens": {
+          "native": 71,
+          "en": 44
+        }
+      }
+    },
+    {
+      "id": "ru-prose-4",
+      "lang": "ru",
+      "category": "prose",
+      "nativeText": "Объясни, как работает сохранение скидки на кэш промптов в длинной переписке с моделью. Почему даже небольшое изменение формулировки старого ответа в истории сбрасывает кэш и как гарантировать побайтовое совпадение префикса на каждом следующем шаге диалога.",
+      "enText": "Explain how prompt cache discount retention works in a long conversation with a model. Why does even a small change in the wording of an old response in the history reset the cache, and how can you guarantee byte-for-byte prefix matching at every subsequent step of the dialogue.",
+      "model": "deepseek/deepseek-v4.1-flash-1214-free",
+      "ms": 1535,
+      "usage": {
+        "inputTokens": 361,
+        "outputTokens": 89,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 0,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 152,
+          "en": 70
+        },
+        "cl100k_base": {
+          "native": 115,
+          "en": 54
+        },
+        "o200k_base": {
+          "native": 70,
+          "en": 53
+        },
+        "gemini_count_tokens": {
+          "native": 71,
+          "en": 55
+        }
+      }
+    },
+    {
+      "id": "ru-code-1",
+      "lang": "ru",
+      "category": "code_mixed",
+      "nativeText": "В файле `src/core/route-health.mjs` метод `recordFailure()` ставит слишком короткую паузу после таймаута. Проверь, почему `TimeoutError` попадает в ветку на 15 секунд вместо 60:\n```js\nif (status >= 500 || /timeout|aborted/i.test(lower)) {\n  return { kind: 'transient_outage', cooldownMs: 15_000 };\n}\n```\nСделай отдельный интервал для таймаутов и добавь регрессионный тест в `test/native-cdp-zero-leak.test.mjs`.",
+      "enText": "In file `src/core/route-health.mjs`, method `recordFailure()` sets too short a pause after timeout. Check why `TimeoutError` falls into the 15-second branch instead of 60:\n```js\nif (status >= 500 || /timeout|aborted/i.test(lower)) {\n  return { kind: 'transient_outage', cooldownMs: 15_000 };\n}\n```\nMake a separate interval for timeouts and add a regression test in `test/native-cdp-zero-leak.test.mjs`.",
+      "model": "deepseek/deepseek-v4.1-flash-1214-free",
+      "ms": 2069,
+      "usage": {
+        "inputTokens": 407,
+        "outputTokens": 469,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 6,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 164,
+          "en": 101
+        },
+        "cl100k_base": {
+          "native": 159,
+          "en": 108
+        },
+        "o200k_base": {
+          "native": 126,
+          "en": 109
+        },
+        "gemini_count_tokens": {
+          "native": 151,
+          "en": 132
+        }
+      }
+    },
+    {
+      "id": "ru-code-2",
+      "lang": "ru",
+      "category": "code_mixed",
+      "nativeText": "При запуске `node src/cli.mjs start --port 24131 --data-dir D:/AI/tools/tra/.local` иногда падает ошибка `EADDRINUSE` и второй процесс остаётся висеть в памяти. Посмотри обработчик `server.on('error')` в `src/server.mjs` и убедись, что при занятом порту `bridge.close()` и `process.exit(1)` вызываются немедленно.",
+      "enText": "When running `node src/cli.mjs start --port 24131 --data-dir D:/AI/tools/tra/.local`, the error `EADDRINUSE` sometimes occurs and the second process remains hanging in memory. Look at the `server.on('error')` handler in `src/server.mjs` and make sure that when the port is busy, `bridge.close()` and `process.exit(1)` are called immediately.",
+      "model": "deepseek/deepseek-v4.1-flash-1214-free",
+      "ms": 1567,
+      "usage": {
+        "inputTokens": 415,
+        "outputTokens": 151,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 6,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 130,
+          "en": 86
+        },
+        "cl100k_base": {
+          "native": 125,
+          "en": 88
+        },
+        "o200k_base": {
+          "native": 94,
+          "en": 89
+        },
+        "gemini_count_tokens": {
+          "native": 108,
+          "en": 100
+        }
+      }
+    },
+    {
+      "id": "ru-code-3",
+      "lang": "ru",
+      "category": "code_mixed",
+      "nativeText": "Перепиши SQL-запрос для выборки активных сессий, чтобы убрать полное сканирование таблицы и избежать блокировки при одновременных записях:\n```sql\nSELECT session_id, user_id, updated_at\nFROM agent_sessions\nWHERE status = 'active' AND updated_at > NOW() - INTERVAL '24 hours'\nORDER BY updated_at DESC\nLIMIT 50;\n```\nПодскажи, какой составной индекс лучше создать в PostgreSQL и как проверить план через `EXPLAIN (ANALYZE, BUFFERS)`.",
+      "enText": "Rewrite the SQL query for selecting active sessions so as to eliminate a full table scan and avoid locking during concurrent writes:\n```sql\nSELECT session_id, user_id, updated_at\nFROM agent_sessions\nWHERE status = 'active' AND updated_at > NOW() - INTERVAL '24 hours'\nORDER BY updated_at DESC\nLIMIT 50;\n```\nTell me which composite index is best to create in PostgreSQL and how to check the plan via `EXPLAIN (ANALYZE, BUFFERS)`.",
+      "model": "deepseek/deepseek-v4.1-flash-1214-free",
+      "ms": 1484,
+      "usage": {
+        "inputTokens": 371,
+        "outputTokens": 282,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 4,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 179,
+          "en": 107
+        },
+        "cl100k_base": {
+          "native": 142,
+          "en": 102
+        },
+        "o200k_base": {
+          "native": 120,
+          "en": 105
+        },
+        "gemini_count_tokens": {
+          "native": 124,
+          "en": 112
+        }
+      }
+    },
+    {
+      "id": "ru-code-4",
+      "lang": "ru",
+      "category": "code_mixed",
+      "nativeText": "У нас сломался парсинг ссылок на локальные скриншоты вроде `[shot.png](<file:///D:/My Photos/render (1).png>)`. Проверь регулярку в `protect()` внутри `src/core/translator.mjs`, чтобы пути с пробелами и круглыми скобками сохранялись в токене `__CT_` без искажений.",
+      "enText": "Our parsing of links to local screenshots like `[shot.png](<file:///D:/My Photos/render (1).png>)` is broken. Check the regex in `protect()` inside `src/core/translator.mjs` so that paths with spaces and parentheses are preserved in the token `__CT_` without distortion.",
+      "model": "deepseek/deepseek-v4.1-flash-1214-free",
+      "ms": 1255,
+      "usage": {
+        "inputTokens": 390,
+        "outputTokens": 195,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 3,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 122,
+          "en": 68
+        },
+        "cl100k_base": {
+          "native": 111,
+          "en": 65
+        },
+        "o200k_base": {
+          "native": 81,
+          "en": 65
+        },
+        "gemini_count_tokens": {
+          "native": 85,
+          "en": 70
+        }
+      }
+    },
+    {
+      "id": "zh-prose-1",
+      "lang": "zh",
+      "category": "prose",
+      "nativeText": "请帮我排查一下为什么后台服务重启之后会出现多个重复进程，而且内存占用持续升高。不要改动用户现有的本地配置文件，先用通俗的语言说明根本原因，再给出一个最小化且安全的修复方案，并补充对应的自动化测试。",
+      "enText": "Please help me troubleshoot why the backend service spawns multiple duplicate processes after a restart, and why memory usage keeps climbing. Do not modify the user's existing local config files. First explain the root cause in plain language, then provide a minimal and safe fix, and finally add corresponding automated tests.",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "ms": 3184,
+      "usage": {
+        "inputTokens": 334,
+        "outputTokens": 176,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 0,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 64,
+          "en": 82
+        },
+        "cl100k_base": {
+          "native": 101,
+          "en": 59
+        },
+        "o200k_base": {
+          "native": 71,
+          "en": 58
+        },
+        "gemini_count_tokens": {
+          "native": 57,
+          "en": 60
+        }
+      }
+    },
+    {
+      "id": "zh-prose-2",
+      "lang": "zh",
+      "category": "prose",
+      "nativeText": "我需要对比两种跨重启翻译缓存方案：一种是把缓存保存在单个带文件修改时间校验的紧凑 JSON 文件里，另一种是迁移到本地 SQLite 数据库。请从进程异常崩溃时的数据损坏风险、冷启动延迟以及一键回滚复杂度三个维度进行分析。",
+      "enText": "I need to compare two cross-restart translation cache solutions: one stores the cache in a single compact JSON file with file modification time validation, the other migrates to a local SQLite database. Please analyze from three dimensions: data corruption risk on abnormal process crash, cold start latency, and one-click rollback complexity.",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "ms": 2136,
+      "usage": {
+        "inputTokens": 353,
+        "outputTokens": 435,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 0,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 67,
+          "en": 86
+        },
+        "cl100k_base": {
+          "native": 114,
+          "en": 62
+        },
+        "o200k_base": {
+          "native": 80,
+          "en": 62
+        },
+        "gemini_count_tokens": {
+          "native": 62,
+          "en": 63
+        }
+      }
+    },
+    {
+      "id": "zh-prose-3",
+      "lang": "zh",
+      "category": "prose",
+      "nativeText": "请对请求路由器的架构做一次全面安全审查：确认切换到备用服务商时认证请求头不会丢失，外部接口长时间无响应时超时熔断能够及时触发，并且错误日志与状态接口中绝对不会泄露任何明文密钥。",
+      "enText": "Please conduct a comprehensive security review of the request router architecture: confirm that authentication headers are not lost when switching to a backup provider, that timeout circuit breakers trigger promptly when external interfaces are unresponsive for a long time, and that error logs and status interfaces never leak any plaintext keys.",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "ms": 1983,
+      "usage": {
+        "inputTokens": 332,
+        "outputTokens": 389,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 0,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 58,
+          "en": 87
+        },
+        "cl100k_base": {
+          "native": 94,
+          "en": 57
+        },
+        "o200k_base": {
+          "native": 68,
+          "en": 56
+        },
+        "gemini_count_tokens": {
+          "native": 55,
+          "en": 55
+        }
+      }
+    },
+    {
+      "id": "zh-prose-4",
+      "lang": "zh",
+      "category": "prose",
+      "nativeText": "请解释在多轮编程对话中提示词缓存折扣是如何生效的。为什么哪怕只微调了历史回复中的几个词也会导致缓存失效，以及如何在本地代理层保证每一轮请求的前缀上下文都与原始英文完全一致。",
+      "enText": "Please explain how prompt caching discounts work in multi-turn programming conversations. Why does even a slight tweak of a few words in the historical response cause cache invalidation, and how to ensure at the local proxy layer that the prefix context of each request matches the original English exactly.",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "ms": 5580,
+      "usage": {
+        "inputTokens": 327,
+        "outputTokens": 403,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 0,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 56,
+          "en": 77
+        },
+        "cl100k_base": {
+          "native": 101,
+          "en": 54
+        },
+        "o200k_base": {
+          "native": 65,
+          "en": 54
+        },
+        "gemini_count_tokens": {
+          "native": 51,
+          "en": 55
+        }
+      }
+    },
+    {
+      "id": "zh-code-1",
+      "lang": "zh",
+      "category": "code_mixed",
+      "nativeText": "在文件 `src/core/route-health.mjs` 中，`recordFailure()` 对超时错误设置的冷却时间太短了。请检查为什么 `TimeoutError` 会落到 15 秒而不是 60 秒：\n```js\nif (status >= 500 || /timeout|aborted/i.test(lower)) {\n  return { kind: 'transient_outage', cooldownMs: 15_000 };\n}\n```\n请为超时错误增加单独的冷却时长，并在 `test/native-cdp-zero-leak.test.mjs` 中补充回归测试。",
+      "enText": "In file `src/core/route-health.mjs`, the cooldown set by `recordFailure()` for timeout errors is too short. Please check why `TimeoutError` ends up at 15 seconds instead of 60 seconds:\n```js\nif (status >= 500 || /timeout|aborted/i.test(lower)) {\n  return { kind: 'transient_outage', cooldownMs: 15_000 };\n}\n```\nPlease add a separate cooldown duration for timeout errors and add a regression test in `test/native-cdp-zero-leak.test.mjs`.",
+      "model": "particle-ai/particle-1:free",
+      "ms": 2990,
+      "usage": {
+        "inputTokens": 431,
+        "outputTokens": 163,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 6,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 100,
+          "en": 109
+        },
+        "cl100k_base": {
+          "native": 147,
+          "en": 114
+        },
+        "o200k_base": {
+          "native": 125,
+          "en": 114
+        },
+        "gemini_count_tokens": {
+          "native": 139,
+          "en": 137
+        }
+      }
+    },
+    {
+      "id": "zh-code-2",
+      "lang": "zh",
+      "category": "code_mixed",
+      "nativeText": "执行 `node src/cli.mjs start --port 24131 --data-dir D:/AI/tools/tra/.local` 时偶尔会遇到 `EADDRINUSE` 报错，但第二个进程仍滞留在后台。请检查 `src/server.mjs` 中的 `server.on('error')`，确保端口被占用时立刻执行 `bridge.close()` 和 `process.exit(1)`。",
+      "enText": "When executing `node src/cli.mjs start --port 24131 --data-dir D:/AI/tools/tra/.local`, an `EADDRINUSE` error occasionally occurs, but the second process remains stuck in the background. Please check `server.on('error')` in `src/server.mjs`, and ensure that when the port is occupied, `bridge.close()` and `process.exit(1)` are executed immediately.",
+      "model": "particle-ai/particle-1:free",
+      "ms": 5441,
+      "usage": {
+        "inputTokens": 424,
+        "outputTokens": 283,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 6,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 70,
+          "en": 88
+        },
+        "cl100k_base": {
+          "native": 105,
+          "en": 87
+        },
+        "o200k_base": {
+          "native": 93,
+          "en": 88
+        },
+        "gemini_count_tokens": {
+          "native": 94,
+          "en": 99
+        }
+      }
+    },
+    {
+      "id": "zh-code-3",
+      "lang": "zh",
+      "category": "code_mixed",
+      "nativeText": "请优化下面这条查询活跃会话的 SQL 语句，避免全表扫描并降低高并发写入时的锁竞争：\n```sql\nSELECT session_id, user_id, updated_at\nFROM agent_sessions\nWHERE status = 'active' AND updated_at > NOW() - INTERVAL '24 hours'\nORDER BY updated_at DESC\nLIMIT 50;\n```\n同时说明在 PostgreSQL 中应该建立怎样的复合索引，并演示如何用 `EXPLAIN (ANALYZE, BUFFERS)` 验证执行计划。",
+      "enText": "Please optimize the following SQL statement for querying active sessions, avoiding full table scans and reducing lock contention under high-concurrency writes:\n```sql\nSELECT session_id, user_id, updated_at\nFROM agent_sessions\nWHERE status = 'active' AND updated_at > NOW() - INTERVAL '24 hours'\nORDER BY updated_at DESC\nLIMIT 50;\n```\n Also explain what composite index should be created in PostgreSQL, and demonstrate how to use `EXPLAIN (ANALYZE, BUFFERS)` to verify the execution plan.",
+      "model": "particle-ai/particle-1:free",
+      "ms": 3006,
+      "usage": {
+        "inputTokens": 392,
+        "outputTokens": 183,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 4,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 100,
+          "en": 122
+        },
+        "cl100k_base": {
+          "native": 140,
+          "en": 106
+        },
+        "o200k_base": {
+          "native": 119,
+          "en": 110
+        },
+        "gemini_count_tokens": {
+          "native": 116,
+          "en": 118
+        }
+      }
+    },
+    {
+      "id": "zh-code-4",
+      "lang": "zh",
+      "category": "code_mixed",
+      "nativeText": "本地截图链接（例如 `[shot.png](<file:///D:/My Photos/render (1).png>)`）在翻译后无法点击。请检查 `src/core/translator.mjs` 里的 `protect()` 正则规则，确保包含空格和括号的路径会被完整保护而不被破坏。",
+      "enText": "Local screenshot links (for example, `[shot.png](<file:///D:/My Photos/render (1).png>)`) cannot be clicked after translation. Please check the `protect()` regex rule in `src/core/translator.mjs` to ensure that paths containing spaces and parentheses are fully protected and not broken.",
+      "model": "particle-ai/particle-1:free",
+      "ms": 2860,
+      "usage": {
+        "inputTokens": 384,
+        "outputTokens": 167,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 3,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 58,
+          "en": 72
+        },
+        "cl100k_base": {
+          "native": 91,
+          "en": 63
+        },
+        "o200k_base": {
+          "native": 70,
+          "en": 63
+        },
+        "gemini_count_tokens": {
+          "native": 68,
+          "en": 68
+        }
+      }
+    }
+  ],
+  "agentReplies": [
+    {
+      "id": "reply-prose-1-ru",
+      "baseId": "reply-prose-1",
+      "lang": "ru",
+      "category": "prose",
+      "enText": "Root cause identified: the duplicate background daemons accumulated because auto-watch started before the HTTP port was bound, and a failed bind left the watcher timer alive in memory. When multiple session hooks started simultaneously without a startup lock, each one saw a slow health response and spawned another process. The minimal fix is to defer auto-watch until the server listen callback succeeds, exit immediately on port conflicts, and coordinate spawns with an atomic lock file.",
+      "nativeText": "Первопричина установлена: дублирующиеся фоновые демоны накапливались, потому что автонаблюдение запускалось до привязки HTTP-порта, а неудачная привязка оставляла таймер наблюдателя активным в памяти. Когда несколько хуков сессий запускались одновременно без блокировки запуска, каждый из них получал медленный ответ проверки работоспособности и порождал ещё один процесс. Минимальное исправление — отложить автонаблюдение до успешного вызова callback прослушивания сервера, немедленно завершаться при конфликтах портов и координировать порождение процессов с помощью атомарного файла блокировки.",
+      "model": "particle-ai/particle-1:free",
+      "ms": 8768,
+      "usage": {
+        "inputTokens": 402,
+        "outputTokens": 589,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 0,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 352,
+          "en": 123
+        },
+        "cl100k_base": {
+          "native": 239,
+          "en": 86
+        },
+        "o200k_base": {
+          "native": 145,
+          "en": 87
+        },
+        "gemini_count_tokens": {
+          "native": 138,
+          "en": 89
+        }
+      }
+    },
+    {
+      "id": "reply-prose-2-ru",
+      "baseId": "reply-prose-2",
+      "lang": "ru",
+      "category": "prose",
+      "enText": "Between a single stat-cached JSON file and SQLite, the stat-cached JSON file wins for small read-heavy state because startup stays zero-dependency and rollback is just deleting one file. To avoid corruption on abrupt shutdown, write to a temporary sibling file and perform an atomic rename, and debounce rapid cache-hit updates instead of flushing synchronously on every request. Only move to SQLite once the cache grows past tens of megabytes or requires concurrent multi-process writes.",
+      "nativeText": "Между одиночным JSON-файлом с кэшированием stat и SQLite, JSON-файл с кэшированием stat выигрывает для небольшого состояния с частыми чтениями, потому что запуск остаётся без зависимостей, а откат — это просто удаление одного файла. Чтобы избежать повреждения при внезапном завершении, записывайте во временный соседний файл и выполняйте атомарное переименование, а также откладывайте быстрые обновления при попадании в кэш вместо синхронного сброса при каждом запросе. Переходите на SQLite только тогда, когда кэш вырастет за десятки мегабайт или потребуются одновременные записи из нескольких процессов.",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "ms": 4294,
+      "usage": {
+        "inputTokens": 340,
+        "outputTokens": 721,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 0,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 346,
+          "en": 122
+        },
+        "cl100k_base": {
+          "native": 258,
+          "en": 91
+        },
+        "o200k_base": {
+          "native": 151,
+          "en": 91
+        },
+        "gemini_count_tokens": {
+          "native": 150,
+          "en": 93
+        }
+      }
+    },
+    {
+      "id": "reply-prose-3-ru",
+      "baseId": "reply-prose-3",
+      "lang": "ru",
+      "category": "prose",
+      "enText": "The routing review uncovered two reliability gaps. First, when only one provider route remained outside cooldown, it inherited the full two-minute timeout budget instead of failing fast into the safety cascade, causing user-visible stalls whenever that free endpoint hung. Second, payment-required responses shared a short transient cooldown, so exhausted paid routes kept getting retried every fifteen seconds instead of backing off for ten minutes.",
+      "nativeText": "Ревью маршрутизации выявило два пробела в надежности. Во-первых, когда оставался только один маршрут провайдера вне периода охлаждения, он наследовал полный двухминутный бюджет таймаута вместо быстрого перехода в каскад безопасности, что вызывало заметные пользователю зависания, когда этот свободный эндпоинт подвисал. Во-вторых, ответы, требующие оплаты, использовали общий короткий временный период охлаждения, поэтому исчерпанные платные маршруты продолжали повторяться каждые пятнадцать секунд вместо того, чтобы отступать на десять минут.",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "ms": 4520,
+      "usage": {
+        "inputTokens": 324,
+        "outputTokens": 741,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 0,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 323,
+          "en": 113
+        },
+        "cl100k_base": {
+          "native": 244,
+          "en": 76
+        },
+        "o200k_base": {
+          "native": 133,
+          "en": 76
+        },
+        "gemini_count_tokens": {
+          "native": 131,
+          "en": 79
+        }
+      }
+    },
+    {
+      "id": "reply-prose-4-ru",
+      "baseId": "reply-prose-4",
+      "lang": "ru",
+      "category": "prose",
+      "enText": "Prompt caching discounts repeated input prefixes by up to ninety percent only when every byte from the start of the system instructions through the prior conversation turns matches the previous request. If a naive translation proxy re-translates historical messages or lets translated native text re-enter the history, the prefix hash changes and the provider bills full input pricing for the entire thread. Storing exact original English turns and restoring them verbatim keeps the cache hit rate intact across the whole session.",
+      "nativeText": "Кэширование промптов даёт скидку до девяноста процентов на повторяющиеся префиксы ввода только в том случае, если каждый байт от начала системных инструкций через предыдущие витки разговора совпадает с предыдущим запросом. Если наивный прокси-переводчик переводит исторические сообщения повторно или позволяет переведённому нативному тексту снова попасть в историю, хэш префикса меняется, и провайдер выставляет полную стоимость ввода за весь тред. Хранение точных оригинальных английских витков и их восстановление дословно сохраняет коэффициент попаданий в кэш неизменным на протяжении всей сессии.",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "ms": 5096,
+      "usage": {
+        "inputTokens": 333,
+        "outputTokens": 781,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 0,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 357,
+          "en": 133
+        },
+        "cl100k_base": {
+          "native": 264,
+          "en": 90
+        },
+        "o200k_base": {
+          "native": 152,
+          "en": 90
+        },
+        "gemini_count_tokens": {
+          "native": 143,
+          "en": 91
+        }
+      }
+    },
+    {
+      "id": "reply-code-1-ru",
+      "baseId": "reply-code-1",
+      "lang": "ru",
+      "category": "code_mixed",
+      "enText": "Updated `src/core/route-health.mjs` so `TimeoutError` receives a 60-second base cooldown (escalating up to 180 seconds) while regular network hiccups keep 15 seconds:\n```js\nconst isTimeoutErr =\n  String(name || '') === 'TimeoutError' ||\n  /aborted due to timeout|\\btimeout\\b|etimedout/i.test(lower);\nreturn {\n  kind: 'transient_outage',\n  cooldownMs: isTimeoutErr ? 60_000 : TRANSIENT_BASE_COOLDOWN_MS\n};\n```\nAlso added a deterministic regression test in `test/native-cdp-zero-leak.test.mjs` verifying fast failover and cooldown skipping.",
+      "nativeText": "Обновлено `src/core/route-health.mjs`, чтобы `TimeoutError` получал базовый кулдаун 60 секунд (эскалирующий до 180 секунд), в то время как обычные сетевые сбои сохраняют 15 секунд:\n```js\nconst isTimeoutErr =\n  String(name || '') === 'TimeoutError' ||\n  /aborted due to timeout|\\btimeout\\b|etimedout/i.test(lower);\nreturn {\n  kind: 'transient_outage',\n  cooldownMs: isTimeoutErr ? 60_000 : TRANSIENT_BASE_COOLDOWN_MS\n};\n```\nТакже добавлен детерминированный регрессионный тест в `test/native-cdp-zero-leak.test.mjs`, проверяющий быстрый фейловер и пропуск кулдауна.",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "ms": 3183,
+      "usage": {
+        "inputTokens": 363,
+        "outputTokens": 637,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 5,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 219,
+          "en": 135
+        },
+        "cl100k_base": {
+          "native": 208,
+          "en": 142
+        },
+        "o200k_base": {
+          "native": 169,
+          "en": 142
+        },
+        "gemini_count_tokens": {
+          "native": 200,
+          "en": 174
+        }
+      }
+    },
+    {
+      "id": "reply-code-2-ru",
+      "baseId": "reply-code-2",
+      "lang": "ru",
+      "category": "code_mixed",
+      "enText": "Fixed the startup race in `src/server.mjs` and `src/core/lib.mjs`. On `EADDRINUSE`, `server.on('error')` now calls `bridge.close()` and exits immediately with code `1` so no orphan timers remain. Verified cleanly with:\n```powershell\nnpm run check\nnpm test\nnode src/cli.mjs status\n```\nAll 87 automated tests pass and only a single `server.mjs` instance listens on `127.0.0.1:24131`.",
+      "nativeText": "Исправлена гонка при запуске в `src/server.mjs` и `src/core/lib.mjs`. В `EADDRINUSE` `server.on('error')` теперь вызывает `bridge.close()` и немедленно завершается с кодом `1`, чтобы не оставалось осиротевших таймеров. Проверено без ошибок с помощью:\n```powershell\nnpm run check\nnpm test\nnode src/cli.mjs status\n```\nВсе 87 автоматических тестов проходят, и только один экземпляр `server.mjs` прослушивает `127.0.0.1:24131`.",
+      "model": "particle-ai/particle-1:free",
+      "ms": 2808,
+      "usage": {
+        "inputTokens": 469,
+        "outputTokens": 216,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 9,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 184,
+          "en": 96
+        },
+        "cl100k_base": {
+          "native": 168,
+          "en": 107
+        },
+        "o200k_base": {
+          "native": 130,
+          "en": 109
+        },
+        "gemini_count_tokens": {
+          "native": 148,
+          "en": 124
+        }
+      }
+    },
+    {
+      "id": "reply-code-3-ru",
+      "baseId": "reply-code-3",
+      "lang": "ru",
+      "category": "code_mixed",
+      "enText": "Create a partial composite index matching the equality filter and sort order so PostgreSQL serves the top 50 rows with a backward index scan:\n```sql\nCREATE INDEX CONCURRENTLY idx_agent_sessions_active_updated\nON agent_sessions (updated_at DESC)\nWHERE status = 'active';\n```\nRun `EXPLAIN (ANALYZE, BUFFERS)` afterward to confirm an `Index Scan` with zero heap sort and minimal shared buffer reads.",
+      "nativeText": "Создайте частичный составной индекс, соответствующий фильтру равенства и порядку сортировки, чтобы PostgreSQL возвращал первые 50 строк с помощью обратного сканирования индекса:\n```sql\nCREATE INDEX CONCURRENTLY idx_agent_sessions_active_updated\nON agent_sessions (updated_at DESC)\nWHERE status = 'active';\n```\nЗатем выполните `EXPLAIN (ANALYZE, BUFFERS)`, чтобы подтвердить `Index Scan` с нулевой сортировкой в куче и минимальным числом чтений разделяемых буферов.",
+      "model": "particle-ai/particle-1:free",
+      "ms": 2557,
+      "usage": {
+        "inputTokens": 389,
+        "outputTokens": 141,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 5,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 212,
+          "en": 99
+        },
+        "cl100k_base": {
+          "native": 158,
+          "en": 87
+        },
+        "o200k_base": {
+          "native": 122,
+          "en": 90
+        },
+        "gemini_count_tokens": {
+          "native": 123,
+          "en": 97
+        }
+      }
+    },
+    {
+      "id": "reply-code-4-ru",
+      "baseId": "reply-code-4",
+      "lang": "ru",
+      "category": "code_mixed",
+      "enText": "Fixed `protect()` in `src/core/translator.mjs` so angle-bracket links like `[shot.png](<file:///D:/My Photos/render (1).png>)` and parenthesized filenames are masked before translation and restored verbatim. Added unit coverage verifying that file pills and React URI handlers remain clickable after display translation.",
+      "nativeText": "Исправлено `protect()` в `src/core/translator.mjs` так, чтобы ссылки в угловых скобках вроде `[shot.png](<file:///D:/My Photos/render (1).png>)` и имена файлов в скобках маскировались перед переводом и восстанавливались дословно. Добавлено юнит-покрытие, проверяющее, что файловые пиллы и обработчики URI React остаются кликабельными после перевода для отображения.",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "ms": 3240,
+      "usage": {
+        "inputTokens": 334,
+        "outputTokens": 663,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 3,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 182,
+          "en": 80
+        },
+        "cl100k_base": {
+          "native": 150,
+          "en": 67
+        },
+        "o200k_base": {
+          "native": 104,
+          "en": 68
+        },
+        "gemini_count_tokens": {
+          "native": 108,
+          "en": 71
+        }
+      }
+    },
+    {
+      "id": "reply-prose-1-zh",
+      "baseId": "reply-prose-1",
+      "lang": "zh",
+      "category": "prose",
+      "enText": "Root cause identified: the duplicate background daemons accumulated because auto-watch started before the HTTP port was bound, and a failed bind left the watcher timer alive in memory. When multiple session hooks started simultaneously without a startup lock, each one saw a slow health response and spawned another process. The minimal fix is to defer auto-watch until the server listen callback succeeds, exit immediately on port conflicts, and coordinate spawns with an atomic lock file.",
+      "nativeText": "根因已识别：重复的后台守护进程累积是因为自动监视在 HTTP 端口绑定之前启动，且绑定失败导致监视器定时器残留在内存中。当多个会话钩子在没有启动锁的情况下同时启动时，每个都看到了缓慢的健康检查响应并生成了另一个进程。最小修复是将自动监视推迟到服务器监听回调成功时，在端口冲突时立即退出，并使用原子锁文件协调生成。",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "ms": 2848,
+      "usage": {
+        "inputTokens": 338,
+        "outputTokens": 501,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 0,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 100,
+          "en": 123
+        },
+        "cl100k_base": {
+          "native": 165,
+          "en": 86
+        },
+        "o200k_base": {
+          "native": 115,
+          "en": 87
+        },
+        "gemini_count_tokens": {
+          "native": 97,
+          "en": 89
+        }
+      }
+    },
+    {
+      "id": "reply-prose-2-zh",
+      "baseId": "reply-prose-2",
+      "lang": "zh",
+      "category": "prose",
+      "enText": "Between a single stat-cached JSON file and SQLite, the stat-cached JSON file wins for small read-heavy state because startup stays zero-dependency and rollback is just deleting one file. To avoid corruption on abrupt shutdown, write to a temporary sibling file and perform an atomic rename, and debounce rapid cache-hit updates instead of flushing synchronously on every request. Only move to SQLite once the cache grows past tens of megabytes or requires concurrent multi-process writes.",
+      "nativeText": "在单个基于 stat 缓存的 JSON 文件与 SQLite 之间，对于读多写少的小型状态，基于 stat 缓存的 JSON 文件更胜一筹，因为启动时保持零依赖，回滚也只需删除一个文件。为避免突然关闭时发生损坏，请写入同目录下的临时文件并执行原子重命名，同时对频繁的缓存命中更新做防抖处理，而不是每次请求都同步刷盘。只有当缓存增长到几十 MB 以上或需要多进程并发写入时，才应迁移到 SQLite。",
+      "model": "particle-ai/particle-1:free",
+      "ms": 4573,
+      "usage": {
+        "inputTokens": 410,
+        "outputTokens": 331,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 0,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 113,
+          "en": 122
+        },
+        "cl100k_base": {
+          "native": 174,
+          "en": 91
+        },
+        "o200k_base": {
+          "native": 131,
+          "en": 91
+        },
+        "gemini_count_tokens": {
+          "native": 113,
+          "en": 93
+        }
+      }
+    },
+    {
+      "id": "reply-prose-3-zh",
+      "baseId": "reply-prose-3",
+      "lang": "zh",
+      "category": "prose",
+      "enText": "The routing review uncovered two reliability gaps. First, when only one provider route remained outside cooldown, it inherited the full two-minute timeout budget instead of failing fast into the safety cascade, causing user-visible stalls whenever that free endpoint hung. Second, payment-required responses shared a short transient cooldown, so exhausted paid routes kept getting retried every fifteen seconds instead of backing off for ten minutes.",
+      "nativeText": "路由审查发现了两个可靠性缺口。首先，当仅剩一条提供商路由不在冷却期时，它继承了完整的兩分钟超时预算，而不是快速失败进入安全级联，导致每当该免费端点挂起时都会出现用户可见的卡顿。其次，需要付款的响应共享了短暂的瞬态冷却，因此已耗尽的付费路由每十五秒就会被重试一次，而不是退避十分钟。",
+      "model": "particle-ai/particle-1:free",
+      "ms": 8438,
+      "usage": {
+        "inputTokens": 398,
+        "outputTokens": 487,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 0,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 92,
+          "en": 113
+        },
+        "cl100k_base": {
+          "native": 163,
+          "en": 76
+        },
+        "o200k_base": {
+          "native": 106,
+          "en": 76
+        },
+        "gemini_count_tokens": {
+          "native": 94,
+          "en": 79
+        }
+      }
+    },
+    {
+      "id": "reply-prose-4-zh",
+      "baseId": "reply-prose-4",
+      "lang": "zh",
+      "category": "prose",
+      "enText": "Prompt caching discounts repeated input prefixes by up to ninety percent only when every byte from the start of the system instructions through the prior conversation turns matches the previous request. If a naive translation proxy re-translates historical messages or lets translated native text re-enter the history, the prefix hash changes and the provider bills full input pricing for the entire thread. Storing exact original English turns and restoring them verbatim keeps the cache hit rate intact across the whole session.",
+      "nativeText": "提示缓存最多可将重复输入前缀的费用降低百分之九十，但前提是从系统指令开头到先前对话轮次的每一个字节都与上一次请求匹配。如果简单的翻译代理重新翻译历史消息，或让翻译后的本地文本重新进入历史记录，前缀哈希就会改变，提供商将按完整输入价格对整个线程计费。存储精确的原始英文轮次并逐字恢复它们，可在整个会话期间保持缓存命中率不变。",
+      "model": "particle-ai/particle-1:free",
+      "ms": 6285,
+      "usage": {
+        "inputTokens": 407,
+        "outputTokens": 326,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 0,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 105,
+          "en": 133
+        },
+        "cl100k_base": {
+          "native": 179,
+          "en": 90
+        },
+        "o200k_base": {
+          "native": 123,
+          "en": 90
+        },
+        "gemini_count_tokens": {
+          "native": 101,
+          "en": 91
+        }
+      }
+    },
+    {
+      "id": "reply-code-1-zh",
+      "baseId": "reply-code-1",
+      "lang": "zh",
+      "category": "code_mixed",
+      "enText": "Updated `src/core/route-health.mjs` so `TimeoutError` receives a 60-second base cooldown (escalating up to 180 seconds) while regular network hiccups keep 15 seconds:\n```js\nconst isTimeoutErr =\n  String(name || '') === 'TimeoutError' ||\n  /aborted due to timeout|\\btimeout\\b|etimedout/i.test(lower);\nreturn {\n  kind: 'transient_outage',\n  cooldownMs: isTimeoutErr ? 60_000 : TRANSIENT_BASE_COOLDOWN_MS\n};\n```\nAlso added a deterministic regression test in `test/native-cdp-zero-leak.test.mjs` verifying fast failover and cooldown skipping.",
+      "nativeText": "更新了 `src/core/route-health.mjs`，使 `TimeoutError` 获得 60 秒的基础冷却时间（最高递增至 180 秒），而常规网络抖动仍保持 15 秒：\n```js\nconst isTimeoutErr =\n  String(name || '') === 'TimeoutError' ||\n  /aborted due to timeout|\\btimeout\\b|etimedout/i.test(lower);\nreturn {\n  kind: 'transient_outage',\n  cooldownMs: isTimeoutErr ? 60_000 : TRANSIENT_BASE_COOLDOWN_MS\n};\n```\n还在 `test/native-cdp-zero-leak.test.mjs` 中添加了一个确定性回归测试，用于验证快速故障转移和冷却跳过。",
+      "model": "particle-ai/particle-1:free",
+      "ms": 6640,
+      "usage": {
+        "inputTokens": 422,
+        "outputTokens": 492,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 5,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 129,
+          "en": 135
+        },
+        "cl100k_base": {
+          "native": 180,
+          "en": 142
+        },
+        "o200k_base": {
+          "native": 160,
+          "en": 142
+        },
+        "gemini_count_tokens": {
+          "native": 182,
+          "en": 174
+        }
+      }
+    },
+    {
+      "id": "reply-code-2-zh",
+      "baseId": "reply-code-2",
+      "lang": "zh",
+      "category": "code_mixed",
+      "enText": "Fixed the startup race in `src/server.mjs` and `src/core/lib.mjs`. On `EADDRINUSE`, `server.on('error')` now calls `bridge.close()` and exits immediately with code `1` so no orphan timers remain. Verified cleanly with:\n```powershell\nnpm run check\nnpm test\nnode src/cli.mjs status\n```\nAll 87 automated tests pass and only a single `server.mjs` instance listens on `127.0.0.1:24131`.",
+      "nativeText": "修复了 `src/server.mjs` 和 `src/core/lib.mjs` 中的启动竞态问题。在 `EADDRINUSE` 上，`server.on('error')` 现在会调用 `bridge.close()` 并以代码 `1` 立即退出，因此不会残留孤儿定时器。已通过以下方式验证无误：\n```powershell\nnpm run check\nnpm test\nnode src/cli.mjs status\n```\n全部 87 个自动化测试均通过，且只有一个 `server.mjs` 实例在 `127.0.0.1:24131` 上监听。",
+      "model": "particle-ai/particle-1:free",
+      "ms": 2069,
+      "usage": {
+        "inputTokens": 474,
+        "outputTokens": 208,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 9,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 101,
+          "en": 96
+        },
+        "cl100k_base": {
+          "native": 152,
+          "en": 107
+        },
+        "o200k_base": {
+          "native": 132,
+          "en": 109
+        },
+        "gemini_count_tokens": {
+          "native": 142,
+          "en": 124
+        }
+      }
+    },
+    {
+      "id": "reply-code-3-zh",
+      "baseId": "reply-code-3",
+      "lang": "zh",
+      "category": "code_mixed",
+      "enText": "Create a partial composite index matching the equality filter and sort order so PostgreSQL serves the top 50 rows with a backward index scan:\n```sql\nCREATE INDEX CONCURRENTLY idx_agent_sessions_active_updated\nON agent_sessions (updated_at DESC)\nWHERE status = 'active';\n```\nRun `EXPLAIN (ANALYZE, BUFFERS)` afterward to confirm an `Index Scan` with zero heap sort and minimal shared buffer reads.",
+      "nativeText": "创建一个与等值过滤条件和排序顺序匹配的部分复合索引，使 PostgreSQL 通过反向索引扫描返回前 50 行：\n```sql\nCREATE INDEX CONCURRENTLY idx_agent_sessions_active_updated\nON agent_sessions (updated_at DESC)\nWHERE status = 'active';\n```\n之后运行 `EXPLAIN (ANALYZE, BUFFERS)`，以确认一个堆排序为零且共享缓冲区读取最少的 `Index Scan`。",
+      "model": "particle-ai/particle-1:free",
+      "ms": 6248,
+      "usage": {
+        "inputTokens": 397,
+        "outputTokens": 340,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 5,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 92,
+          "en": 99
+        },
+        "cl100k_base": {
+          "native": 119,
+          "en": 87
+        },
+        "o200k_base": {
+          "native": 104,
+          "en": 90
+        },
+        "gemini_count_tokens": {
+          "native": 100,
+          "en": 97
+        }
+      }
+    },
+    {
+      "id": "reply-code-4-zh",
+      "baseId": "reply-code-4",
+      "lang": "zh",
+      "category": "code_mixed",
+      "enText": "Fixed `protect()` in `src/core/translator.mjs` so angle-bracket links like `[shot.png](<file:///D:/My Photos/render (1).png>)` and parenthesized filenames are masked before translation and restored verbatim. Added unit coverage verifying that file pills and React URI handlers remain clickable after display translation.",
+      "nativeText": "修复了 `protect()` 中的 `src/core/translator.mjs`，使尖括号链接（如 `[shot.png](<file:///D:/My Photos/render (1).png>)`）和带括号的文件名在翻译前被遮蔽，并在翻译后原样恢复。新增了单元测试覆盖，验证文件胶囊和 React URI 处理程序在显示翻译后仍可点击。",
+      "model": "particle-ai/particle-1:free",
+      "ms": 2858,
+      "usage": {
+        "inputTokens": 403,
+        "outputTokens": 125,
+        "usageSource": "api"
+      },
+      "literalCheck": {
+        "ok": true,
+        "total": 3,
+        "missing": []
+      },
+      "tokens": {
+        "heuristic": {
+          "native": 73,
+          "en": 80
+        },
+        "cl100k_base": {
+          "native": 118,
+          "en": 67
+        },
+        "o200k_base": {
+          "native": 94,
+          "en": 68
+        },
+        "gemini_count_tokens": {
+          "native": 87,
+          "en": 71
+        }
+      }
+    }
+  ],
+  "summary": {
+    "cl100k_base": {
+      "ru": {
+        "userAll": {
+          "count": 8,
+          "nativeTokens": 1008,
+          "enTokens": 562,
+          "ratio": 1.79,
+          "savedPct": 44.2
+        },
+        "userProse": {
+          "count": 4,
+          "nativeTokens": 471,
+          "enTokens": 199,
+          "ratio": 2.37,
+          "savedPct": 57.7
+        },
+        "userCodeMixed": {
+          "count": 4,
+          "nativeTokens": 537,
+          "enTokens": 363,
+          "ratio": 1.48,
+          "savedPct": 32.4
+        },
+        "replyAll": {
+          "count": 8,
+          "nativeTokens": 1689,
+          "enTokens": 746,
+          "ratio": 2.26,
+          "savedPct": 55.8
+        },
+        "replyProse": {
+          "count": 4,
+          "nativeTokens": 1005,
+          "enTokens": 343,
+          "ratio": 2.93,
+          "savedPct": 65.9
+        },
+        "replyCodeMixed": {
+          "count": 4,
+          "nativeTokens": 684,
+          "enTokens": 403,
+          "ratio": 1.7,
+          "savedPct": 41.1
+        },
+        "combinedAll": {
+          "count": 16,
+          "nativeTokens": 2697,
+          "enTokens": 1308,
+          "ratio": 2.06,
+          "savedPct": 51.5
+        },
+        "sessions10Turn": {
+          "sonnet_sol": {
+            "label": "Mid-tier Frontier ($3/$15, cached $0.30)",
+            "turns": 10,
+            "systemPrefixTokens": 3000,
+            "native": {
+              "uncachedInput": 4260,
+              "cachedInput": 42171,
+              "output": 2111,
+              "totalRawTokens": 48542,
+              "weightedUnits": 19033,
+              "mainCostUsd": 0.057099937499999996,
+              "totalCostUsd": 0.0571
+            },
+            "naiveTranslator": {
+              "uncachedInput": 11060,
+              "cachedInput": 27000,
+              "output": 933,
+              "totalRawTokens": 38993,
+              "weightedUnits": 18423,
+              "mainCostUsd": 0.0552675,
+              "totalCostFreeTranslatorUsd": 0.0553,
+              "savingsVsNativePct": 3.2
+            },
+            "agentLingua": {
+              "uncachedInput": 3703,
+              "cachedInput": 34358,
+              "output": 933,
+              "totalRawTokens": 38993,
+              "weightedUnits": 11801,
+              "mainCostUsd": 0.035402249999999996,
+              "translatorTokens": {
+                "input": 6593,
+                "output": 2814
+              },
+              "paidTranslatorCostUsd": 0.00587,
+              "totalCostFreeTranslatorUsd": 0.0354,
+              "totalCostPaidTranslatorUsd": 0.0413,
+              "savingsFreeUsd": 0.0217,
+              "savingsFreePct": 38,
+              "savingsPaidTranslatorUsd": 0.0158,
+              "savingsPaidTranslatorPct": 27.7,
+              "rawTokenReductionPct": 19.7,
+              "outputTokenReductionPct": 55.8
+            }
+          },
+          "opus_astra": {
+            "label": "Flagship Frontier ($10/$50, cached $1.00)",
+            "turns": 10,
+            "systemPrefixTokens": 3000,
+            "native": {
+              "uncachedInput": 4260,
+              "cachedInput": 42171,
+              "output": 2111,
+              "totalRawTokens": 48542,
+              "weightedUnits": 19033,
+              "mainCostUsd": 0.190333125,
+              "totalCostUsd": 0.1903
+            },
+            "naiveTranslator": {
+              "uncachedInput": 11060,
+              "cachedInput": 27000,
+              "output": 933,
+              "totalRawTokens": 38993,
+              "weightedUnits": 18423,
+              "mainCostUsd": 0.184225,
+              "totalCostFreeTranslatorUsd": 0.1842,
+              "savingsVsNativePct": 3.2
+            },
+            "agentLingua": {
+              "uncachedInput": 3703,
+              "cachedInput": 34358,
+              "output": 933,
+              "totalRawTokens": 38993,
+              "weightedUnits": 11801,
+              "mainCostUsd": 0.1180075,
+              "translatorTokens": {
+                "input": 6593,
+                "output": 2814
+              },
+              "paidTranslatorCostUsd": 0.00587,
+              "totalCostFreeTranslatorUsd": 0.118,
+              "totalCostPaidTranslatorUsd": 0.1239,
+              "savingsFreeUsd": 0.0723,
+              "savingsFreePct": 38,
+              "savingsPaidTranslatorUsd": 0.0665,
+              "savingsPaidTranslatorPct": 34.9,
+              "rawTokenReductionPct": 19.7,
+              "outputTokenReductionPct": 55.8
+            }
+          }
+        }
+      },
+      "zh": {
+        "userAll": {
+          "count": 8,
+          "nativeTokens": 893,
+          "enTokens": 602,
+          "ratio": 1.48,
+          "savedPct": 32.6
+        },
+        "userProse": {
+          "count": 4,
+          "nativeTokens": 410,
+          "enTokens": 232,
+          "ratio": 1.77,
+          "savedPct": 43.4
+        },
+        "userCodeMixed": {
+          "count": 4,
+          "nativeTokens": 483,
+          "enTokens": 370,
+          "ratio": 1.31,
+          "savedPct": 23.4
+        },
+        "replyAll": {
+          "count": 8,
+          "nativeTokens": 1250,
+          "enTokens": 746,
+          "ratio": 1.68,
+          "savedPct": 40.3
+        },
+        "replyProse": {
+          "count": 4,
+          "nativeTokens": 681,
+          "enTokens": 343,
+          "ratio": 1.99,
+          "savedPct": 49.6
+        },
+        "replyCodeMixed": {
+          "count": 4,
+          "nativeTokens": 569,
+          "enTokens": 403,
+          "ratio": 1.41,
+          "savedPct": 29.2
+        },
+        "combinedAll": {
+          "count": 16,
+          "nativeTokens": 2143,
+          "enTokens": 1348,
+          "ratio": 1.59,
+          "savedPct": 37.1
+        },
+        "sessions10Turn": {
+          "sonnet_sol": {
+            "label": "Mid-tier Frontier ($3/$15, cached $0.30)",
+            "turns": 10,
+            "systemPrefixTokens": 3000,
+            "native": {
+              "uncachedInput": 4116,
+              "cachedInput": 39054,
+              "output": 1563,
+              "totalRawTokens": 44733,
+              "weightedUnits": 15834,
+              "mainCostUsd": 0.0475025625,
+              "totalCostUsd": 0.0475
+            },
+            "naiveTranslator": {
+              "uncachedInput": 11335,
+              "cachedInput": 27000,
+              "output": 933,
+              "totalRawTokens": 39268,
+              "weightedUnits": 18698,
+              "mainCostUsd": 0.0560925,
+              "totalCostFreeTranslatorUsd": 0.0561,
+              "savingsVsNativePct": -18.1
+            },
+            "agentLingua": {
+              "uncachedInput": 3753,
+              "cachedInput": 34583,
+              "output": 933,
+              "totalRawTokens": 39268,
+              "weightedUnits": 11873,
+              "mainCostUsd": 0.03561975,
+              "translatorTokens": {
+                "input": 6449,
+                "output": 2315
+              },
+              "paidTranslatorCostUsd": 0.00508,
+              "totalCostFreeTranslatorUsd": 0.0356,
+              "totalCostPaidTranslatorUsd": 0.0407,
+              "savingsFreeUsd": 0.0119,
+              "savingsFreePct": 25,
+              "savingsPaidTranslatorUsd": 0.0068,
+              "savingsPaidTranslatorPct": 14.3,
+              "rawTokenReductionPct": 12.2,
+              "outputTokenReductionPct": 40.3
+            }
+          },
+          "opus_astra": {
+            "label": "Flagship Frontier ($10/$50, cached $1.00)",
+            "turns": 10,
+            "systemPrefixTokens": 3000,
+            "native": {
+              "uncachedInput": 4116,
+              "cachedInput": 39054,
+              "output": 1563,
+              "totalRawTokens": 44733,
+              "weightedUnits": 15834,
+              "mainCostUsd": 0.15834187500000002,
+              "totalCostUsd": 0.1583
+            },
+            "naiveTranslator": {
+              "uncachedInput": 11335,
+              "cachedInput": 27000,
+              "output": 933,
+              "totalRawTokens": 39268,
+              "weightedUnits": 18698,
+              "mainCostUsd": 0.186975,
+              "totalCostFreeTranslatorUsd": 0.187,
+              "savingsVsNativePct": -18.1
+            },
+            "agentLingua": {
+              "uncachedInput": 3753,
+              "cachedInput": 34583,
+              "output": 933,
+              "totalRawTokens": 39268,
+              "weightedUnits": 11873,
+              "mainCostUsd": 0.1187325,
+              "translatorTokens": {
+                "input": 6449,
+                "output": 2315
+              },
+              "paidTranslatorCostUsd": 0.00508,
+              "totalCostFreeTranslatorUsd": 0.1187,
+              "totalCostPaidTranslatorUsd": 0.1238,
+              "savingsFreeUsd": 0.0396,
+              "savingsFreePct": 25,
+              "savingsPaidTranslatorUsd": 0.0345,
+              "savingsPaidTranslatorPct": 21.8,
+              "rawTokenReductionPct": 12.2,
+              "outputTokenReductionPct": 40.3
+            }
+          }
+        }
+      }
+    },
+    "o200k_base": {
+      "ru": {
+        "userAll": {
+          "count": 8,
+          "nativeTokens": 700,
+          "enTokens": 567,
+          "ratio": 1.23,
+          "savedPct": 19
+        },
+        "userProse": {
+          "count": 4,
+          "nativeTokens": 279,
+          "enTokens": 199,
+          "ratio": 1.4,
+          "savedPct": 28.7
+        },
+        "userCodeMixed": {
+          "count": 4,
+          "nativeTokens": 421,
+          "enTokens": 368,
+          "ratio": 1.14,
+          "savedPct": 12.6
+        },
+        "replyAll": {
+          "count": 8,
+          "nativeTokens": 1106,
+          "enTokens": 753,
+          "ratio": 1.47,
+          "savedPct": 31.9
+        },
+        "replyProse": {
+          "count": 4,
+          "nativeTokens": 581,
+          "enTokens": 344,
+          "ratio": 1.69,
+          "savedPct": 40.8
+        },
+        "replyCodeMixed": {
+          "count": 4,
+          "nativeTokens": 525,
+          "enTokens": 409,
+          "ratio": 1.28,
+          "savedPct": 22.1
+        },
+        "combinedAll": {
+          "count": 16,
+          "nativeTokens": 1806,
+          "enTokens": 1320,
+          "ratio": 1.37,
+          "savedPct": 26.9
+        },
+        "sessions10Turn": {
+          "sonnet_sol": {
+            "label": "Mid-tier Frontier ($3/$15, cached $0.30)",
+            "turns": 10,
+            "systemPrefixTokens": 3000,
+            "native": {
+              "uncachedInput": 3875,
+              "cachedInput": 37159,
+              "output": 1383,
+              "totalRawTokens": 42416,
+              "weightedUnits": 14503,
+              "mainCostUsd": 0.043510125,
+              "totalCostUsd": 0.0435
+            },
+            "naiveTranslator": {
+              "uncachedInput": 11134,
+              "cachedInput": 27000,
+              "output": 941,
+              "totalRawTokens": 39075,
+              "weightedUnits": 18540,
+              "mainCostUsd": 0.05562,
+              "totalCostFreeTranslatorUsd": 0.0556,
+              "savingsVsNativePct": -27.8
+            },
+            "agentLingua": {
+              "uncachedInput": 3709,
+              "cachedInput": 34425,
+              "output": 941,
+              "totalRawTokens": 39075,
+              "weightedUnits": 11858,
+              "mainCostUsd": 0.0355725,
+              "translatorTokens": {
+                "input": 6216,
+                "output": 2091
+              },
+              "paidTranslatorCostUsd": 0.00469,
+              "totalCostFreeTranslatorUsd": 0.0356,
+              "totalCostPaidTranslatorUsd": 0.0403,
+              "savingsFreeUsd": 0.0079,
+              "savingsFreePct": 18.2,
+              "savingsPaidTranslatorUsd": 0.0032,
+              "savingsPaidTranslatorPct": 7.5,
+              "rawTokenReductionPct": 7.9,
+              "outputTokenReductionPct": 32
+            }
+          },
+          "opus_astra": {
+            "label": "Flagship Frontier ($10/$50, cached $1.00)",
+            "turns": 10,
+            "systemPrefixTokens": 3000,
+            "native": {
+              "uncachedInput": 3875,
+              "cachedInput": 37159,
+              "output": 1383,
+              "totalRawTokens": 42416,
+              "weightedUnits": 14503,
+              "mainCostUsd": 0.14503375000000002,
+              "totalCostUsd": 0.145
+            },
+            "naiveTranslator": {
+              "uncachedInput": 11134,
+              "cachedInput": 27000,
+              "output": 941,
+              "totalRawTokens": 39075,
+              "weightedUnits": 18540,
+              "mainCostUsd": 0.1854,
+              "totalCostFreeTranslatorUsd": 0.1854,
+              "savingsVsNativePct": -27.8
+            },
+            "agentLingua": {
+              "uncachedInput": 3709,
+              "cachedInput": 34425,
+              "output": 941,
+              "totalRawTokens": 39075,
+              "weightedUnits": 11858,
+              "mainCostUsd": 0.11857499999999999,
+              "translatorTokens": {
+                "input": 6216,
+                "output": 2091
+              },
+              "paidTranslatorCostUsd": 0.00469,
+              "totalCostFreeTranslatorUsd": 0.1186,
+              "totalCostPaidTranslatorUsd": 0.1233,
+              "savingsFreeUsd": 0.0265,
+              "savingsFreePct": 18.2,
+              "savingsPaidTranslatorUsd": 0.0218,
+              "savingsPaidTranslatorPct": 15,
+              "rawTokenReductionPct": 7.9,
+              "outputTokenReductionPct": 32
+            }
+          }
+        }
+      },
+      "zh": {
+        "userAll": {
+          "count": 8,
+          "nativeTokens": 691,
+          "enTokens": 605,
+          "ratio": 1.14,
+          "savedPct": 12.4
+        },
+        "userProse": {
+          "count": 4,
+          "nativeTokens": 284,
+          "enTokens": 230,
+          "ratio": 1.23,
+          "savedPct": 19
+        },
+        "userCodeMixed": {
+          "count": 4,
+          "nativeTokens": 407,
+          "enTokens": 375,
+          "ratio": 1.09,
+          "savedPct": 7.9
+        },
+        "replyAll": {
+          "count": 8,
+          "nativeTokens": 965,
+          "enTokens": 753,
+          "ratio": 1.28,
+          "savedPct": 22
+        },
+        "replyProse": {
+          "count": 4,
+          "nativeTokens": 475,
+          "enTokens": 344,
+          "ratio": 1.38,
+          "savedPct": 27.6
+        },
+        "replyCodeMixed": {
+          "count": 4,
+          "nativeTokens": 490,
+          "enTokens": 409,
+          "ratio": 1.2,
+          "savedPct": 16.5
+        },
+        "combinedAll": {
+          "count": 16,
+          "nativeTokens": 1656,
+          "enTokens": 1358,
+          "ratio": 1.22,
+          "savedPct": 18
+        },
+        "sessions10Turn": {
+          "sonnet_sol": {
+            "label": "Mid-tier Frontier ($3/$15, cached $0.30)",
+            "turns": 10,
+            "systemPrefixTokens": 3000,
+            "native": {
+              "uncachedInput": 3864,
+              "cachedInput": 36315,
+              "output": 1206,
+              "totalRawTokens": 41385,
+              "weightedUnits": 13527,
+              "mainCostUsd": 0.040579500000000004,
+              "totalCostUsd": 0.0406
+            },
+            "naiveTranslator": {
+              "uncachedInput": 11395,
+              "cachedInput": 27000,
+              "output": 941,
+              "totalRawTokens": 39336,
+              "weightedUnits": 18801,
+              "mainCostUsd": 0.05640375,
+              "totalCostFreeTranslatorUsd": 0.0564,
+              "savingsVsNativePct": -39
+            },
+            "agentLingua": {
+              "uncachedInput": 3756,
+              "cachedInput": 34639,
+              "output": 941,
+              "totalRawTokens": 39336,
+              "weightedUnits": 11926,
+              "mainCostUsd": 0.035779125,
+              "translatorTokens": {
+                "input": 6205,
+                "output": 1963
+              },
+              "paidTranslatorCostUsd": 0.00449,
+              "totalCostFreeTranslatorUsd": 0.0358,
+              "totalCostPaidTranslatorUsd": 0.0403,
+              "savingsFreeUsd": 0.0048,
+              "savingsFreePct": 11.8,
+              "savingsPaidTranslatorUsd": 0.0003,
+              "savingsPaidTranslatorPct": 0.8,
+              "rawTokenReductionPct": 5,
+              "outputTokenReductionPct": 22
+            }
+          },
+          "opus_astra": {
+            "label": "Flagship Frontier ($10/$50, cached $1.00)",
+            "turns": 10,
+            "systemPrefixTokens": 3000,
+            "native": {
+              "uncachedInput": 3864,
+              "cachedInput": 36315,
+              "output": 1206,
+              "totalRawTokens": 41385,
+              "weightedUnits": 13527,
+              "mainCostUsd": 0.13526500000000002,
+              "totalCostUsd": 0.1353
+            },
+            "naiveTranslator": {
+              "uncachedInput": 11395,
+              "cachedInput": 27000,
+              "output": 941,
+              "totalRawTokens": 39336,
+              "weightedUnits": 18801,
+              "mainCostUsd": 0.18801250000000003,
+              "totalCostFreeTranslatorUsd": 0.188,
+              "savingsVsNativePct": -39
+            },
+            "agentLingua": {
+              "uncachedInput": 3756,
+              "cachedInput": 34639,
+              "output": 941,
+              "totalRawTokens": 39336,
+              "weightedUnits": 11926,
+              "mainCostUsd": 0.11926375,
+              "translatorTokens": {
+                "input": 6205,
+                "output": 1963
+              },
+              "paidTranslatorCostUsd": 0.00449,
+              "totalCostFreeTranslatorUsd": 0.1193,
+              "totalCostPaidTranslatorUsd": 0.1238,
+              "savingsFreeUsd": 0.016,
+              "savingsFreePct": 11.8,
+              "savingsPaidTranslatorUsd": 0.0115,
+              "savingsPaidTranslatorPct": 8.5,
+              "rawTokenReductionPct": 5,
+              "outputTokenReductionPct": 22
+            }
+          }
+        }
+      }
+    },
+    "gemini_count_tokens": {
+      "ru": {
+        "userAll": {
+          "count": 8,
+          "nativeTokens": 746,
+          "enTokens": 614,
+          "ratio": 1.21,
+          "savedPct": 17.7
+        },
+        "userProse": {
+          "count": 4,
+          "nativeTokens": 278,
+          "enTokens": 200,
+          "ratio": 1.39,
+          "savedPct": 28.1
+        },
+        "userCodeMixed": {
+          "count": 4,
+          "nativeTokens": 468,
+          "enTokens": 414,
+          "ratio": 1.13,
+          "savedPct": 11.5
+        },
+        "replyAll": {
+          "count": 8,
+          "nativeTokens": 1141,
+          "enTokens": 818,
+          "ratio": 1.39,
+          "savedPct": 28.3
+        },
+        "replyProse": {
+          "count": 4,
+          "nativeTokens": 562,
+          "enTokens": 352,
+          "ratio": 1.6,
+          "savedPct": 37.4
+        },
+        "replyCodeMixed": {
+          "count": 4,
+          "nativeTokens": 579,
+          "enTokens": 466,
+          "ratio": 1.24,
+          "savedPct": 19.5
+        },
+        "combinedAll": {
+          "count": 16,
+          "nativeTokens": 1887,
+          "enTokens": 1432,
+          "ratio": 1.32,
+          "savedPct": 24.1
+        },
+        "sessions10Turn": {
+          "sonnet_sol": {
+            "label": "Mid-tier Frontier ($3/$15, cached $0.30)",
+            "turns": 10,
+            "systemPrefixTokens": 3000,
+            "native": {
+              "uncachedInput": 3933,
+              "cachedInput": 37614,
+              "output": 1426,
+              "totalRawTokens": 42973,
+              "weightedUnits": 14825,
+              "mainCostUsd": 0.044475562499999996,
+              "totalCostUsd": 0.0445
+            },
+            "naiveTranslator": {
+              "uncachedInput": 11823,
+              "cachedInput": 27000,
+              "output": 1023,
+              "totalRawTokens": 39845,
+              "weightedUnits": 19635,
+              "mainCostUsd": 0.058905,
+              "totalCostFreeTranslatorUsd": 0.0589,
+              "savingsVsNativePct": -32.4
+            },
+            "agentLingua": {
+              "uncachedInput": 3768,
+              "cachedInput": 35055,
+              "output": 1023,
+              "totalRawTokens": 39845,
+              "weightedUnits": 12386,
+              "mainCostUsd": 0.037156499999999995,
+              "translatorTokens": {
+                "input": 6355,
+                "output": 2194
+              },
+              "paidTranslatorCostUsd": 0.00488,
+              "totalCostFreeTranslatorUsd": 0.0372,
+              "totalCostPaidTranslatorUsd": 0.042,
+              "savingsFreeUsd": 0.0073,
+              "savingsFreePct": 16.5,
+              "savingsPaidTranslatorUsd": 0.0024,
+              "savingsPaidTranslatorPct": 5.5,
+              "rawTokenReductionPct": 7.3,
+              "outputTokenReductionPct": 28.3
+            }
+          },
+          "opus_astra": {
+            "label": "Flagship Frontier ($10/$50, cached $1.00)",
+            "turns": 10,
+            "systemPrefixTokens": 3000,
+            "native": {
+              "uncachedInput": 3933,
+              "cachedInput": 37614,
+              "output": 1426,
+              "totalRawTokens": 42973,
+              "weightedUnits": 14825,
+              "mainCostUsd": 0.148251875,
+              "totalCostUsd": 0.1483
+            },
+            "naiveTranslator": {
+              "uncachedInput": 11823,
+              "cachedInput": 27000,
+              "output": 1023,
+              "totalRawTokens": 39845,
+              "weightedUnits": 19635,
+              "mainCostUsd": 0.19635,
+              "totalCostFreeTranslatorUsd": 0.1963,
+              "savingsVsNativePct": -32.4
+            },
+            "agentLingua": {
+              "uncachedInput": 3768,
+              "cachedInput": 35055,
+              "output": 1023,
+              "totalRawTokens": 39845,
+              "weightedUnits": 12386,
+              "mainCostUsd": 0.12385499999999999,
+              "translatorTokens": {
+                "input": 6355,
+                "output": 2194
+              },
+              "paidTranslatorCostUsd": 0.00488,
+              "totalCostFreeTranslatorUsd": 0.1239,
+              "totalCostPaidTranslatorUsd": 0.1287,
+              "savingsFreeUsd": 0.0244,
+              "savingsFreePct": 16.5,
+              "savingsPaidTranslatorUsd": 0.0195,
+              "savingsPaidTranslatorPct": 13.2,
+              "rawTokenReductionPct": 7.3,
+              "outputTokenReductionPct": 28.3
+            }
+          }
+        }
+      },
+      "zh": {
+        "userAll": {
+          "count": 8,
+          "nativeTokens": 642,
+          "enTokens": 655,
+          "ratio": 0.98,
+          "savedPct": -2
+        },
+        "userProse": {
+          "count": 4,
+          "nativeTokens": 225,
+          "enTokens": 233,
+          "ratio": 0.97,
+          "savedPct": -3.6
+        },
+        "userCodeMixed": {
+          "count": 4,
+          "nativeTokens": 417,
+          "enTokens": 422,
+          "ratio": 0.99,
+          "savedPct": -1.2
+        },
+        "replyAll": {
+          "count": 8,
+          "nativeTokens": 916,
+          "enTokens": 818,
+          "ratio": 1.12,
+          "savedPct": 10.7
+        },
+        "replyProse": {
+          "count": 4,
+          "nativeTokens": 405,
+          "enTokens": 352,
+          "ratio": 1.15,
+          "savedPct": 13.1
+        },
+        "replyCodeMixed": {
+          "count": 4,
+          "nativeTokens": 511,
+          "enTokens": 466,
+          "ratio": 1.1,
+          "savedPct": 8.8
+        },
+        "combinedAll": {
+          "count": 16,
+          "nativeTokens": 1558,
+          "enTokens": 1473,
+          "ratio": 1.06,
+          "savedPct": 5.5
+        },
+        "sessions10Turn": {
+          "sonnet_sol": {
+            "label": "Mid-tier Frontier ($3/$15, cached $0.30)",
+            "turns": 10,
+            "systemPrefixTokens": 3000,
+            "native": {
+              "uncachedInput": 3803,
+              "cachedInput": 35764,
+              "output": 1145,
+              "totalRawTokens": 40711,
+              "weightedUnits": 13104,
+              "mainCostUsd": 0.039311625,
+              "totalCostUsd": 0.0393
+            },
+            "naiveTranslator": {
+              "uncachedInput": 12104,
+              "cachedInput": 27000,
+              "output": 1023,
+              "totalRawTokens": 40127,
+              "weightedUnits": 19917,
+              "mainCostUsd": 0.059750625,
+              "totalCostFreeTranslatorUsd": 0.0598,
+              "savingsVsNativePct": -52
+            },
+            "agentLingua": {
+              "uncachedInput": 3819,
+              "cachedInput": 35286,
+              "output": 1023,
+              "totalRawTokens": 40127,
+              "weightedUnits": 12460,
+              "mainCostUsd": 0.0373794375,
+              "translatorTokens": {
+                "input": 6225,
+                "output": 1964
+              },
+              "paidTranslatorCostUsd": 0.0045,
+              "totalCostFreeTranslatorUsd": 0.0374,
+              "totalCostPaidTranslatorUsd": 0.0419,
+              "savingsFreeUsd": 0.0019,
+              "savingsFreePct": 4.9,
+              "savingsPaidTranslatorUsd": -0.0026,
+              "savingsPaidTranslatorPct": -6.5,
+              "rawTokenReductionPct": 1.4,
+              "outputTokenReductionPct": 10.7
+            }
+          },
+          "opus_astra": {
+            "label": "Flagship Frontier ($10/$50, cached $1.00)",
+            "turns": 10,
+            "systemPrefixTokens": 3000,
+            "native": {
+              "uncachedInput": 3803,
+              "cachedInput": 35764,
+              "output": 1145,
+              "totalRawTokens": 40711,
+              "weightedUnits": 13104,
+              "mainCostUsd": 0.13103874999999998,
+              "totalCostUsd": 0.131
+            },
+            "naiveTranslator": {
+              "uncachedInput": 12104,
+              "cachedInput": 27000,
+              "output": 1023,
+              "totalRawTokens": 40127,
+              "weightedUnits": 19917,
+              "mainCostUsd": 0.19916875,
+              "totalCostFreeTranslatorUsd": 0.1992,
+              "savingsVsNativePct": -52
+            },
+            "agentLingua": {
+              "uncachedInput": 3819,
+              "cachedInput": 35286,
+              "output": 1023,
+              "totalRawTokens": 40127,
+              "weightedUnits": 12460,
+              "mainCostUsd": 0.124598125,
+              "translatorTokens": {
+                "input": 6225,
+                "output": 1964
+              },
+              "paidTranslatorCostUsd": 0.0045,
+              "totalCostFreeTranslatorUsd": 0.1246,
+              "totalCostPaidTranslatorUsd": 0.1291,
+              "savingsFreeUsd": 0.0064,
+              "savingsFreePct": 4.9,
+              "savingsPaidTranslatorUsd": 0.0019,
+              "savingsPaidTranslatorPct": 1.5,
+              "rawTokenReductionPct": 1.4,
+              "outputTokenReductionPct": 10.7
+            }
+          }
+        }
+      }
+    }
+  }
+}

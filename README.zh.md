@@ -6,23 +6,37 @@
   <a href="README.md">English</a> | <a href="README.ru.md">Русский</a> | <strong>中文</strong>
 </p>
 
-# AgentLingua (`TRA Translator v1.3.2`)
+# AgentLingua (`v1.3.2`)
 
-用母语提问与阅读，同时让**所有 AI 编程代理与大模型**全程在 **100% 英文上下文**中思考和工作——大幅减少 Token 消耗、拉长订阅额度、降低 API 费用，并完整保住提示词缓存折扣。纯本地运行，零外部 `npm` 依赖（需 **Node.js 24+**）。
+**用母语提问与阅读，同时让 AI 编程代理全程在 100% 英文上下文中工作——且不破坏提示词缓存。** 朴素的翻译代理会改写历史对话、击穿 90% 缓存折扣（实测 10 轮对话反而**贵 18%–52%**）。AgentLingua 按 1:1 精确还原每轮历史英文回复，保住缓存折扣并降低 Token 消耗，同时保证代码和路径零改动。纯本地运行，零外部 `npm` 依赖（需 **Node.js 24+**）。
+
+## 可复现基准测试（官方真实分词器）
+
+基于 **32 次实时翻译**（16 条中/俄提示词 + 16 条代理回复，50% 纯文本 / 50% 代码混合），使用官方 `tiktoken`（`cl100k_base`、`o200k_base`）与 Google Gemini `:countTokens` 实测：**82/82（`100%`）受保护代码与路径字面量零丢失**，免费翻译路线成本 **$0.00**。
+
+| 语言与分词器 | 用户提示词 *(母语 → EN)* | 代理回复 *(母语 → EN)* | 10 轮对话：朴素翻译 *(缓存失效)* | 10 轮对话：AgentLingua *(免费翻译)* | 10 轮对话：AgentLingua *(付费 Flash-Lite)* |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **`RU` · `cl100k_base`** *(100k BPE · Claude/GPT-4 级)* | 1,008 → 562 (**1.79×**, -44.2%) | 1,689 → 746 (**2.26×**, -55.8%) | -3.2% *(缓存失效抵消节省)* | **-38.0%** | **-27.7% 至 -34.9%** |
+| **`RU` · `o200k_base`** *(200k BPE · GPT-5/6 / Codex)* | 700 → 567 (**1.23×**, -19.0%) | 1,106 → 753 (**1.47×**, -31.9%) | **+27.8% 更贵** | **-18.2%** | **-7.5% 至 -15.0%** |
+| **`RU` · Gemini `:countTokens`** *(256k SP)* | 746 → 614 (**1.21×**, -17.7%) | 1,141 → 818 (**1.39×**, -28.3%) | **+32.4% 更贵** | **-16.5%** | **-5.5% 至 -13.2%** |
+| **`ZH` · `cl100k_base`** *(100k BPE · Claude/GPT-4 级)* | 893 → 602 (**1.48×**, -32.6%) | 1,250 → 746 (**1.68×**, -40.3%) | **+18.1% 更贵** | **-25.0%** | **-14.3% 至 -21.8%** |
+| **`ZH` · `o200k_base`** *(200k BPE · GPT-5/6 / Codex)* | 691 → 605 (**1.14×**, -12.4%) | 965 → 753 (**1.28×**, -22.0%) | **+39.0% 更贵** | **-11.8%** | **-0.8% 至 -8.5%** |
+| **`ZH` · Gemini `:countTokens`** *(256k SP)* | 642 → 655 (**0.98×**, +2.0%) | 916 → 818 (**1.12×**, -10.7%) | **+52.0% 更贵** | **-4.9%** | +6.5% 至 -1.5% *(建议用免费翻译)* |
+
+*10 轮会话区间覆盖中档（`$3/$15`）与旗舰（`$10/$50`）定价、90% 缓存输入折扣及 3,000 Token 英文系统前缀。完整方法论、纯文本/代码拆分、局限说明与原始 JSON 见 [docs/BENCHMARK.md](docs/BENCHMARK.md)（可运行 `node scripts/benchmark-tokens.mjs --offline` 或 `--live` 复现）。*
 
 ## 为什么使用它
 
-- **省 Token、省订阅额度、省 API 费用：** 中文、俄文等非拉丁语比英文多消耗约 **1.4–2.5 倍 Token**。AgentLingua 使用极低价或免费的高速模型（Google AI `gemini-3.1-flash-lite`、Groq、本地 Ollama/LM Studio 或免密钥 Codex）负责翻译，让昂贵的主模型只处理精简英文——订阅额度更耐用，API 账单更低。
-- **保住 90–95% 提示词缓存折扣 + 30 天本地缓存：** 只有历史上下文前缀完全一致，大模型厂商才会给予 90–95% 的缓存读取折扣。AgentLingua 按 1:1 精确还原历史英文回复避免缓存失效，同时本地缓存翻译结果 30 天，重复内容 `$0` 秒级返回。
-- **代码零改动、原文零泄漏：** 英文上下文能提升模型推理质量；代码块、路径、变量名和工具调用全程受保护不被修改。翻译失败时自动拦截发送，避免母语原文进入模型上下文。
-- **全自动故障切换（无需打开面板）：** 翻译渠道触发限流或异常时，自动切到备用密钥或其他已配置服务商，限流恢复后自动切回主路由。
-- **隐私安全、一键还原：** 100% 本地运行（`127.0.0.1`），API 密钥本地加密存储，三语面板（`EN / RU / ZH`）直观展示真实节省与翻译开销，支持一条命令完整还原所有配置。
+- **保住 90% 提示词缓存 + 30 天本地缓存：** 按字节精确还原历史英文回复防止缓存失效，同时本地缓存翻译结果 30 天，重复内容 `$0`、`<10 ms` 返回。
+- **失败拦截、代码零改动：** 代码块、路径、链接、变量名与工具调用翻译前自动掩码保护并校验还原；翻译失败时自动拦截发送，避免母语原文泄漏进模型上下文。
+- **全自动故障切换与余额保护：** 自动在免费与备用服务商间切换（Google AI Studio、Groq、OrcaRouter、OpenRouter `:free`、Numes、本地 Ollama/LM Studio 或免密钥 Codex），多模型路由默认仅使用免费模型，除非您手动开启付费模型选项。
+- **隐私安全、桌面更新提醒、一键还原：** 100% 本地运行（`127.0.0.1`），API 密钥本地加密存储（DPAPI / AES-256-GCM），内置原生桌面 GitHub 更新弹窗（`node src/cli.mjs update`），支持一条命令完整还原所有配置。
 
-## 支持范围与工作方式
+## 支持范围与已测版本
 
-- **支持的代理与模型：** **OpenAI Codex**（桌面端与 CLI）、**Anthropic Claude Code**、**Google Antigravity**（IDE 与 `agy`）、**Grok CLI**、**Kimi Code**、**OpenCode**，以及任意 OpenAI / Anthropic 兼容 API。
+- **支持的代理与模型：** **OpenAI Codex**（已测 `0.167+` 桌面端与 CLI）、**Anthropic Claude Code**、**Google Antigravity**（CDP 已测 `2.43.1`，含 `agy` CLI）、**Grok CLI**、**Kimi Code**、**OpenCode**，以及任意 OpenAI / Anthropic 兼容 API。
 - **工作方式：** 在本机后台运行，在消息发往模型前拦截并翻译为精简英文（代码原样保留），再将模型回复翻译回您的母语——通过本地代理或直接在 IDE 聊天界面中无感完成。
-- 各客户端的详细接入参数与技术细节见 [AGENT_SETUP.md](AGENT_SETUP.md) 与 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+- 各客户端的详细接入参数与技术细节见 [AGENT_SETUP.md](AGENT_SETUP.md) 与 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 | 控制面板 | Token 与费用节省统计 | 高速模型推荐 |
 | :---: | :---: | :---: |
@@ -48,4 +62,4 @@ node src/cli.mjs uninstall-all   # 或 .\Rollback.cmd
 
 ## 文档与协议
 
-[AGENT_SETUP.md](AGENT_SETUP.md) | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | [docs/ANTIGRAVITY_WITHOUT_OMNIROUTE.md](docs/ANTIGRAVITY_WITHOUT_OMNIROUTE.md) | [docs/ANTIGRAVITY_AND_CHATGPT.md](docs/ANTIGRAVITY_AND_CHATGPT.md) | [MIT License](LICENSE)
+[docs/BENCHMARK.md](docs/BENCHMARK.md) | [AGENT_SETUP.md](AGENT_SETUP.md) | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | [docs/ANTIGRAVITY_WITHOUT_OMNIROUTE.md](docs/ANTIGRAVITY_WITHOUT_OMNIROUTE.md) | [docs/ANTIGRAVITY_AND_CHATGPT.md](docs/ANTIGRAVITY_AND_CHATGPT.md) | [MIT License](LICENSE)

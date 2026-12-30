@@ -147,7 +147,7 @@ async function run() {
     await ensureBridgeServerStarted(dataDir);
     const settingsOnStart = readTranslatorSettings(dataDir);
     if (settingsOnStart.enabled && settingsOnStart.antigravityOutputMode === 'cdp_native' && settingsOnStart.antigravityAutoAttach !== false) {
-      await callBridgeAction(dataDir, 'nativeReconcile', { startup: true }, 4000).catch(() => {});
+      await callBridgeAction(dataDir, 'nativeReconcile', { startup: true }, 7000).catch(() => {});
     }
     process.stdout.write('{}\n');
     return;

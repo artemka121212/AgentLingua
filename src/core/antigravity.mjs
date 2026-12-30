@@ -147,8 +147,8 @@ function hasNonEnglishNaturalProse(text) {
   if (typeof text !== 'string' || !text.trim()) return false;
   const stripped = text
     .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/`[^`]*`/g, ' ')
-    .replace(/\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/`[^`\r\n]+`/g, ' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, (_full, label) => (NON_LATIN_SCRIPT_RE.test(label) ? ` ${label} ` : ' '))
     .replace(/(?:https?:\/\/|file:\/\/|customization:\/\/|sidecar:\/\/|conversation:\/\/)\S+/g, ' ');
   if (NON_LATIN_SCRIPT_RE.test(stripped)) return true;
   const det = detectLanguage(text);
@@ -195,8 +195,8 @@ function stripQuotedSnippetsAndCode(text) {
   return String(text || '')
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/~~~[\s\S]*?~~~/g, ' ')
-    .replace(/`[^`]*`/g, ' ')
-    .replace(/\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/`[^`\r\n]+`/g, ' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, (_full, label) => (NON_LATIN_SCRIPT_RE.test(label) ? ` ${label} ` : ' '))
     .replace(/(?:https?:\/\/|file:\/\/|customization:\/\/|sidecar:\/\/|conversation:\/\/)\S+/g, ' ')
     .replace(/"[^"\n]{1,120}"|«[^»\n]{1,120}»/g, ' ');
 }

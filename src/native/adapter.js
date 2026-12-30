@@ -10,7 +10,8 @@
     'sendUserCascadeMessage', 'startBattleMode', 'detectBattleModeAutoTrigger', 'handleCascadeUserInteraction',
     'getInputCompletion', 'sendAgentMessage', 'getCascadeTrajectory', 'getCascadeTrajectorySteps', 'getTrajectoryTurns',
     'requestAgentStatePageUpdate', 'startCascade', 'forkConversation', 'createMagicProject', 'generateEnvironmentName',
-    'createWorktree', 'createCitcWorkspace', 'createAgentRemoteSession', 'appendAgentRemoteSessionMessage', 'loadTrajectory'
+    'createWorktree', 'createCitcWorkspace', 'createAgentRemoteSession', 'appendAgentRemoteSessionMessage', 'loadTrajectory',
+    'createTrigger', 'updateTrigger', 'putNativeMemory'
   ]);
   const blockedCalls = new Set([
     'sendStepsToBackground', 'replayGroundTruthTrajectory', 'loadSharedTrajectory',
@@ -22,7 +23,8 @@
   ]);
   const lifecycleCalls = new Set([
     'startCascade', 'forkConversation', 'createMagicProject', 'generateEnvironmentName',
-    'createWorktree', 'createCitcWorkspace', 'createAgentRemoteSession', 'appendAgentRemoteSessionMessage'
+    'createWorktree', 'createCitcWorkspace', 'createAgentRemoteSession', 'appendAgentRemoteSessionMessage',
+    'createTrigger', 'updateTrigger', 'putNativeMemory'
   ]);
   let clients = 0;
   let detached = false;
@@ -490,7 +492,9 @@
       const proseOnly = translated
         .replace(/```[\s\S]*?```/g, ' ')
         .replace(/`[^`\r\n]+`/g, ' ')
-        .replace(/https?:\/\/[^\s<>)"'`]+/gi, ' ');
+        .replace(/<(?:[A-Za-z]:[\\/]|\/)[^>\n]+>/g, ' ')
+        .replace(/(?:https?|file|plugin|codex-free|customization|sidecar|conversation):\/\/[^\s<>"'`)\]]+/gi, ' ')
+        .replace(/\b[A-Za-z]:[\\/][^\s<>"'`)\]]+|(?<![A-Za-z0-9_:])(?:~\/|\/(?:Users|home|tmp|var|opt|etc|usr|mnt|Volumes|private|root|srv|Library|Applications|System)\/)[^\s<>"'`)\]]+/g, ' ');
       if (/[а-яёіїєґўәғқңөұүһ\u0370-\u03ff\u0530-\u058f\u0590-\u05ff\u0600-\u06ff\u0900-\u09ff\u0e00-\u0e7f\u10a0-\u10ff\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/i.test(proseOnly)) {
         throw Error('Translator returned non-English prose. Submission blocked; draft retained for retry.');
       }
@@ -713,6 +717,26 @@
     if (tasks.length) await Promise.all(tasks);
   }
 
+  const INTERACTION_PROSE_KEY_RE = /(?:comment|reason|feedback|instructions?|message|note|text|prompt|reply|answer|resolution|body|description|content|title|summary|memory)$/i;
+  const ADAPTER_NON_LATIN_RE = /[а-яёіїєґўәғқңөұүһ\u0370-\u03ff\u0530-\u058f\u0590-\u05ff\u0600-\u06ff\u0900-\u09ff\u0e00-\u0e7f\u10a0-\u10ff\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/i;
+  async function translateInteractionProseFields(node, id, signal, agentMeta, { trackLanguage = true, depth = 0 } = {}) {
+    if (!node || typeof node !== 'object' || node instanceof Uint8Array || depth > 8) return;
+    if (Array.isArray(node)) {
+      for (const el of node) await translateInteractionProseFields(el, id, signal, agentMeta, { trackLanguage, depth: depth + 1 });
+      return;
+    }
+    for (const [k, v] of Object.entries(node)) {
+      if (k === 'updateMask') continue;
+      if (k === 'items' && Array.isArray(v) && v.some(it => it && typeof it === 'object' && it.chunk)) {
+        await translateItems(v, id, signal, { agentMeta, trackLanguage });
+      } else if (typeof v === 'string' && v.trim() && INTERACTION_PROSE_KEY_RE.test(k) && ADAPTER_NON_LATIN_RE.test(v)) {
+        node[k] = await text(v, 'input', id, signal, trackLanguage, undefined, agentMeta);
+      } else if (v && typeof v === 'object') {
+        await translateInteractionProseFields(v, id, signal, agentMeta, { trackLanguage, depth: depth + 1 });
+      }
+    }
+  }
+
   async function outgoing(method, req, signal, receipts) {
     if (blockedCalls.has(method)) throw Error(`TRA Translator cannot guarantee text interception for ${method}. Turn translation off to use this action.`);
     if (method === 'sendUserCascadeMessage') return message(req, signal, receipts);
@@ -741,8 +765,10 @@
         value.value.userDenyInstruction = await text(value.value.userDenyInstruction, 'input', cid, signal, true, undefined, agentMeta);
       } else if (value?.case === 'taskResolution' && typeof value.value?.resolution === 'string' && value.value.resolution.trim()) {
         value.value.resolution = await text(value.value.resolution, 'input', cid, signal, true, undefined, agentMeta);
+      } else if (value?.value && typeof value.value === 'object') {
+        await translateInteractionProseFields(value.value, cid, signal, agentMeta);
       }
-      // Other interactions are permissions/tool input and retain their exact contracts.
+      // Exact permission/tool enums and IDs remain untouched while any user-authored non-Latin prose fields are translated.
     } else if (method === 'startCascade') {
       const cid = conversationKey(next) || next.projectId || 'default';
       if (Array.isArray(next.items) && next.items.length > 0) await translateItems(next.items, cid, signal, { agentMeta, trackLanguage: true });
@@ -770,6 +796,14 @@
     } else if (method === 'sendAgentMessage') {
       next.content = await text(next.content, 'input', next.senderId || next.recipient, signal, true, undefined, agentMeta);
       if (next.displayTitle) next.displayTitle = await text(next.displayTitle, 'input', next.senderId || next.recipient, signal, true, undefined, agentMeta);
+    } else if (method === 'createTrigger' || method === 'updateTrigger') {
+      const cid = next.trigger?.triggerId || next.projectId || 'trigger';
+      if (next.trigger && typeof next.trigger === 'object') {
+        await translateInteractionProseFields(next.trigger, cid, signal, agentMeta, { trackLanguage: false });
+      }
+    } else if (method === 'putNativeMemory') {
+      const cid = conversationKey(next) || next.memoryId || 'memory';
+      await translateInteractionProseFields(next, cid, signal, agentMeta, { trackLanguage: false });
     }
     return next;
   }

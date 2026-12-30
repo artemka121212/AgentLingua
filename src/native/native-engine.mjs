@@ -4,6 +4,7 @@ import { jsonRead, writeJSON } from '../core/lib.mjs';
 import {
   detectLanguage,
   hasTargetLanguage,
+  hasTranslatableNonLatinInCode,
   isAutonomousOrcaDispatch,
   readTranslatorSettings,
   readTranslatorState,
@@ -26,6 +27,7 @@ const MAX_HISTORY_RECORDS = 1500;
 const MAX_ACTIVE_CONCURRENCY = 4;
 const MAX_BACKGROUND_CONCURRENCY = 2;
 const AUTO_WATCH_INTERVAL_MS = 6_000;
+const AUTO_WATCH_DETACHED_INTERVAL_MS = 1_500;
 const MAX_SEEN_GEN_IDS = 2000;
 
 const NON_LATIN_SCRIPT_RE =
@@ -60,7 +62,9 @@ export function stripFailureBanner(text) {
 function hasNonLatinProse(text) {
   const stripped = String(text || '')
     .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/`[^`]*`/g, ' ')
+    .replace(/`[^`\r\n]+`/g, ' ')
+    .replace(/\\\[[\s\S]*?\\\]|\$\$[\s\S]*?\$\$|\\\([\s\S]*?\\\)/g, m => (NON_LATIN_SCRIPT_RE.test(m) ? m : ' '))
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, (_full, label) => (NON_LATIN_SCRIPT_RE.test(label) ? ` ${label} ` : ' '))
     .replace(/https?:\/\/\S+|file:\/\/\S+/gi, ' ');
   return NON_LATIN_SCRIPT_RE.test(stripped);
 }
@@ -602,19 +606,32 @@ export class NativeCdpBridge {
 
   startAutoWatch() {
     if (this.watchTimer) return;
-    void this.reconcile({ startup: true }).catch(() => undefined);
-    this.watchTimer = setInterval(() => {
-      const settings = readTranslatorSettings(this.dataDir);
-      if (settings.antigravityOutputMode === 'cdp_native' && settings.antigravityAutoAttach !== false && !this.manualDetach) {
-        void this.reconcile({ startup: false }).catch(() => undefined);
-      }
-    }, AUTO_WATCH_INTERVAL_MS);
-    this.watchTimer.unref();
+    const scheduleNext = () => {
+      const delay = this.attachment.state.attached ? AUTO_WATCH_INTERVAL_MS : AUTO_WATCH_DETACHED_INTERVAL_MS;
+      this.watchTimer = setTimeout(() => {
+        this.watchTimer = null;
+        const settings = readTranslatorSettings(this.dataDir);
+        const shouldPoll =
+          settings.antigravityOutputMode === 'cdp_native' &&
+          settings.antigravityAutoAttach !== false &&
+          !this.manualDetach;
+        const done = shouldPoll ? this.reconcile({ startup: false }).catch(() => undefined) : Promise.resolve();
+        void done.finally(() => {
+          if (!this._watchStopped) scheduleNext();
+        });
+      }, delay);
+      this.watchTimer.unref();
+    };
+    this._watchStopped = false;
+    void this.reconcile({ startup: true }).catch(() => undefined).finally(() => {
+      if (!this._watchStopped && !this.watchTimer) scheduleNext();
+    });
   }
 
   stopAutoWatch() {
+    this._watchStopped = true;
     if (!this.watchTimer) return;
-    clearInterval(this.watchTimer);
+    clearTimeout(this.watchTimer);
     this.watchTimer = null;
   }
 
@@ -671,7 +688,7 @@ export class NativeCdpBridge {
     if (!clean) return true;
     const detected = detectLanguage(clean);
     if (direction === 'input') {
-      if (hasNonLatinProse(clean)) return false;
+      if (hasNonLatinProse(clean) || hasTranslatableNonLatinInCode(clean)) return false;
       if (detected === 'en' || detected === null) return true;
       return false;
     }

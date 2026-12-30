@@ -11,6 +11,58 @@ import { getRouteHealthManager, makeRouteKey } from './route-health.mjs';
 
 const DEFAULT_TIMEOUT_MS = 120000;
 const MACHINE_IDENTIFIER = /\b[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+\b|\b[a-z0-9]+(?:-[a-z0-9]+){2,}\b|--[a-z0-9-]+/g;
+const NON_LATIN_SCRIPT_RE = /[а-яёіїєґўәғқңөұүһ\u0370-\u03ff\u0530-\u058f\u0590-\u05ff\u0600-\u06ff\u0900-\u09ff\u0e00-\u0e7f\u10a0-\u10ff\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/i;
+const NON_LATIN_SPAN_RE = /[а-яёіїєґўәғқңөұүһ\u0370-\u03ff\u0530-\u058f\u0590-\u05ff\u0600-\u06ff\u0900-\u09ff\u0e00-\u0e7f\u10a0-\u10ff\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]+(?:[\s-]+[а-яёіїєґўәғқңөұүһ\u0370-\u03ff\u0530-\u058f\u0590-\u05ff\u0600-\u06ff\u0900-\u09ff\u0e00-\u0e7f\u10a0-\u10ff\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]+)*/gi;
+
+function isInlinePathLiteral(inner) {
+  const t = String(inner || '').trim();
+  if (!t) return true;
+  if (/^(?:https?:\/\/|file:\/\/|plugin:\/\/|codex-free:\/\/|customization:\/\/|sidecar:\/\/|conversation:\/\/)/i.test(t)) return true;
+  if (/^(?:[A-Za-z]:[\\/]|~\/|\/|\.\.?[\\/])/.test(t)) return true;
+  if (!/\s/.test(t) && (/[\\]/.test(t) || /^(?:[A-Za-z0-9._-]+\/)+/.test(t) || (/\//.test(t) && /\.[A-Za-z0-9]{1,8}$/.test(t)))) {
+    return true;
+  }
+  return false;
+}
+
+const INLINE_PATH_OR_URL_RE = /(?:https?:\/\/|file:\/\/|plugin:\/\/|codex-free:\/\/|customization:\/\/|sidecar:\/\/|conversation:\/\/)[^\s<>"'`)\]]+|\b[A-Za-z]:[\\/][^\s<>"'`)\]]+|(?<![A-Za-z0-9_:])(?:~\/|\/(?:Users|home|tmp|var|opt|etc|usr|mnt|Volumes|private|root|srv|Library|Applications|System)\/)[^\s<>"'`)\]]+/g;
+
+export function hasTranslatableNonLatinInCode(text) {
+  const raw = String(text || '');
+  if (!NON_LATIN_SCRIPT_RE.test(raw)) return false;
+  const lines = raw.split(/(?<=\n)/);
+  let inFence = false;
+  let fenceChar = '';
+  let fenceLen = 0;
+  for (const line of lines) {
+    const open = !inFence ? /^ {0,3}(`{3,}|~{3,})/.exec(line) : null;
+    if (open) {
+      inFence = true;
+      fenceChar = open[1][0];
+      fenceLen = open[1].length;
+      continue;
+    }
+    if (inFence) {
+      const end = new RegExp('^ {0,3}' + fenceChar + '{' + fenceLen + ',}\\s*$');
+      if (end.test(line.trimEnd())) {
+        inFence = false;
+        fenceChar = '';
+        fenceLen = 0;
+        continue;
+      }
+      const lineComment = /^\s*(?:\/\/|#|--)\s+(.*?)\r?\n?$/.exec(line);
+      if (lineComment && NON_LATIN_SCRIPT_RE.test(lineComment[1].replace(INLINE_PATH_OR_URL_RE, ' '))) return true;
+      const blockComment = /^\s*\/\*\s*(.*?)\s*\*\/\s*\r?\n?$/.exec(line);
+      if (blockComment && NON_LATIN_SCRIPT_RE.test(blockComment[1].replace(INLINE_PATH_OR_URL_RE, ' '))) return true;
+      continue;
+    }
+    for (const m of line.matchAll(/(`+)([^`\r\n]+?)\1/g)) {
+      const inner = m[2];
+      if (!isInlinePathLiteral(inner) && NON_LATIN_SCRIPT_RE.test(inner.replace(INLINE_PATH_OR_URL_RE, ' '))) return true;
+    }
+  }
+  return false;
+}
 
 export const LANGUAGES = [
   { code: 'ru', name: 'Русский (Russian)' },
@@ -498,14 +550,15 @@ function stripNonProse(text) {
   return String(text || '')
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/~~~[\s\S]*?~~~/g, ' ')
-    .replace(/`[^`]*`/g, ' ')
+    .replace(/`[^`\r\n]+`/g, ' ')
     .replace(/\uE200[\s\S]*?\uE201/g, ' ')
     .replace(/(?:<oai-mem-citation>|\[oai-mem-citation\])[\s\S]*?<\/oai-mem-citation>|<heartbeat>[\s\S]*?<\/heartbeat>|<codex_automation_message>[\s\S]*?<\/codex_automation_message>/gi, ' ')
     .replace(/<(?:plugin-card|agent-embed)\b[^>]*>[\s\S]*?<\/(?:plugin-card|agent-embed)>/gi, ' ')
-    .replace(/\\\[[\s\S]*?\\\]|\$\$[\s\S]*?\$\$|\\\([\s\S]*?\\\)/g, ' ')
+    .replace(/\\\[[\s\S]*?\\\]|\$\$[\s\S]*?\$\$|\\\([\s\S]*?\\\)/g, m => (NON_LATIN_SCRIPT_RE.test(m) ? m : ' '))
     .replace(/^\s*(?:Fonts|Font\s+families?)\s*:\s*[^\r\n]*$/gim, ' ')
+    .replace(/[Øø]\s*\d+(?:[.,]\d+)?/g, ' ')
     .replace(/<(?:[A-Za-z]:[\\/]|\/)[^>\n]+>/g, ' ')
-    .replace(/\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, (_full, label) => (NON_LATIN_SCRIPT_RE.test(label) ? ` ${label} ` : ' '))
     .replace(/(?:https?:\/\/|file:\/\/|plugin:\/\/|codex-free:\/\/|customization:\/\/|sidecar:\/\/|conversation:\/\/)\S+/g, ' ')
     .replace(/\b[A-Za-z]:[\\/][^\s<>"'`)\]]+|(?<![A-Za-z0-9_:])(?:~\/|\/(?:Users|home|tmp|var|opt|etc|usr|mnt|Volumes|private|root|srv|Library|Applications|System)\/)[^\s<>"'`)\]]+/g, ' ')
     .replace(/__CT_[0-9a-f]+_\d+__/g, ' ')
@@ -846,26 +899,30 @@ export function isAutonomousOrcaDispatch(body, headers = null) {
   }
 
   const userPromptText = userTexts.join('\n');
+  const humanPromptText = userTexts.filter(t => !isSystemContextText(t)).join('\n');
+  const cleanHuman = stripNonProse(humanPromptText);
+  const hasNonEnHuman =
+    (Boolean(cleanHuman.trim()) &&
+      (NON_LATIN_SCRIPT_RE.test(cleanHuman) ||
+        (() => {
+          const d = detectLanguage(humanPromptText);
+          return Boolean(d && d !== 'en' && d !== 'und');
+        })())) ||
+    hasTranslatableNonLatinInCode(humanPromptText);
 
   // Smart codex_exec rule:
   // - Pure-English headless `codex exec` runs (CI / Orca workers) bypass cleanly so output stays 100% English even when autoLanguage=false.
   // - Human `codex exec` prompts written in Russian/non-English are STILL translated to preserve language neutrality!
   if (isHeadlessCodexExec) {
-    const humanPromptText = userTexts.filter(t => !isSystemContextText(t)).join('\n');
-    const cleanHuman = stripNonProse(humanPromptText);
-    const hasNonEnHuman =
-      Boolean(cleanHuman.trim()) &&
-      (NON_LATIN_SCRIPT_RE.test(cleanHuman) ||
-        (() => {
-          const d = detectLanguage(humanPromptText);
-          return Boolean(d && d !== 'en' && d !== 'und');
-        })());
     if (!hasNonEnHuman) return true;
   }
 
   if (!userPromptText) return false;
 
-  // 3. Explicit Orca / autonomous worker & structured verdict prompt signatures
+  // Never let heuristic text patterns bypass translation when the human prompt contains non-English prose.
+  if (hasNonEnHuman) return false;
+
+  // 3. Explicit Orca / autonomous worker & structured verdict prompt signatures (English-only prompts)
   if (
     /You are working inside Orca,\s+a multi-agent IDE\.\s+You are a dispatched worker\./i.test(userPromptText) ||
     /\bYour task ID is:\s*task_[A-Za-z0-9_-]+/i.test(userPromptText) ||
@@ -907,8 +964,6 @@ export function isInternalHelperRequest(body) {
   return false;
 }
 
-const NON_LATIN_SCRIPT_RE = /[а-яёіїєґўәғқңөұүһ\u0370-\u03ff\u0530-\u058f\u0590-\u05ff\u0600-\u06ff\u0900-\u09ff\u0e00-\u0e7f\u10a0-\u10ff\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/i;
-
 export function protect(text, literals = [], options = {}) {
   const translateNonAsciiInlineCode = options?.translateNonAsciiInlineCode === true;
   const values = [];
@@ -947,12 +1002,19 @@ export function protect(text, literals = [], options = {}) {
           const bLine = blockLines[bIdx];
           const isFenceBoundary = bIdx === 0 || (bIdx === blockLines.length - 1 && end.test(bLine.trimEnd()));
           const commentMatch = !isFenceBoundary && /^(\s*(?:\/\/|#|--)\s+)(.*?)(\r?\n?)$/.exec(bLine);
+          const blockCommentMatch = !commentMatch && !isFenceBoundary && /^(\s*\/\*\s*)(.*?)(\s*\*\/\s*\r?\n?)$/.exec(bLine);
           if (commentMatch && NON_LATIN_SCRIPT_RE.test(commentMatch[2])) {
             pendingCode += commentMatch[1];
             result.push(marker(pendingCode, 'block'));
             pendingCode = '';
             result.push(commentMatch[2]);
             if (commentMatch[3]) pendingCode += commentMatch[3];
+          } else if (blockCommentMatch && NON_LATIN_SCRIPT_RE.test(blockCommentMatch[2])) {
+            pendingCode += blockCommentMatch[1];
+            result.push(marker(pendingCode, 'block'));
+            pendingCode = '';
+            result.push(blockCommentMatch[2]);
+            if (blockCommentMatch[3]) pendingCode += blockCommentMatch[3];
           } else {
             pendingCode += bLine;
           }
@@ -984,14 +1046,32 @@ export function protect(text, literals = [], options = {}) {
   masked = masked.replace(/(?:<oai-mem-citation>|\[oai-mem-citation\])[\s\S]*?<\/oai-mem-citation>|<heartbeat>[\s\S]*?<\/heartbeat>|<codex_automation_message>[\s\S]*?<\/codex_automation_message>|<plugin-card\b[^>]*>[\s\S]*?<\/plugin-card>|<agent-embed\b[^>]*>[\s\S]*?<\/agent-embed>/gi, value => marker(value, 'block'));
   masked = masked.replace(/^(##\s+"[^"]*":\s*)((?:[A-Za-z]:[\\/]|\/)[^\r\n]+)/gm, (_full, prefix, filePath) => prefix + marker(filePath));
   masked = masked.replace(/(?:\b[A-Za-z]:[\\/]|(?<![A-Za-z0-9_:])(?:~\/|\/(?:Users|home|tmp|var|opt|etc|usr|mnt|Volumes|private|root|srv)\/))[^\r\n<>"'`]*?[\\/]attachments[\\/][^\r\n<>"'`]+?\.[A-Za-z0-9]{1,10}\b/gi, value => marker(value));
-  masked = masked.replace(/\\\[[\s\S]*?\\\]|\$\$[\s\S]*?\$\$|\\\([\s\S]*?\\\)/g, value => marker(value));
-  masked = masked.replace(/(`+)([^`]*?)\1/g, (value, ticks, inner) => {
-    if (translateNonAsciiInlineCode && NON_LATIN_SCRIPT_RE.test(inner) && !/[\\/]/.test(inner)) {
+  masked = masked.replace(/\\\[[\s\S]*?\\\]|\$\$[\s\S]*?\$\$|\\\([\s\S]*?\\\)/g, value => {
+    if (translateNonAsciiInlineCode && NON_LATIN_SCRIPT_RE.test(value)) {
+      let out = '';
+      let lastIdx = 0;
+      for (const m of value.matchAll(NON_LATIN_SPAN_RE)) {
+        if (m.index > lastIdx) out += marker(value.slice(lastIdx, m.index));
+        out += m[0];
+        lastIdx = m.index + m[0].length;
+      }
+      if (lastIdx < value.length) out += marker(value.slice(lastIdx));
+      return out || marker(value);
+    }
+    return marker(value);
+  });
+  masked = masked.replace(/(`+)([^`\r\n]*?)\1/g, (value, ticks, inner) => {
+    if (translateNonAsciiInlineCode && NON_LATIN_SCRIPT_RE.test(inner) && !isInlinePathLiteral(inner)) {
       return `${ticks}${inner}${ticks}`;
     }
     return marker(value);
   });
-  masked = masked.replace(/\[[^\]]+\]\(<(?:[A-Za-z]:[\\/]|\/)[^>\n]+>\)/g, value => marker(value));
+  masked = masked.replace(/(\[)([^\]]+)(\]\()(<(?:[A-Za-z]:[\\/]|\/)[^>\n]+>)(\))/g, (full, lb, label, mid, target, rb) => {
+    if (translateNonAsciiInlineCode && NON_LATIN_SCRIPT_RE.test(label)) {
+      return `${lb}${label}${mid}${marker(target)}${rb}`;
+    }
+    return marker(full);
+  });
   masked = masked.replace(/<(?:[A-Za-z]:[\\/]|\/(?:Users|home|tmp|var|opt|etc|usr|mnt|Volumes|private|root|srv|Library|Applications|System)[\\/])[^>\n]+>/g, value => marker(value));
   masked = masked.replace(/(?:https?:\/\/|file:\/\/|plugin:\/\/|codex-free:\/\/|customization:\/\/|sidecar:\/\/|conversation:\/\/)[^\s<>"'`)\]]+|\b[A-Za-z]:[\\/][^\s<>"'`)\]]+|(?<![A-Za-z0-9_:])(?:~\/|\/(?:Users|home|tmp|var|opt|etc|usr|mnt|Volumes|private|root|srv|Library|Applications|System)\/)[^\s<>"'`)\]]+|\b[\w.-]+@[\w.-]+\.[A-Za-z]{2,}\b/g, value => marker(value));
   masked = masked.replace(MACHINE_IDENTIFIER, value => marker(value));
@@ -1067,18 +1147,20 @@ function extractFinalJSON(text) {
 }
 
 export function hasTargetLanguage(text, target) {
+  const primary = String(target || '').split('-')[0].toLowerCase();
+  if (primary === 'en') {
+    if (NON_LATIN_SCRIPT_RE.test(stripNonProse(text)) || hasTranslatableNonLatinInCode(text)) return false;
+  }
   const natural = stripNonProse(text)
     .replace(/\b(?:[A-Z][a-z0-9]+){2,}[A-Z0-9]*\b|\b[A-Z]{2,}[A-Za-z0-9_-]*\b|\b[a-z]+(?:[A-Z][a-z0-9]*)+\b/g, ' ')
     .replace(/[#*|>`~_-]/g, ' ');
   if (!/\p{L}/u.test(natural)) return true;
-  const primary = String(target || '').split('-')[0].toLowerCase();
   const cyrillic = (natural.match(/[а-яёіїєґўәғқңөұүһ]/gi) || []).length;
   const latin = (natural.match(/[a-z\u00c0-\u024f\u1e00-\u1eff]/gi) || []).length;
   if (['ru', 'uk', 'be', 'kk'].includes(primary)) {
     return cyrillic > 0 && (cyrillic >= latin * 0.2 || cyrillic >= 12);
   }
   if (primary === 'en') {
-    if (NON_LATIN_SCRIPT_RE.test(stripNonProse(text))) return false;
     const det = detectLanguage(natural);
     if (det && det !== 'en' && det !== 'und') return false;
     return latin > 0;
@@ -1958,7 +2040,7 @@ function readGlobalCache(dataDir, primaryTarget, text, instructions = '') {
     map.delete(key);
     return null;
   }
-  if (primaryTarget === 'en' && NON_LATIN_SCRIPT_RE.test(stripNonProse(entry.text))) {
+  if (primaryTarget === 'en' && (NON_LATIN_SCRIPT_RE.test(stripNonProse(entry.text)) || hasTranslatableNonLatinInCode(entry.text))) {
     map.delete(key);
     return null;
   }
@@ -1975,7 +2057,7 @@ function readGlobalCache(dataDir, primaryTarget, text, instructions = '') {
 
 function writeGlobalCache(dataDir, primaryTarget, text, instructions, entry) {
   if (!dataDir || !entry?.text || !text || text.length > GLOBAL_CACHE_MAX_TEXT_CHARS) return;
-  if (primaryTarget === 'en' && NON_LATIN_SCRIPT_RE.test(stripNonProse(entry.text))) return;
+  if (primaryTarget === 'en' && (NON_LATIN_SCRIPT_RE.test(stripNonProse(entry.text)) || hasTranslatableNonLatinInCode(entry.text))) return;
   if (primaryTarget !== 'en' && !hasTargetLanguage(entry.text, primaryTarget)) return;
   const dirKey = path.resolve(dataDir);
   const map = getGlobalCacheMap(dirKey);
@@ -2222,7 +2304,8 @@ export async function translateText({
     primaryTarget === 'en' &&
     detectedSource === 'en' &&
     cyrillicCount === 0 &&
-    !/[\u0370-\u03ff\u0530-\u058f\u0590-\u05ff\u0600-\u06ff\u0900-\u09ff\u0e00-\u0e7f\u10a0-\u10ff\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/.test(cleanProse)
+    !/[\u0370-\u03ff\u0530-\u058f\u0590-\u05ff\u0600-\u06ff\u0900-\u09ff\u0e00-\u0e7f\u10a0-\u10ff\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/.test(cleanProse) &&
+    !hasTranslatableNonLatinInCode(text)
   ) {
     return { translated: true, passthrough: true, text, sourceLanguage: 'en', targetLanguage: 'en' };
   }
@@ -2985,7 +3068,8 @@ export function assertOutboundContextNeutrality(payload, { protocol = 'responses
       throw new ProtocolError(`Outbound neutrality guard blocked translator marker in ${location} (${protocol})`, 502);
     }
     const clean = stripNonProse(text);
-    if (NON_LATIN_SCRIPT_RE.test(clean)) {
+    const checkCode = location === 'user' || location === 'user_input_output' || location === 'user_input_tool' || location === 'user_input_tool_result';
+    if (NON_LATIN_SCRIPT_RE.test(clean) || (checkCode && hasTranslatableNonLatinInCode(text))) {
       throw new ProtocolError(`Outbound neutrality guard blocked non-English prose in ${location} (${protocol})`, 502);
     }
   };
@@ -3128,7 +3212,7 @@ export async function translateRequestInput({ body, threadId = 'default', dataDi
 
   const hasNonEnglishProse = text => {
     if (typeof text !== 'string' || !text.trim() || isSystemContextText(text)) return false;
-    return hasAnyNonEnglishProse(text);
+    return hasAnyNonEnglishProse(text) || hasTranslatableNonLatinInCode(text);
   };
 
   const findByTranslatedAssistant = (text, itemId = null, contentIndex = null) => {
@@ -3211,23 +3295,100 @@ export async function translateRequestInput({ body, threadId = 'default', dataDi
       return cached.translatedText;
     }
     try {
-      const res = await translateText({
-        text: segmentText,
-        targetLanguage: 'en',
-        connection: route.connection,
-        apiKey: route.apiKey,
-        apiKeys: route.apiKeys,
-        model: route.model || settings.model,
-        effort: route.effort || settings.effort || '',
-        fallbackRoutes: route.fallbackRoutes || [],
-        instructions: settings.instructions || '',
-        timeoutMs: settings.timeoutMs || DEFAULT_TIMEOUT_MS,
-        dataDir,
-        fetchImpl,
-        signal,
-        direction: 'system->agent',
-        threadId
-      });
+      let translatedOut = null;
+      let sourceLangOut = 'ru';
+      const trimmedSeg = segmentText.trim();
+      if (/^[\[{]/.test(trimmedSeg)) {
+        let parsedJson = null;
+        try {
+          parsedJson = JSON.parse(trimmedSeg);
+        } catch {}
+        if (parsedJson && typeof parsedJson === 'object') {
+          const walkJsonToEn = async (node, parentKey = '') => {
+            if (typeof node === 'string') {
+              if (!node.trim() || !hasAnyNonEnglishProse(node)) return node;
+              const assistantHit = findByTranslatedAssistant(node);
+              if (assistantHit && !hasAnyNonEnglishProse(assistantHit.originalText)) {
+                return assistantHit.originalText;
+              }
+              const userHit = findCachedUserMessage(current, 'user:' + messageHash(node));
+              if (userHit && userHit.translatedText && !hasAnyNonEnglishProse(userHit.translatedText)) {
+                return userHit.translatedText;
+              }
+              const subRes = await translateText({
+                text: node,
+                targetLanguage: 'en',
+                connection: route.connection,
+                apiKey: route.apiKey,
+                apiKeys: route.apiKeys,
+                model: route.model || settings.model,
+                effort: route.effort || settings.effort || '',
+                fallbackRoutes: route.fallbackRoutes || [],
+                instructions: settings.instructions || '',
+                timeoutMs: settings.timeoutMs || DEFAULT_TIMEOUT_MS,
+                dataDir,
+                fetchImpl,
+                signal,
+                direction: 'system->agent',
+                threadId
+              });
+              if (subRes?.sourceLanguage && subRes.sourceLanguage !== 'und') sourceLangOut = subRes.sourceLanguage;
+              return subRes.text;
+            }
+            if (Array.isArray(node)) {
+              const arr = [];
+              for (const el of node) arr.push(await walkJsonToEn(el, parentKey));
+              return arr;
+            }
+            if (node && typeof node === 'object') {
+              // Preserve opaque non-user-input tool outputs verbatim if embedded inside rollout JSON
+              if (
+                (node.type === 'function_call_output' || node.type === 'custom_tool_call_output') &&
+                !isKnownUserInputCallId(node.call_id)
+              ) {
+                return node;
+              }
+              const outObj = {};
+              for (const [k, v] of Object.entries(node)) {
+                outObj[k] = await walkJsonToEn(v, k);
+              }
+              return outObj;
+            }
+            return node;
+          };
+          const walked = await walkJsonToEn(parsedJson);
+          const leadWs = /^\s*/.exec(segmentText)[0];
+          const trailWs = /\s*$/.exec(segmentText.slice(leadWs.length))[0];
+          translatedOut = leadWs + JSON.stringify(walked) + trailWs;
+        }
+      }
+
+      if (translatedOut === null) {
+        const res = await translateText({
+          text: segmentText,
+          targetLanguage: 'en',
+          connection: route.connection,
+          apiKey: route.apiKey,
+          apiKeys: route.apiKeys,
+          model: route.model || settings.model,
+          effort: route.effort || settings.effort || '',
+          fallbackRoutes: route.fallbackRoutes || [],
+          instructions: settings.instructions || '',
+          timeoutMs: settings.timeoutMs || DEFAULT_TIMEOUT_MS,
+          dataDir,
+          fetchImpl,
+          signal,
+          direction: 'system->agent',
+          threadId
+        });
+        translatedOut = res.text;
+        sourceLangOut = res.sourceLanguage || 'ru';
+      }
+
+      if (NON_LATIN_SCRIPT_RE.test(stripNonProse(translatedOut))) {
+        throw new Error('Context block still contained non-English prose after translation.');
+      }
+
       const nowIso = new Date().toISOString();
       updateTranslatorState(dataDir, s => {
         const t = (s.threads[threadId] ||= { initialLanguage: null, lastUserLanguage: null, messages: {} });
@@ -3237,14 +3398,14 @@ export async function translateRequestInput({ body, threadId = 'default', dataDi
           key: sysKey,
           kind: 'system_sanitized',
           originalText: segmentText,
-          translatedText: res.text,
-          sourceLanguage: res.sourceLanguage || 'ru',
+          translatedText: translatedOut,
+          sourceLanguage: sourceLangOut,
           targetLanguage: 'en',
           status: 'translated',
           updatedAt: nowIso
         };
       });
-      return res.text;
+      return translatedOut;
     } catch (err) {
       if (signal?.aborted || err?.name === 'AbortError') throw err;
       updateTranslatorState(dataDir, s => {
@@ -3506,6 +3667,9 @@ export async function translateRequestInput({ body, threadId = 'default', dataDi
         threadId
       });
       const actualModel = res.model || route.model || settings.model;
+      if (NON_LATIN_SCRIPT_RE.test(stripNonProse(res.text)) || hasTranslatableNonLatinInCode(res.text)) {
+        throw new Error('Translator returned non-English prose for user message.');
+      }
       const durationMs = Date.now() - t0;
       const resolvedSource = res.sourceLanguage && res.sourceLanguage !== 'und' ? res.sourceLanguage : detected;
       const nowIso = new Date().toISOString();
@@ -3571,7 +3735,7 @@ export async function translateRequestInput({ body, threadId = 'default', dataDi
       updateTranslatorState(dataDir, s => {
         s.status = { state: 'error', direction: 'user->agent', reason: err.message, updatedAt: new Date().toISOString() };
       });
-      if (hasAnyNonEnglishProse(rawText)) {
+      if (hasAnyNonEnglishProse(rawText) || hasTranslatableNonLatinInCode(rawText)) {
         throw new ProtocolError('Translation to English failed; blocking request to preserve language neutrality: ' + err.message, 502);
       }
       return rawText;
@@ -3818,11 +3982,13 @@ export async function translateRequestInput({ body, threadId = 'default', dataDi
       }
       if (typeof item.content === 'string') {
         const match = findByTranslatedAssistant(item.content, item.id || null, 0);
-        if (match && !hasNonEnglishProse(match.originalText)) {
+        if (match && !hasAnyNonEnglishProse(match.originalText)) {
           nextInput.push({ ...updatedItem, content: match.originalText });
         } else {
           const stripped = stripTranslationIndicators(match ? match.originalText : item.content);
-          const restoredEn = hasNonEnglishProse(stripped) ? await translateUserSegment(stripped, true) : stripped;
+          const restoredEn = hasAnyNonEnglishProse(stripped)
+            ? (isSystemContextText(stripped) ? await sanitizeSystemContextBlock(stripped) : await translateUserSegment(stripped, true))
+            : stripped;
           nextInput.push({ ...updatedItem, content: restoredEn });
         }
       } else if (Array.isArray(item.content)) {
@@ -3831,11 +3997,13 @@ export async function translateRequestInput({ body, threadId = 'default', dataDi
           const part = item.content[pIdx];
           if (['output_text', 'input_text', 'text'].includes(part?.type) && typeof part.text === 'string') {
             const match = findByTranslatedAssistant(part.text, item.id || null, pIdx);
-            if (match && !hasNonEnglishProse(match.originalText)) {
+            if (match && !hasAnyNonEnglishProse(match.originalText)) {
               nextContent.push({ ...part, text: match.originalText });
             } else {
               const stripped = stripTranslationIndicators(match ? match.originalText : part.text);
-              const restoredEn = hasNonEnglishProse(stripped) ? await translateUserSegment(stripped, true) : stripped;
+              const restoredEn = hasAnyNonEnglishProse(stripped)
+                ? (isSystemContextText(stripped) ? await sanitizeSystemContextBlock(stripped) : await translateUserSegment(stripped, true))
+                : stripped;
               nextContent.push({ ...part, text: restoredEn });
             }
           } else if (part?.type === 'tool_use' && isUserInputToolCallName(part.name) && part.input) {
@@ -3856,7 +4024,9 @@ export async function translateRequestInput({ body, threadId = 'default', dataDi
       for (const part of item.content) {
         if (['input_text', 'text'].includes(part?.type) && typeof part.text === 'string') {
           const stripped = stripTranslationIndicators(part.text);
-          const translated = hasNonEnglishProse(stripped) ? await translateUserSegment(stripped, true) : stripped;
+          const translated = hasAnyNonEnglishProse(stripped)
+            ? (isSystemContextText(stripped) ? await sanitizeSystemContextBlock(stripped) : await translateUserSegment(stripped, true))
+            : stripped;
           nextContent.push({ ...part, text: translated });
         } else {
           nextContent.push(part);

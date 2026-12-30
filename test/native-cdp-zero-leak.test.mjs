@@ -8,7 +8,7 @@ import vm from 'node:vm';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createTranslatorBridge } from '../src/bridge.mjs';
-import { saveTranslatorSettings, protect, restore, readTranslatorState, updateTranslatorState } from '../src/core/translator.mjs';
+import { saveTranslatorSettings, protect, restore, readTranslatorState, updateTranslatorState, translateText } from '../src/core/translator.mjs';
 import { acquireDaemonStartupLock } from '../src/core/lib.mjs';
 import {
   antigravityPluginStatus,
@@ -1028,4 +1028,49 @@ test('/health?lite=1 responds immediately without touching heavy state', async (
     bridge.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('Tier-3 gpt-6-luna fallback retries once with effort=low and strict wrong_language hint on quoted non-Latin prose', async () => {
+  const seenCalls = [];
+  const mockFetch = async (url, opts) => {
+    const body = JSON.parse(opts.body || '{}');
+    if (String(url).includes('chatgpt.com/backend-api/codex/responses')) {
+      seenCalls.push({ effort: body.reasoning?.effort, instructions: body.instructions });
+      const attempt = seenCalls.length;
+      const outText =
+        attempt === 1
+          ? JSON.stringify({ sourceLanguage: 'ru', parts: ['I reproduced “Check the PC,” “Проверь ПК,” in both shells.'] })
+          : JSON.stringify({ sourceLanguage: 'ru', parts: ['I reproduced “Check the PC,” “Prover PK,” in both shells.'] });
+      return new Response(
+        JSON.stringify({ output: [{ content: [{ text: outText }] }] }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    }
+    return new Response(JSON.stringify({ error: { message: '429 exhausted' } }), {
+      status: 429,
+      headers: { 'content-type': 'application/json' }
+    });
+  };
+
+  const res = await translateText({
+    text: 'I reproduced “Check the PC,” “Проверь ПК,” in both shells.',
+    targetLanguage: 'en',
+    connection: {
+      id: 'primary-429',
+      kind: 'chat_completions',
+      baseURL: 'http://127.0.0.1:9/v1',
+      model: 'mock-primary',
+      enableCascade: true,
+      codexAuthOverride: { tokens: { access_token: 'test-token' } }
+    },
+    model: 'mock-primary',
+    fetchImpl: mockFetch,
+    disableCache: true
+  });
+
+  assert.equal(seenCalls.length, 2, 'gpt-6-luna fallback must retry once after wrong_language');
+  assert.equal(seenCalls[0].effort, 'none');
+  assert.equal(seenCalls[1].effort, 'low');
+  assert.match(seenCalls[1].instructions, /wrong_language.*romanize\/transliterate/i);
+  assert.equal(res.text, 'I reproduced “Check the PC,” “Prover PK,” in both shells.');
 });

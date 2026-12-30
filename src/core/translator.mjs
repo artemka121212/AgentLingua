@@ -2585,7 +2585,9 @@ export async function translateText({
         const validationHint =
           attemptNum > 0 && !/^translator_http_/.test(String(errForHint?.message || ''))
             ? errForHint?.message === 'wrong_language'
-              ? ` Previous attempt failed validation (wrong_language): output MUST be strictly in ${langLabel}. Translate ALL source-language words into ${langLabel} and preserve every __CT_...__ token.`
+              ? primaryTarget === 'en'
+                ? ` Previous attempt failed validation (wrong_language): output MUST be strictly in English with ZERO non-Latin script characters outside __CT_...__ tokens. Translate or romanize/transliterate EVERY remaining non-English word—including quoted phrases, UI labels, or inline examples—and preserve every __CT_...__ token.`
+                : ` Previous attempt failed validation (wrong_language): output MUST be strictly in ${langLabel}. Translate ALL source-language words into ${langLabel} and preserve every __CT_...__ token.`
               : ` Previous attempt failed validation (${errForHint?.message || 'error'}). Ensure exact __CT_...__ token preservation and valid JSON.`
             : '';
         return (
@@ -2842,39 +2844,52 @@ export async function translateText({
           }
 
           if (connection?.kind !== 'codex_backend') {
-            try {
-              const fallbackModel = 'gpt-6-luna';
-              const fallbackConn = {
-                id: 'codex-backend',
-                name: 'Codex Backend (Fallback)',
-                kind: 'codex_backend',
-                codexHome: connection?.codexHome || path.join(os.homedir(), '.codex'),
-                baseURL: 'https://chatgpt.com/backend-api/codex/responses',
-                baseUrl: 'https://chatgpt.com/backend-api/codex/responses',
-                model: fallbackModel,
-                authOverride: connection?.codexAuthOverride || null
-              };
-              const fbRes = await callCodexBackend({
-                connection: fallbackConn,
-                model: fallbackModel,
-                effort: 'none',
-                systemPrompt: fallbackSys,
-                userPayload,
-                signal: AbortSignal.any([signal, AbortSignal.timeout(Math.min(timeoutMs, 20_000))]),
-                fetchImpl
-              });
-              const fbRaw = typeof fbRes === 'string' ? fbRes : fbRes?.text || '';
-              emitAttemptUsage({
-                servingModel: fallbackModel,
-                servingConnId: 'codex-backend',
-                rawUsage: typeof fbRes === 'object' ? fbRes?.usage || null : null,
-                promptText: `${fallbackSys}\n${userPayload}`,
-                replyText: fbRaw
-              });
-              return acceptParsedReply(fbRaw, `${fallbackModel} (fallback)`, 'codex-backend');
-            } catch (fbErr) {
-              if (signal?.aborted) throw fbErr;
-              routeErrors.push(`gpt-6-luna(fallback): ${fbErr?.message || 'error'}`);
+            const fallbackModel = 'gpt-6-luna';
+            const fallbackConn = {
+              id: 'codex-backend',
+              name: 'Codex Backend (Fallback)',
+              kind: 'codex_backend',
+              codexHome: connection?.codexHome || path.join(os.homedir(), '.codex'),
+              baseURL: 'https://chatgpt.com/backend-api/codex/responses',
+              baseUrl: 'https://chatgpt.com/backend-api/codex/responses',
+              model: fallbackModel,
+              authOverride: connection?.codexAuthOverride || null
+            };
+            let fbLastErr = null;
+            for (let fbAttempt = 0; fbAttempt < 2; fbAttempt++) {
+              if (signal?.aborted) break;
+              const fbSys = fbAttempt === 0 ? fallbackSys : buildSystemPrompt(fbAttempt, fbLastErr);
+              const fbEffort = fbAttempt === 0 ? 'none' : 'low';
+              try {
+                const fbRes = await callCodexBackend({
+                  connection: fallbackConn,
+                  model: fallbackModel,
+                  effort: fbEffort,
+                  systemPrompt: fbSys,
+                  userPayload,
+                  signal: AbortSignal.any([signal, AbortSignal.timeout(Math.min(timeoutMs, 25_000))]),
+                  fetchImpl
+                });
+                const fbRaw = typeof fbRes === 'string' ? fbRes : fbRes?.text || '';
+                emitAttemptUsage({
+                  servingModel: fallbackModel,
+                  servingConnId: 'codex-backend',
+                  rawUsage: typeof fbRes === 'object' ? fbRes?.usage || null : null,
+                  promptText: `${fbSys}\n${userPayload}`,
+                  replyText: fbRaw
+                });
+                return acceptParsedReply(fbRaw, `${fallbackModel} (fallback)`, 'codex-backend');
+              } catch (fbErr) {
+                if (signal?.aborted) throw fbErr;
+                fbLastErr = fbErr;
+                const fbMsg = String(fbErr?.message || 'error');
+                routeErrors.push(`gpt-6-luna(fallback): ${fbMsg}`);
+                const isRetryableValidation =
+                  fbErr?.name !== 'TimeoutError' &&
+                  fbErr?.name !== 'AbortError' &&
+                  !/^translator_http_|^codex_auth_missing/.test(fbMsg);
+                if (!isRetryableValidation) break;
+              }
             }
           }
         }

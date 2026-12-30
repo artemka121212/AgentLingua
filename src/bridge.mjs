@@ -41,6 +41,7 @@ import { TokenEconomicsEngine, countTokens } from './core/economics.mjs';
 import { executeAntigravityGatewayAction, syncAntigravityOutputRule, defaultGeminiDir } from './core/antigravity.mjs';
 import { readAntigravityAuth, stripAntigravityPrefix } from './core/antigravity-direct.mjs';
 import { getRouteHealthManager } from './core/route-health.mjs';
+import { createUpdateController } from './core/updater.mjs';
 import { NativeCdpBridge } from './native/index.mjs';
 import { createDashboardController } from './dashboard.mjs';
 
@@ -132,7 +133,9 @@ export function createTranslatorBridge({
   pricingUrl = undefined,
   keyCodec = null,
   enableNativeAutoWatch = false,
-  nativeAttachmentOptions = {}
+  nativeAttachmentOptions = {},
+  enableUpdateCheck = false,
+  updateCheckOptions = {}
 } = {}) {
   const dataDir = path.resolve(bridgeDir);
   const resolvedCodexHome = path.resolve(codexHome);
@@ -180,6 +183,15 @@ export function createTranslatorBridge({
     fetchImpl,
     attachmentOptions: nativeAttachmentOptions,
     autoWatch: Boolean(enableNativeAutoWatch)
+  });
+
+  const updater = createUpdateController({
+    dataDir,
+    traRoot,
+    readSettings: () => readTranslatorSettings(dataDir),
+    fetchImpl,
+    autoCheck: Boolean(enableUpdateCheck),
+    ...updateCheckOptions
   });
 
   const dashboard = createDashboardController({
@@ -649,6 +661,9 @@ export function createTranslatorBridge({
         });
       }
       nativeCdp.pushSettings();
+      if (typeof payload?.checkUpdates === 'boolean') {
+        updater.syncEnabled();
+      }
       if (saved.enabled && saved.antigravityOutputMode === 'cdp_native' && saved.antigravityAutoAttach !== false) {
         void nativeCdp.reconcile({ startup: false }).catch(() => undefined);
       }
@@ -689,6 +704,28 @@ export function createTranslatorBridge({
       const route = await resolveTranslatorRoute();
       const chain = route ? [route, ...(route.fallbackRoutes || [])] : [];
       return routeHealth.getChainReport(chain);
+    }
+
+    if (action === 'checkUpdate') {
+      return await updater.check({
+        force: Boolean(payload?.force),
+        notify: payload?.notify !== false,
+        forceNotify: Boolean(payload?.forceNotify)
+      });
+    }
+
+    if (action === 'dismissUpdate') {
+      return updater.dismiss(payload?.updateId || payload?.id, {
+        permanent: payload?.permanent !== false
+      });
+    }
+
+    if (action === 'previewUpdatePopup') {
+      return updater.previewPopup({ targetLanguage: payload?.targetLanguage || null });
+    }
+
+    if (action === 'updateStatus') {
+      return updater.getStatus();
     }
 
     throw new Error(`Unsupported bridge action: ${action}`);
@@ -744,6 +781,7 @@ export function createTranslatorBridge({
           targetLanguage: settings.targetLanguage || 'ru',
           antigravityDirectAuth: Boolean(auth?.refreshToken || auth?.accessToken),
           nativeCdp: nativeCdp.getStatus(),
+          updateStatus: updater.getStatus(),
           stats: state.stats || { userTranslatedCount: 0, agentTranslatedCount: 0 }
         })
       );
@@ -1270,12 +1308,14 @@ export function createTranslatorBridge({
     dataDir,
     getAdminToken: () => adminToken,
     nativeCdp,
+    updater,
     dispatchAction,
     dispatchDashboardAction: dashboard.dispatch,
     getSnapshot: dashboard.getSnapshot,
     handleHttpRequest,
     close: () => {
       flushGlobalTranslationCache(dataDir);
+      updater.close();
       nativeCdp.close();
       dashboard.close();
     }

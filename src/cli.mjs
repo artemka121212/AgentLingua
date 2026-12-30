@@ -46,6 +46,7 @@ import {
 } from './core/antigravity.mjs';
 import { NativeAttachment } from './native/index.mjs';
 import { authorizeAntigravityOAuth, readAntigravityAuth } from './core/antigravity-direct.mjs';
+import { createUpdateController } from './core/updater.mjs';
 import { createTranslatorBridge, defaultBridgeDataDir, DEFAULT_BRIDGE_PORT } from './bridge.mjs';
 
 const srcDir = path.dirname(fileURLToPath(import.meta.url));
@@ -86,6 +87,8 @@ Usage:
   node src/cli.mjs cascade on | off         Enable or disable Tier-2/Tier-3 safety cascade (Google AI / Codex)
   node src/cli.mjs reset-cooldowns          Clear route cooldowns on the running daemon immediately
   node src/cli.mjs clear-cache              Clear 30-day persistent global translation cache
+  node src/cli.mjs check-update             Check GitHub for updates [--notify] [--preview] [--force]
+  node src/cli.mjs updates on | off         Enable or disable automatic GitHub update popups
   node src/cli.mjs hotkey-start             Start Windows global hotkey tray (Ctrl+Alt+E / Ctrl+Alt+R)
   node src/cli.mjs hotkey-stop              Stop Windows global hotkey tray helper
   node src/cli.mjs install-all              Install across Antigravity, Codex, Grok, Claude, Kimi, OpenCode & Autostart
@@ -677,6 +680,49 @@ function restoreSnapshotState(snap) {
     return;
   }
 
+  if (cmd === 'updates') {
+    const modeArg = String(rest[0] || '').trim().toLowerCase();
+    if (modeArg !== 'on' && modeArg !== 'off') {
+      throw new Error('Usage: node src/cli.mjs updates on | off');
+    }
+    const enabled = modeArg === 'on';
+    const next = saveTranslatorSettings(dataDir, { checkUpdates: enabled });
+    const pushed = await pushDaemonAction('configure', { checkUpdates: enabled });
+    console.log(
+      `Automatic GitHub update notifications are now ${next.checkUpdates !== false ? 'ENABLED' : 'DISABLED'}${pushed.notified ? ' (live daemon updated)' : ''}.`
+    );
+    return;
+  }
+
+  if (cmd === 'check-update') {
+    const preview = Boolean(flags.preview);
+    const force = flags.force !== undefined ? Boolean(flags.force) : true;
+    const notify = Boolean(flags.notify || preview);
+    const localUpdater = createUpdateController({
+      dataDir,
+      traRoot,
+      readSettings: () => readTranslatorSettings(dataDir),
+      autoCheck: false
+    });
+    try {
+      if (preview) {
+        const res = localUpdater.previewPopup({ targetLanguage: flags.lang ? String(flags.lang) : null });
+        console.log(JSON.stringify({ preview: true, notification: res }, null, 2));
+        return;
+      }
+      const pushed = flags.local
+        ? { notified: false }
+        : await pushDaemonAction('checkUpdate', { force, notify, forceNotify: Boolean(flags.notify) }, 15_000);
+      const result = pushed.notified
+        ? pushed.value
+        : await localUpdater.check({ force, notify, forceNotify: Boolean(flags.notify) });
+      console.log(JSON.stringify(result, null, 2));
+      return;
+    } finally {
+      localUpdater.close();
+    }
+  }
+
   if (cmd === 'clear-cache') {
     clearGlobalTranslationCache(dataDir);
     const gw = jsonRead(path.join(dataDir, 'gateway.json'), null);
@@ -1150,11 +1196,18 @@ function restoreSnapshotState(snap) {
       if (r.ok) liveHealth = await r.json();
     } catch {}
 
+    const fallbackUpdater = liveHealth?.updateStatus
+      ? null
+      : createUpdateController({ dataDir, traRoot, readSettings: () => readTranslatorSettings(dataDir), autoCheck: false });
+    const updatesStatus = liveHealth?.updateStatus || fallbackUpdater.getStatus();
+    fallbackUpdater?.close();
+
     console.log(
       JSON.stringify(
         {
           dataDir,
           daemon: { port, online: daemonOnline, dashboardUrl: `http://127.0.0.1:${port}/` },
+          updates: updatesStatus,
           translator: {
             enabled: settings.enabled,
             antigravityOutputMode: settings.antigravityOutputMode,

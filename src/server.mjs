@@ -145,6 +145,7 @@ server.listen(port, '127.0.0.1', () => {
     startedAt: new Date().toISOString()
   });
   bridge.nativeCdp?.startAutoWatch?.();
+  bridge.updater?.start?.();
   console.log(`TRA Translator listening on http://127.0.0.1:${listeningPort} (dataDir: ${dataDir})`);
 });
 

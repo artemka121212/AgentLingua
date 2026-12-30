@@ -143,6 +143,7 @@ function defaultTranslatorSettings() {
     enableCascade: true,
     autoFallback: false,
     rotateModels: true,
+    checkUpdates: true,
     autoLanguage: true,
     targetLanguage: 'ru',
     instructions: '',
@@ -262,6 +263,7 @@ export function readTranslatorSettings(dataDir) {
     antigravityAutoAttach: saved?.antigravityAutoAttach !== false,
     enableCascade: saved?.enableCascade !== false,
     autoFallback: saved?.autoFallback === true,
+    checkUpdates: saved?.checkUpdates !== false,
     autoLanguage: saved?.autoLanguage !== false,
     targetLanguage: typeof saved?.targetLanguage === 'string' && saved.targetLanguage ? saved.targetLanguage : 'ru',
     instructions: typeof saved?.instructions === 'string' ? saved.instructions : '',
@@ -427,6 +429,7 @@ export function saveTranslatorSettings(dataDir, patch = {}) {
   if (typeof patch.enableCascade === 'boolean') next.enableCascade = patch.enableCascade;
   if (typeof patch.autoFallback === 'boolean') next.autoFallback = patch.autoFallback;
   if (typeof patch.rotateModels === 'boolean') next.rotateModels = patch.rotateModels;
+  if (typeof patch.checkUpdates === 'boolean') next.checkUpdates = patch.checkUpdates;
   if (Array.isArray(patch.rotationModels)) {
     const list = patch.rotationModels
       .map(m => String(m || '').trim())

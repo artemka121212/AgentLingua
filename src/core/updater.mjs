@@ -461,11 +461,17 @@ export function localizeUpdateCopy(lang, update) {
       heading: isCommit ? 'Новые исправления AgentLingua' : 'Доступно обновление AgentLingua',
       badge,
       summary: summary || (isCommit ? 'На GitHub опубликованы новые изменения в ветке main.' : 'На GitHub вышла новая версия переводчика.'),
+      updateBtn: 'Обновить',
+      updatingBtn: 'Обновление...',
+      updatedBtn: 'Обновлено!',
+      upToDateBtn: 'Уже актуально',
+      detailsBtn: 'Что нового',
       openBtn: 'Открыть GitHub',
-      copyBtn: 'Копировать git pull',
-      copiedBtn: 'Скопировано!',
       skipBtn: 'Пропустить',
-      hint: isCommit ? 'Обновите локальный репозиторий или посмотрите изменения на GitHub.' : 'Нажмите, чтобы открыть страницу релиза на GitHub.'
+      updatingStatus: 'Загружаю обновление с GitHub и перезапускаю переводчик...',
+      updatedStatus: 'AgentLingua обновлён и готов к работе.',
+      upToDateStatus: 'У вас уже установлена последняя версия.',
+      failedStatus: 'Не удалось обновить автоматически. Откройте GitHub для ручного обновления.'
     };
   }
   if (primary === 'zh') {
@@ -474,11 +480,17 @@ export function localizeUpdateCopy(lang, update) {
       heading: isCommit ? 'AgentLingua 有新提交可用' : 'AgentLingua 有新版本可用',
       badge,
       summary: summary || 'GitHub 仓库已发布新更新。',
+      updateBtn: '更新',
+      updatingBtn: '更新中...',
+      updatedBtn: '已更新!',
+      upToDateBtn: '已是最新',
+      detailsBtn: '查看更新',
       openBtn: '打开 GitHub',
-      copyBtn: '复制 git pull',
-      copiedBtn: '已复制!',
-      skipBtn: '跳过此版本',
-      hint: '点击打开 GitHub 查看更新详情。'
+      skipBtn: '跳过',
+      updatingStatus: '正在从 GitHub 下载更新并重启服务...',
+      updatedStatus: 'AgentLingua 已更新完成。',
+      upToDateStatus: '当前已是最新版本。',
+      failedStatus: '自动更新失败，请打开 GitHub 查看详情。'
     };
   }
   return {
@@ -486,11 +498,17 @@ export function localizeUpdateCopy(lang, update) {
     heading: isCommit ? 'AgentLingua Update on GitHub' : 'AgentLingua Update Available',
     badge,
     summary: summary || (isCommit ? 'New commits are available on GitHub.' : 'A new release is available on GitHub.'),
+    updateBtn: 'Update',
+    updatingBtn: 'Updating...',
+    updatedBtn: 'Updated!',
+    upToDateBtn: 'Up to date',
+    detailsBtn: "What's new",
     openBtn: 'Open GitHub',
-    copyBtn: 'Copy git pull',
-    copiedBtn: 'Copied!',
     skipBtn: 'Skip',
-    hint: isCommit ? 'Pull the latest changes or inspect the diff on GitHub.' : 'Click to view the release notes on GitHub.'
+    updatingStatus: 'Downloading update from GitHub and restarting translator...',
+    updatedStatus: 'AgentLingua has been updated and restarted.',
+    upToDateStatus: 'You already have the latest version.',
+    failedStatus: 'Automatic update could not complete. Open GitHub to update manually.'
   };
 }
 
@@ -498,22 +516,268 @@ export function buildUpdatePopupPayload({ update, traRoot = DEFAULT_TRA_ROOT, da
   const repo = normalizeRepoSlug(update?.repo || DEFAULT_GITHUB_REPO);
   const safeUrl = validateGithubRepoUrl(update?.url, repo);
   const copy = localizeUpdateCopy(targetLanguage, update);
-  const root = path.resolve(traRoot);
-  const copyCommand = update?.isGitRepo ? `git -C "${root}" pull` : '';
   return {
     heading: copy.heading,
     badge: copy.badge,
     summary: copy.summary,
-    hint: copy.hint,
+    updateBtn: copy.updateBtn,
+    updatingBtn: copy.updatingBtn,
+    updatedBtn: copy.updatedBtn,
+    upToDateBtn: copy.upToDateBtn,
+    detailsBtn: copy.detailsBtn,
     openBtn: copy.openBtn,
-    copyBtn: copy.copyBtn,
-    copiedBtn: copy.copiedBtn,
     skipBtn: copy.skipBtn,
+    updatingStatus: copy.updatingStatus,
+    updatedStatus: copy.updatedStatus,
+    upToDateStatus: copy.upToDateStatus,
+    failedStatus: copy.failedStatus,
     url: safeUrl,
     updateId: String(update?.updateId || ''),
-    copyCommand,
+    canSelfUpdate: Boolean(update?.isGitRepo),
     dataDir: dataDir ? path.resolve(dataDir) : '',
     preview: Boolean(update?.preview)
+  };
+}
+
+function parseDirtyTrackedFiles(porcelainText) {
+  const files = new Set();
+  for (const rawLine of String(porcelainText || '').split(/\r?\n/)) {
+    if (!rawLine || rawLine.length < 4) continue;
+    const status = rawLine.slice(0, 2);
+    if (status === '??' || status === '!!') continue;
+    const rest = rawLine.slice(3).trim();
+    if (!rest) continue;
+    const parts = rest.includes(' -> ') ? rest.split(' -> ') : [rest];
+    for (const p of parts) {
+      const cleaned = p.replace(/^"|"$/g, '').replace(/\\/g, '/').trim();
+      if (cleaned) files.add(cleaned);
+    }
+  }
+  return files;
+}
+
+export function performSelfUpdate({
+  traRoot = DEFAULT_TRA_ROOT,
+  dataDir = null,
+  execFileSyncImpl = execFileSync,
+  now = () => Date.now()
+} = {}) {
+  const root = path.resolve(traRoot);
+  const metaBefore = readPackageMeta(root);
+  const fallbackUrl = `https://github.com/${metaBefore.repo}/releases`;
+  const gitInfo = readLocalGitInfo(root, { execFileSyncImpl });
+
+  if (!gitInfo.isGitRepo || !gitInfo.headSha) {
+    return {
+      ok: false,
+      status: 'failed',
+      changed: false,
+      reason: 'not_git_repo',
+      beforeVersion: metaBefore.version,
+      afterVersion: metaBefore.version,
+      beforeSha: null,
+      afterSha: null,
+      fallbackUrl,
+      message: 'This installation is not a git repository. Download the latest release from GitHub.'
+    };
+  }
+
+  const branch = gitInfo.branch;
+  if (branch !== 'main' && branch !== 'master') {
+    return {
+      ok: false,
+      status: 'failed',
+      changed: false,
+      reason: 'unsupported_branch',
+      branch,
+      beforeVersion: metaBefore.version,
+      afterVersion: metaBefore.version,
+      beforeSha: gitInfo.headSha,
+      afterSha: gitInfo.headSha,
+      fallbackUrl,
+      message: `Refusing to auto-update non-default branch (${branch || 'detached'}).`
+    };
+  }
+
+  const runGitRaw = (args, timeoutMs = 20_000) =>
+    String(
+      execFileSyncImpl('git', args, {
+        cwd: root,
+        encoding: 'utf8',
+        timeout: timeoutMs,
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'pipe']
+      }) || ''
+    );
+  const runGit = (args, timeoutMs = 20_000) => runGitRaw(args, timeoutMs).trim();
+
+  const tryGitOk = (args, timeoutMs = 5_000) => {
+    try {
+      execFileSyncImpl('git', args, {
+        cwd: root,
+        timeout: timeoutMs,
+        windowsHide: true,
+        stdio: 'ignore'
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  try {
+    runGit(['fetch', '--quiet', 'origin', branch], 25_000);
+  } catch (err) {
+    return {
+      ok: false,
+      status: 'failed',
+      changed: false,
+      reason: 'fetch_failed',
+      beforeVersion: metaBefore.version,
+      afterVersion: metaBefore.version,
+      beforeSha: gitInfo.headSha,
+      afterSha: gitInfo.headSha,
+      fallbackUrl,
+      message: `Failed to fetch updates from GitHub: ${err?.message || 'network error'}`
+    };
+  }
+
+  let remoteSha = '';
+  try {
+    remoteSha = runGit(['rev-parse', `origin/${branch}`], 5_000).toLowerCase();
+  } catch {
+    return {
+      ok: false,
+      status: 'failed',
+      changed: false,
+      reason: 'remote_ref_missing',
+      beforeVersion: metaBefore.version,
+      afterVersion: metaBefore.version,
+      beforeSha: gitInfo.headSha,
+      afterSha: gitInfo.headSha,
+      fallbackUrl,
+      message: `Remote branch origin/${branch} not found.`
+    };
+  }
+
+  const alreadyUpToDate =
+    remoteSha === gitInfo.headSha ||
+    (SHA_40_RE.test(remoteSha) && isCommitAncestorOfHead(root, remoteSha, { execFileSyncImpl }));
+
+  if (alreadyUpToDate) {
+    return {
+      ok: true,
+      status: 'up_to_date',
+      changed: false,
+      branch,
+      beforeVersion: metaBefore.version,
+      afterVersion: metaBefore.version,
+      beforeSha: gitInfo.headSha,
+      afterSha: gitInfo.headSha,
+      message: `AgentLingua is already up to date (v${metaBefore.version} · ${gitInfo.shortSha}).`
+    };
+  }
+
+  if (!tryGitOk(['merge-base', '--is-ancestor', 'HEAD', `origin/${branch}`])) {
+    return {
+      ok: false,
+      status: 'failed',
+      changed: false,
+      reason: 'diverged',
+      branch,
+      beforeVersion: metaBefore.version,
+      afterVersion: metaBefore.version,
+      beforeSha: gitInfo.headSha,
+      afterSha: gitInfo.headSha,
+      fallbackUrl,
+      message: 'Local branch has unpushed commits diverged from origin; please update manually.'
+    };
+  }
+
+  const dirtyTracked = parseDirtyTrackedFiles(runGitRaw(['status', '--porcelain'], 5_000));
+  if (dirtyTracked.size > 0) {
+    const incomingRaw = runGit(['diff', '--name-only', `HEAD..origin/${branch}`], 5_000);
+    const incomingFiles = incomingRaw
+      .split(/\r?\n/)
+      .map(s => s.replace(/\\/g, '/').trim())
+      .filter(Boolean);
+    const conflictFiles = incomingFiles.filter(f => dirtyTracked.has(f));
+    if (conflictFiles.length > 0) {
+      return {
+        ok: false,
+        status: 'failed',
+        changed: false,
+        reason: 'dirty_conflict',
+        branch,
+        conflictFiles,
+        beforeVersion: metaBefore.version,
+        afterVersion: metaBefore.version,
+        beforeSha: gitInfo.headSha,
+        afterSha: gitInfo.headSha,
+        fallbackUrl,
+        message: `Local edits overlap incoming update (${conflictFiles.slice(0, 3).join(', ')}).`
+      };
+    }
+  }
+
+  try {
+    runGit(['merge', '--ff-only', `origin/${branch}`], 15_000);
+  } catch (err) {
+    return {
+      ok: false,
+      status: 'failed',
+      changed: false,
+      reason: 'merge_failed',
+      branch,
+      beforeVersion: metaBefore.version,
+      afterVersion: metaBefore.version,
+      beforeSha: gitInfo.headSha,
+      afterSha: gitInfo.headSha,
+      fallbackUrl,
+      message: `Fast-forward update failed: ${err?.message || 'git merge failed'}`
+    };
+  }
+
+  const afterSha = runGit(['rev-parse', 'HEAD'], 5_000).toLowerCase() || remoteSha;
+  const metaAfter = readPackageMeta(root);
+  const nowIso = new Date(now()).toISOString();
+
+  if (dataDir) {
+    try {
+      const prevState = readUpdateState(dataDir);
+      writeUpdateState(dataDir, {
+        ...prevState,
+        lastCheckedAt: nowIso,
+        skippedId: null,
+        latest: {
+          ...(prevState.latest || {}),
+          ok: true,
+          checkedAt: nowIso,
+          repo: metaAfter.repo,
+          currentVersion: metaAfter.version,
+          latestVersion: metaAfter.version,
+          currentSha: afterSha,
+          latestSha: afterSha,
+          isGitRepo: true,
+          branch,
+          available: false,
+          kind: 'none',
+          updateId: null
+        }
+      });
+    } catch {}
+  }
+
+  return {
+    ok: true,
+    status: 'updated',
+    changed: afterSha !== gitInfo.headSha,
+    branch,
+    beforeVersion: metaBefore.version,
+    afterVersion: metaAfter.version,
+    beforeSha: gitInfo.headSha,
+    afterSha,
+    message: `Updated AgentLingua (${gitInfo.shortSha} -> ${afterSha.slice(0, 7)}, v${metaAfter.version}).`
   };
 }
 

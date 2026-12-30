@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import {
   compareSemver,
   parseReleasesAtom,
@@ -12,6 +13,7 @@ import {
   shouldNotifyUpdate,
   buildUpdatePopupPayload,
   showDesktopUpdateNotification,
+  performSelfUpdate,
   createUpdateController
 } from '../src/core/updater.mjs';
 import { readTranslatorSettings, saveTranslatorSettings } from '../src/core/translator.mjs';
@@ -261,12 +263,14 @@ test('showDesktopUpdateNotification writes non-secret payload and spawns UpdateP
     const payload = JSON.parse(fs.readFileSync(res.payloadFile, 'utf8'));
     assert.equal(payload.heading, 'Доступно обновление AgentLingua');
     assert.equal(payload.badge, 'v1.3.0 -> v1.3.5');
-    assert.equal(payload.openBtn, 'Открыть GitHub');
+    assert.equal(payload.updateBtn, 'Обновить');
+    assert.equal(payload.detailsBtn, 'Что нового');
+    assert.equal(payload.skipBtn, 'Пропустить');
     assert.equal(payload.url, 'https://github.com/artemka121212/AgentLingua/releases/tag/v1.3.5');
-    assert.ok(payload.copyCommand.startsWith('git -C '));
+    assert.equal(payload.canSelfUpdate, true);
     assert.equal('adminToken' in payload, false);
 
-    // Non-git install omits copyCommand
+    // Non-git install marks canSelfUpdate=false so clicking Update opens GitHub directly
     const zipPayload = buildUpdatePopupPayload({
       update: {
         available: true,
@@ -282,8 +286,90 @@ test('showDesktopUpdateNotification writes non-secret payload and spawns UpdateP
       dataDir: tmpDir,
       targetLanguage: 'en'
     });
-    assert.equal(zipPayload.copyCommand, '');
+    assert.equal(zipPayload.updateBtn, 'Update');
+    assert.equal(zipPayload.canSelfUpdate, false);
     assert.equal(shouldNotifyUpdate({ skippedId: 'release:v1.3.5' }, { available: true, updateId: 'release:v1.3.5' }), false);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('performSelfUpdate fast-forwards cleanly, preserves non-overlapping local edits, and blocks overlapping conflicts', () => {
+  const tmpDir = makeTmpDir();
+  const git = (cwd, args) =>
+    execFileSync('git', args, { cwd, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+
+  try {
+    const bareDir = path.join(tmpDir, 'origin.git');
+    const authorDir = path.join(tmpDir, 'author');
+    const userDir = path.join(tmpDir, 'user');
+    const dataDir = path.join(tmpDir, 'data');
+    fs.mkdirSync(bareDir, { recursive: true });
+    fs.mkdirSync(authorDir, { recursive: true });
+    fs.mkdirSync(dataDir, { recursive: true });
+
+    git(bareDir, ['init', '--bare', '-b', 'main']);
+    git(authorDir, ['init', '-b', 'main']);
+    git(authorDir, ['config', 'user.email', 'test@example.com']);
+    git(authorDir, ['config', 'user.name', 'Test']);
+    fs.writeFileSync(path.join(authorDir, 'package.json'), JSON.stringify({ name: 'tra-translator', version: '1.3.0' }));
+    fs.writeFileSync(path.join(authorDir, 'app.txt'), 'v1\n');
+    fs.writeFileSync(path.join(authorDir, 'local-only.txt'), 'original\n');
+    git(authorDir, ['add', '.']);
+    git(authorDir, ['commit', '-m', 'init']);
+    git(authorDir, ['remote', 'add', 'origin', bareDir]);
+    git(authorDir, ['push', '-u', 'origin', 'main']);
+
+    // Clone user copy
+    git(tmpDir, ['clone', '-b', 'main', bareDir, userDir]);
+    git(userDir, ['config', 'user.email', 'user@example.com']);
+    git(userDir, ['config', 'user.name', 'User']);
+
+    // Case 1: Already up to date
+    const rUpToDate = performSelfUpdate({ traRoot: userDir, dataDir });
+    assert.equal(rUpToDate.ok, true);
+    assert.equal(rUpToDate.status, 'up_to_date');
+    assert.equal(rUpToDate.changed, false);
+
+    // Push upstream commit modifying app.txt + package.json (NOT local-only.txt)
+    fs.writeFileSync(path.join(authorDir, 'package.json'), JSON.stringify({ name: 'tra-translator', version: '1.3.1' }));
+    fs.writeFileSync(path.join(authorDir, 'app.txt'), 'v2\n');
+    git(authorDir, ['add', '.']);
+    git(authorDir, ['commit', '-m', 'release 1.3.1']);
+    git(authorDir, ['push', 'origin', 'main']);
+
+    // User has a non-overlapping local edit in local-only.txt
+    fs.writeFileSync(path.join(userDir, 'local-only.txt'), 'my custom edit\n');
+
+    // Case 2: Safe fast-forward succeeds AND preserves user's non-overlapping edit
+    const rUpdated = performSelfUpdate({ traRoot: userDir, dataDir });
+    assert.equal(rUpdated.ok, true);
+    assert.equal(rUpdated.status, 'updated');
+    assert.equal(rUpdated.changed, true);
+    assert.equal(rUpdated.afterVersion, '1.3.1');
+    assert.equal(fs.readFileSync(path.join(userDir, 'app.txt'), 'utf8').trim(), 'v2');
+    assert.equal(fs.readFileSync(path.join(userDir, 'local-only.txt'), 'utf8').trim(), 'my custom edit');
+
+    // Case 3: Push upstream commit modifying local-only.txt -> MUST refuse to clobber user edit!
+    fs.writeFileSync(path.join(authorDir, 'local-only.txt'), 'upstream conflict\n');
+    git(authorDir, ['add', '.']);
+    git(authorDir, ['commit', '-m', 'conflict commit']);
+    git(authorDir, ['push', 'origin', 'main']);
+
+    const rConflict = performSelfUpdate({ traRoot: userDir, dataDir });
+    assert.equal(rConflict.ok, false);
+    assert.equal(rConflict.reason, 'dirty_conflict');
+    assert.ok(rConflict.conflictFiles.includes('local-only.txt'));
+    assert.equal(fs.readFileSync(path.join(userDir, 'local-only.txt'), 'utf8').trim(), 'my custom edit');
+
+    // Case 4: Non-git directory returns fallback cleanly
+    const plainDir = path.join(tmpDir, 'zip-install');
+    fs.mkdirSync(plainDir, { recursive: true });
+    fs.writeFileSync(path.join(plainDir, 'package.json'), JSON.stringify({ name: 'tra-translator', version: '1.3.0' }));
+    const rNonGit = performSelfUpdate({ traRoot: plainDir, dataDir });
+    assert.equal(rNonGit.ok, false);
+    assert.equal(rNonGit.reason, 'not_git_repo');
+    assert.match(rNonGit.fallbackUrl, /^https:\/\/github\.com\//);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

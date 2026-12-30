@@ -6,9 +6,10 @@
   Displays a non-focus-stealing bottom-right notification card matching AgentLingua's
   dark-slate & teal visual palette when a new release or commit is available on GitHub.
   Supports:
-    - Open GitHub (strictly validated https://github.com/<owner>/<repo>/... URL)
-    - Copy git pull command (optional, for git installs)
-    - Skip (persists skippedId via running daemon or update-state.json)
+    - Simple one-click Update button (runs safe fast-forward `node src/cli.mjs update` asynchronously,
+      or opens GitHub Releases for non-git installs)
+    - What's new button (opens strictly validated https://github.com/<owner>/<repo>/... URL)
+    - Skip button (persists skippedId via running daemon or update-state.json)
     - Auto-dismiss with hover-pause progress bar & single-instance mutex
 #>
 param(
@@ -139,18 +140,31 @@ function Invoke-PersistSkip {
     }
 }
 
-$heading = if ($payload.heading) { [string]$payload.heading } else { 'AgentLingua Update Available' }
-$badgeText = if ($payload.badge) { [string]$payload.badge } else { 'New version' }
-$summary = if ($payload.summary) { [string]$payload.summary } else { 'A new update is available on GitHub.' }
-$openText = if ($payload.openBtn) { [string]$payload.openBtn } else { 'Open GitHub' }
-$copyText = if ($payload.copyBtn) { [string]$payload.copyBtn } else { 'Copy git pull' }
-$copiedText = if ($payload.copiedBtn) { [string]$payload.copiedBtn } else { 'Copied!' }
-$skipText = if ($payload.skipBtn) { [string]$payload.skipBtn } else { 'Skip' }
-$targetUrl = if ($payload.url) { [string]$payload.url } else { '' }
-$copyCommand = if ($payload.copyCommand) { [string]$payload.copyCommand } else { '' }
-$updateId = if ($payload.updateId) { [string]$payload.updateId } else { '' }
-$dataDir = if ($payload.dataDir) { [string]$payload.dataDir } else { '' }
-$isPreview = [bool]$payload.preview
+$heading        = if ($payload.heading)        { [string]$payload.heading }        else { 'AgentLingua Update Available' }
+$badgeText      = if ($payload.badge)          { [string]$payload.badge }          else { 'New version' }
+$summary        = if ($payload.summary)        { [string]$payload.summary }        else { 'A new update is available on GitHub.' }
+$updateText     = if ($payload.updateBtn)      { [string]$payload.updateBtn }      else { 'Update' }
+$updatingText   = if ($payload.updatingBtn)    { [string]$payload.updatingBtn }    else { 'Updating...' }
+$updatedText    = if ($payload.updatedBtn)     { [string]$payload.updatedBtn }     else { 'Updated!' }
+$upToDateText   = if ($payload.upToDateBtn)    { [string]$payload.upToDateBtn }    else { 'Up to date' }
+$detailsText    = if ($payload.detailsBtn)     { [string]$payload.detailsBtn }     else { "What's new" }
+$openText       = if ($payload.openBtn)        { [string]$payload.openBtn }        else { 'Open GitHub' }
+$skipText       = if ($payload.skipBtn)        { [string]$payload.skipBtn }        else { 'Skip' }
+$updatingStatus = if ($payload.updatingStatus) { [string]$payload.updatingStatus } else { 'Downloading update from GitHub and restarting translator...' }
+$updatedStatus  = if ($payload.updatedStatus)  { [string]$payload.updatedStatus }  else { 'AgentLingua has been updated and restarted.' }
+$upToDateStatus = if ($payload.upToDateStatus) { [string]$payload.upToDateStatus } else { 'You already have the latest version.' }
+$failedStatus   = if ($payload.failedStatus)   { [string]$payload.failedStatus }   else { 'Automatic update could not complete. Open GitHub to update manually.' }
+$targetUrl      = if ($payload.url)            { [string]$payload.url }            else { '' }
+$updateId       = if ($payload.updateId)       { [string]$payload.updateId }       else { '' }
+$dataDir        = if ($payload.dataDir)        { [string]$payload.dataDir }        else { '' }
+$canSelfUpdate  = [bool]$payload.canSelfUpdate
+$isPreview      = [bool]$payload.preview
+
+$traRoot = Split-Path -Parent $PSScriptRoot
+$cliPath = Join-Path $traRoot 'src\cli.mjs'
+if (-not (Test-Path -LiteralPath $cliPath)) {
+    $canSelfUpdate = $false
+}
 
 # Palette matching AgentLingua tray/UI dark-slate + teal identity
 $cBg        = [System.Drawing.Color]::FromArgb(20, 26, 33)
@@ -181,7 +195,7 @@ $gTmp.Dispose()
 
 function S([int]$px) { return [int][Math]::Round($px * $scale) }
 
-$cardW = S 432
+$cardW = S 416
 $cardH = S 164
 $form.Size = New-Object System.Drawing.Size($cardW, $cardH)
 
@@ -199,8 +213,8 @@ try {
 $fTitle = New-Object System.Drawing.Font('Segoe UI', 10.0, [System.Drawing.FontStyle]::Bold)
 $fBadge = New-Object System.Drawing.Font('Consolas', 8.2, [System.Drawing.FontStyle]::Bold)
 $fBody  = New-Object System.Drawing.Font('Segoe UI', 9.2, [System.Drawing.FontStyle]::Regular)
-$fBtn   = New-Object System.Drawing.Font('Segoe UI', 8.8, [System.Drawing.FontStyle]::Bold)
-$fGhost = New-Object System.Drawing.Font('Segoe UI', 8.5, [System.Drawing.FontStyle]::Regular)
+$fBtn   = New-Object System.Drawing.Font('Segoe UI', 9.0, [System.Drawing.FontStyle]::Bold)
+$fGhost = New-Object System.Drawing.Font('Segoe UI', 8.6, [System.Drawing.FontStyle]::Regular)
 $fClose = New-Object System.Drawing.Font('Segoe UI', 11.0, [System.Drawing.FontStyle]::Regular)
 
 # Paint border, teal left accent stripe, and AgentLingua "A" emblem
@@ -246,7 +260,7 @@ $lblTitle.ForeColor = $cText
 $lblTitle.BackColor = $cBg
 $lblTitle.AutoEllipsis = $true
 $lblTitle.Location = New-Object System.Drawing.Point((S 48), (S 13))
-$lblTitle.Size = New-Object System.Drawing.Size((S 342), (S 22))
+$lblTitle.Size = New-Object System.Drawing.Size((S 326), (S 22))
 $form.Controls.Add($lblTitle)
 
 # Version / commit pill badge
@@ -286,43 +300,38 @@ $lblBody.Location = New-Object System.Drawing.Point((S 18), (S 64))
 $lblBody.Size = New-Object System.Drawing.Size(($cardW - (S 34)), (S 44))
 $form.Controls.Add($lblBody)
 
-# Action buttons row
+# Action buttons row: [ Update ]  [ What's new ]   Skip
 $btnY = $cardH - (S 46)
 $btnH = S 30
 
-$btnOpen = New-Object System.Windows.Forms.Button
-$btnOpen.Text = $openText
-$btnOpen.Font = $fBtn
-$btnOpen.ForeColor = $cTealInk
-$btnOpen.BackColor = $cTeal
-$btnOpen.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
-$btnOpen.FlatAppearance.BorderSize = 0
-$btnOpen.FlatAppearance.MouseOverBackColor = $cTealHover
-$btnOpen.Cursor = [System.Windows.Forms.Cursors]::Hand
-$btnOpen.TabStop = $false
-$btnOpen.Location = New-Object System.Drawing.Point((S 18), $btnY)
-$btnOpen.Size = New-Object System.Drawing.Size((S 132), $btnH)
-$form.Controls.Add($btnOpen)
+$btnUpdate = New-Object System.Windows.Forms.Button
+$btnUpdate.Text = $updateText
+$btnUpdate.Font = $fBtn
+$btnUpdate.ForeColor = $cTealInk
+$btnUpdate.BackColor = $cTeal
+$btnUpdate.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
+$btnUpdate.FlatAppearance.BorderSize = 0
+$btnUpdate.FlatAppearance.MouseOverBackColor = $cTealHover
+$btnUpdate.Cursor = [System.Windows.Forms.Cursors]::Hand
+$btnUpdate.TabStop = $false
+$btnUpdate.Location = New-Object System.Drawing.Point((S 18), $btnY)
+$btnUpdate.Size = New-Object System.Drawing.Size((S 132), $btnH)
+$form.Controls.Add($btnUpdate)
 
-$nextBtnX = S 158
-$btnCopy = $null
-if (-not [string]::IsNullOrWhiteSpace($copyCommand)) {
-    $btnCopy = New-Object System.Windows.Forms.Button
-    $btnCopy.Text = $copyText
-    $btnCopy.Font = $fGhost
-    $btnCopy.ForeColor = $cText
-    $btnCopy.BackColor = $cSecBg
-    $btnCopy.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
-    $btnCopy.FlatAppearance.BorderColor = $cBorder
-    $btnCopy.FlatAppearance.BorderSize = 1
-    $btnCopy.FlatAppearance.MouseOverBackColor = $cSecHover
-    $btnCopy.Cursor = [System.Windows.Forms.Cursors]::Hand
-    $btnCopy.TabStop = $false
-    $btnCopy.Location = New-Object System.Drawing.Point($nextBtnX, $btnY)
-    $btnCopy.Size = New-Object System.Drawing.Size((S 158), $btnH)
-    $form.Controls.Add($btnCopy)
-    $nextBtnX += S 166
-}
+$btnDetails = New-Object System.Windows.Forms.Button
+$btnDetails.Text = $detailsText
+$btnDetails.Font = $fGhost
+$btnDetails.ForeColor = $cText
+$btnDetails.BackColor = $cSecBg
+$btnDetails.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
+$btnDetails.FlatAppearance.BorderColor = $cBorder
+$btnDetails.FlatAppearance.BorderSize = 1
+$btnDetails.FlatAppearance.MouseOverBackColor = $cSecHover
+$btnDetails.Cursor = [System.Windows.Forms.Cursors]::Hand
+$btnDetails.TabStop = $false
+$btnDetails.Location = New-Object System.Drawing.Point((S 158), $btnY)
+$btnDetails.Size = New-Object System.Drawing.Size((S 118), $btnH)
+$form.Controls.Add($btnDetails)
 
 $btnSkip = New-Object System.Windows.Forms.Button
 $btnSkip.Text = $skipText
@@ -351,12 +360,18 @@ $progressBar.Location = New-Object System.Drawing.Point(0, 0)
 $progressBar.Size = New-Object System.Drawing.Size($progressTrack.Width, (S 3))
 $progressTrack.Controls.Add($progressBar)
 
-# Animation & auto-dismiss state
+# Animation, async self-update & auto-dismiss state
 $script:Phase = 'fadein'
 $script:ElapsedMs = 0
 $script:TotalMs = [Math]::Max(5, $TimeoutSeconds) * 1000
 $script:TickMs = 30
-$script:CopiedResetTimer = $null
+$script:UpdateProc = $null
+$script:UpdateOutTask = $null
+$script:UpdateErrTask = $null
+$script:UpdateElapsedMs = 0
+$script:PulsePos = 0
+$script:UpdateFailedFallback = $false
+$script:UpdateFinished = $false
 
 function Start-CloseToast {
     if ($script:Phase -ne 'fadeout') {
@@ -364,36 +379,76 @@ function Start-CloseToast {
     }
 }
 
-$btnClose.Add_Click({ Start-CloseToast })
-
-$btnOpen.Add_Click({
+function Open-ReleaseUrl {
     if (Test-SafeGithubUrl -Url $targetUrl) {
         try { Start-Process $targetUrl } catch {}
     }
+}
+
+$btnClose.Add_Click({ Start-CloseToast })
+
+$btnDetails.Add_Click({
+    Open-ReleaseUrl
     Start-CloseToast
 })
 
-if ($null -ne $btnCopy) {
-    $btnCopy.Add_Click({
-        try {
-            [System.Windows.Forms.Clipboard]::SetText($copyCommand)
-            $btnCopy.Text = $copiedText
-            $btnCopy.ForeColor = $cTeal
-            if ($null -ne $script:CopiedResetTimer) {
-                $script:CopiedResetTimer.Stop()
-                $script:CopiedResetTimer.Dispose()
-            }
-            $script:CopiedResetTimer = New-Object System.Windows.Forms.Timer
-            $script:CopiedResetTimer.Interval = 1400
-            $script:CopiedResetTimer.Add_Tick({
-                $script:CopiedResetTimer.Stop()
-                $btnCopy.Text = $copyText
-                $btnCopy.ForeColor = $cText
-            })
-            $script:CopiedResetTimer.Start()
-        } catch {}
-    })
-}
+$btnUpdate.Add_Click({
+    if ($script:UpdateFinished) {
+        Start-CloseToast
+        return
+    }
+    if ($script:UpdateFailedFallback -or -not $canSelfUpdate) {
+        Open-ReleaseUrl
+        Start-CloseToast
+        return
+    }
+    if ($script:Phase -eq 'updating') { return }
+
+    try {
+        $nodeCmd = Get-Command node.exe -ErrorAction SilentlyContinue
+        $nodeExe = if ($nodeCmd) { $nodeCmd.Source } else { 'node.exe' }
+
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = $nodeExe
+        $safeDataArg = if (-not [string]::IsNullOrWhiteSpace($dataDir)) { ' --data-dir "' + ($dataDir -replace '"', '\"') + '"' } else { '' }
+        $psi.Arguments = '"' + ($cliPath -replace '"', '\"') + '" update --json' + $safeDataArg
+        $psi.WorkingDirectory = $traRoot
+        $psi.UseShellExecute = $false
+        $psi.CreateNoWindow = $true
+        $psi.RedirectStandardOutput = $true
+        $psi.RedirectStandardError = $true
+        $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+        $psi.StandardErrorEncoding = [System.Text.Encoding]::UTF8
+
+        $proc = New-Object System.Diagnostics.Process
+        $proc.StartInfo = $psi
+        [void]$proc.Start()
+
+        $script:UpdateProc = $proc
+        $script:UpdateOutTask = $proc.StandardOutput.ReadToEndAsync()
+        $script:UpdateErrTask = $proc.StandardError.ReadToEndAsync()
+        $script:UpdateElapsedMs = 0
+        $script:Phase = 'updating'
+        $btnUpdate.Text = $updatingText
+        $btnUpdate.BackColor = $cPillBg
+        $btnUpdate.ForeColor = $cTeal
+        $btnUpdate.Cursor = [System.Windows.Forms.Cursors]::Default
+        $btnSkip.Visible = $false
+        $lblBody.Text = $updatingStatus
+        $progressBar.Width = [int][Math]::Round($progressTrack.Width * 0.35)
+    } catch {
+        $script:UpdateFailedFallback = $true
+        $btnUpdate.Text = $openText
+        $btnUpdate.BackColor = $cTeal
+        $btnUpdate.ForeColor = $cTealInk
+        $btnUpdate.Cursor = [System.Windows.Forms.Cursors]::Hand
+        $btnSkip.Visible = $true
+        $lblBody.Text = $failedStatus
+        $script:ElapsedMs = 0
+        $script:TotalMs = 10000
+        $script:Phase = 'hold'
+    }
+})
 
 $btnSkip.Add_Click({
     Invoke-PersistSkip -DataDir $dataDir -UpdateId $updateId -IsPreview $isPreview
@@ -413,12 +468,83 @@ $timer.Add_Tick({
         }
         return
     }
+    if ($script:Phase -eq 'updating') {
+        $script:UpdateElapsedMs += $script:TickMs
+        $barW = [int][Math]::Round($progressTrack.Width * 0.32)
+        $script:PulsePos = ($script:PulsePos + (S 10)) % ($progressTrack.Width + $barW)
+        $progressBar.Left = $script:PulsePos - $barW
+        $progressBar.Width = $barW
+
+        if ($null -ne $script:UpdateProc -and -not $script:UpdateProc.HasExited -and $script:UpdateElapsedMs -ge 45000) {
+            try { $script:UpdateProc.Kill() } catch {}
+        }
+
+        if ($null -ne $script:UpdateProc -and $script:UpdateProc.HasExited) {
+            $stdout = ''
+            try {
+                if ($null -ne $script:UpdateOutTask) {
+                    $stdout = $script:UpdateOutTask.GetAwaiter().GetResult()
+                }
+            } catch {}
+            try {
+                if ($null -ne $script:UpdateErrTask) {
+                    [void]$script:UpdateErrTask.GetAwaiter().GetResult()
+                }
+            } catch {}
+            $exitCode = $script:UpdateProc.ExitCode
+            try { $script:UpdateProc.Dispose() } catch {}
+            $script:UpdateProc = $null
+            $script:UpdateOutTask = $null
+            $script:UpdateErrTask = $null
+
+            $progressBar.Left = 0
+            $progressBar.Width = $progressTrack.Width
+
+            $parsed = $null
+            if (-not [string]::IsNullOrWhiteSpace($stdout)) {
+                try {
+                    $lines = $stdout.Trim().Split("`n")
+                    $lastLine = $lines[$lines.Length - 1].Trim()
+                    $parsed = $lastLine | ConvertFrom-Json
+                } catch {}
+            }
+
+            if ($exitCode -eq 0 -and $null -ne $parsed -and $parsed.ok) {
+                $script:UpdateFinished = $true
+                $btnUpdate.BackColor = $cTeal
+                $btnUpdate.ForeColor = $cTealInk
+                if ($parsed.status -eq 'up_to_date') {
+                    $btnUpdate.Text = $upToDateText
+                    $lblBody.Text = $upToDateStatus
+                } else {
+                    $btnUpdate.Text = $updatedText
+                    $lblBody.Text = $updatedStatus
+                }
+                $script:ElapsedMs = 0
+                $script:TotalMs = 2400
+                $script:Phase = 'hold'
+            } else {
+                $script:UpdateFailedFallback = $true
+                $btnUpdate.Text = $openText
+                $btnUpdate.BackColor = $cTeal
+                $btnUpdate.ForeColor = $cTealInk
+                $btnUpdate.Cursor = [System.Windows.Forms.Cursors]::Hand
+                $btnSkip.Visible = $true
+                $lblBody.Text = if ($parsed -and $parsed.message) { [string]$parsed.message } else { $failedStatus }
+                $script:ElapsedMs = 0
+                $script:TotalMs = 12000
+                $script:Phase = 'hold'
+            }
+        }
+        return
+    }
     if ($script:Phase -eq 'hold') {
         $cursorPos = [System.Windows.Forms.Cursor]::Position
         $isHover = $form.Bounds.Contains($cursorPos)
         if (-not $isHover) {
             $script:ElapsedMs += $script:TickMs
             $remainingRatio = [Math]::Max(0.0, 1.0 - ($script:ElapsedMs / [double]$script:TotalMs))
+            $progressBar.Left = 0
             $progressBar.Width = [int][Math]::Round($progressTrack.Width * $remainingRatio)
             if ($script:ElapsedMs -ge $script:TotalMs) {
                 $script:Phase = 'fadeout'
@@ -444,9 +570,8 @@ try {
 } finally {
     $timer.Stop()
     $timer.Dispose()
-    if ($null -ne $script:CopiedResetTimer) {
-        $script:CopiedResetTimer.Stop()
-        $script:CopiedResetTimer.Dispose()
+    if ($null -ne $script:UpdateProc) {
+        try { $script:UpdateProc.Dispose() } catch {}
     }
     $fTitle.Dispose()
     $fBadge.Dispose()

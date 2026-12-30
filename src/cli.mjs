@@ -46,7 +46,7 @@ import {
 } from './core/antigravity.mjs';
 import { NativeAttachment } from './native/index.mjs';
 import { authorizeAntigravityOAuth, readAntigravityAuth } from './core/antigravity-direct.mjs';
-import { createUpdateController } from './core/updater.mjs';
+import { createUpdateController, performSelfUpdate } from './core/updater.mjs';
 import { createTranslatorBridge, defaultBridgeDataDir, DEFAULT_BRIDGE_PORT } from './bridge.mjs';
 
 const srcDir = path.dirname(fileURLToPath(import.meta.url));
@@ -88,6 +88,7 @@ Usage:
   node src/cli.mjs reset-cooldowns          Clear route cooldowns on the running daemon immediately
   node src/cli.mjs clear-cache              Clear 30-day persistent global translation cache
   node src/cli.mjs check-update             Check GitHub for updates [--notify] [--preview] [--force]
+  node src/cli.mjs update                   Pull latest safe fast-forward update from GitHub & restart daemon
   node src/cli.mjs updates on | off         Enable or disable automatic GitHub update popups
   node src/cli.mjs hotkey-start             Start Windows global hotkey tray (Ctrl+Alt+E / Ctrl+Alt+R)
   node src/cli.mjs hotkey-stop              Stop Windows global hotkey tray helper
@@ -676,6 +677,67 @@ function restoreSnapshotState(snap) {
       console.log(JSON.stringify({ reset: true, routeHealth: pushed.value }, null, 2));
     } else {
       console.log('Daemon is not running; cooldowns are in-memory and start clean on next launch.');
+    }
+    return;
+  }
+
+  if (cmd === 'update') {
+    const res = performSelfUpdate({ traRoot, dataDir });
+    let pluginSynced = false;
+    let daemonRestarted = false;
+
+    if (res.ok && res.changed) {
+      try {
+        const pluginsRoot = path.join(geminiDir, 'config', 'plugins');
+        const st = antigravityPluginStatus({ pluginsRoot });
+        if (st?.installed) {
+          const settings = readTranslatorSettings(dataDir);
+          installAntigravityPlugin({
+            pluginsRoot,
+            sourceRoot: traRoot,
+            dataDir,
+            geminiDir,
+            outputMode: settings.antigravityOutputMode || 'native'
+          });
+          pluginSynced = true;
+        }
+      } catch {}
+
+      if (!flags['no-restart']) {
+        let wasRunning = false;
+        try {
+          const probe = await fetch(`http://127.0.0.1:${port}/health?lite=1`, { signal: AbortSignal.timeout(1000) });
+          wasRunning = probe.ok;
+        } catch {}
+        if (wasRunning) {
+          await stopDaemonSafely({ dataDir, port });
+          const deadline = Date.now() + 2500;
+          while (Date.now() < deadline) {
+            try {
+              const p = await fetch(`http://127.0.0.1:${port}/health?lite=1`, { signal: AbortSignal.timeout(250) });
+              if (!p.ok) break;
+            } catch {
+              break;
+            }
+            await new Promise(r => setTimeout(r, 150));
+          }
+          await ensureDaemonStarted({ port, dataDir });
+          daemonRestarted = true;
+        }
+      }
+    }
+
+    const out = { ...res, pluginSynced, daemonRestarted };
+    if (!out.ok) process.exitCode = 1;
+    if (flags.json) {
+      console.log(JSON.stringify(out));
+    } else {
+      console.log(out.message);
+      if (out.changed) {
+        console.log(
+          `Details: pluginSynced=${pluginSynced}, daemonRestarted=${daemonRestarted}`
+        );
+      }
     }
     return;
   }

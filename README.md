@@ -6,7 +6,7 @@
   <strong>English</strong> | <a href="README.ru.md">Русский</a> | <a href="README.zh.md">中文</a>
 </p>
 
-# AgentLingua (`TRA Translator v1.3.0`)
+# AgentLingua (`TRA Translator v1.3.1`)
 
 Write and read in your native language while **any AI coding agent or model** thinks and works in **100% English** — using fewer tokens, stretching subscription limits, cutting API bills, and keeping prompt cache discounts intact. Runs locally with zero `npm` dependencies (**Node.js 24+**).
 

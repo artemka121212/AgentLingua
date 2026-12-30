@@ -723,10 +723,10 @@ $miUpdate.Add_Click({
     try {
         $ep = Get-BridgeEndpoint
         $body = @{ action = 'checkUpdate'; payload = @{ force = $true; notify = $true; forceNotify = $true } } | ConvertTo-Json -Compress
-        $req = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Post, "$($ep.BaseUrl)/api/bridge/action")
+        $req = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Post, $ep.Url)
         if ($ep.Token) { $req.Headers.TryAddWithoutValidation('x-tra-bridge-token', [string]$ep.Token) | Out-Null }
         $req.Content = New-Object System.Net.Http.StringContent($body, [System.Text.Encoding]::UTF8, 'application/json')
-        $resp = $script:HealthClient.SendAsync($req).GetAwaiter().GetResult()
+        $resp = $script:HttpClient.SendAsync($req).GetAwaiter().GetResult()
         $json = $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult() | ConvertFrom-Json
         if ($json.ok -and $json.value -and -not $json.value.available) {
             $ver = if ($json.value.currentVersion) { "v$($json.value.currentVersion)" } else { 'latest' }

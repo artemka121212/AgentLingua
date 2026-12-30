@@ -29,7 +29,7 @@
 
 - **保住 90% 提示词缓存 + 30 天本地缓存：** 按字节精确还原历史英文回复防止缓存失效，同时本地缓存翻译结果 30 天，重复内容 `$0`、`<10 ms` 返回。
 - **失败拦截、代码零改动：** 代码块、路径、链接、变量名与工具调用翻译前自动掩码保护并校验还原；翻译失败时自动拦截发送，避免母语原文泄漏进模型上下文。
-- **全自动故障切换与余额保护：** 自动在免费与备用服务商间切换（Google AI Studio、Groq、OrcaRouter、OpenRouter `:free`、Numes、本地 Ollama/LM Studio 或免密钥 Codex），多模型路由默认仅使用免费模型，除非您手动开启付费模型选项。
+- **内置免费服务商池与余额保护：** 一键预设并附直达申请链接，涵盖 8 大免费服务商（**Google AI Studio**、**Groq**、**OrcaRouter**、**Vaaya AI**、**OpenRouter `:free`**、**Cloudflare Workers AI**、**Cohere Trial**、**Numes**）及本地 Ollama/LM Studio 与免密钥 Codex，多模型路由默认仅使用免费模型。
 - **隐私安全、桌面更新提醒、一键还原：** 100% 本地运行（`127.0.0.1`），API 密钥本地加密存储（DPAPI / AES-256-GCM），内置原生桌面 GitHub 更新弹窗（`node src/cli.mjs update`），支持一条命令完整还原所有配置。
 
 ## 支持范围与已测版本

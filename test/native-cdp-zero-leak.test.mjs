@@ -1243,3 +1243,108 @@ test('OpenRouter billing guard: refreshModels, checkModels, and recommendModels 
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('Free Tier Pool presets: Vaaya AI free-only guard, non-text audio filter, Cloudflare accountId & Cohere refresh', async () => {
+  const { PROVIDER_PRESETS } = await import('../src/core/providers.mjs');
+  const { isMultiModelPaidRouterUrl } = await import('../src/core/lib.mjs');
+
+  assert.equal(isMultiModelPaidRouterUrl('https://vaaya.ai/api/llm/v1'), true, 'vaaya.ai must be treated as a paid multi-model router');
+
+  const freeIds = PROVIDER_PRESETS.filter(p => p.freeTier === true).map(p => p.id);
+  for (const requiredId of ['google_ai_studio', 'groq', 'orcarouter', 'vaaya', 'openrouter', 'cloudflare_ai', 'cohere', 'numes']) {
+    assert.ok(freeIds.includes(requiredId), `Free Tier Pool must include preset ${requiredId}`);
+  }
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tra-free-pool-'));
+  const probedUrls = [];
+  const probedModels = [];
+  const mockFetch = async (url, init = {}) => {
+    const u = String(url);
+    probedUrls.push(u);
+    if (u.includes('vaaya.ai') && u.endsWith('/models')) {
+      return new Response(
+        JSON.stringify({
+          data: [
+            { id: 'vaaya/free', pricing: { prompt: '0', completion: '0' } },
+            { id: 'deepseek/deepseek-v4.1-flash:free', pricing: { prompt: '0', completion: '0' } },
+            { id: 'openai/whisper-large-v3-turbo:free', pricing: { prompt: '0', completion: '0' } },
+            { id: 'hexgrad/kokoro-82m:free', pricing: { prompt: '0', completion: '0' } },
+            { id: 'vaaya/best', pricing: { prompt: '0.000004', completion: '0.00002' } }
+          ]
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    }
+    if (u.includes('api.cohere.com/v1/models')) {
+      return new Response(
+        JSON.stringify({
+          models: [
+            { name: 'command-a-03-2025', context_length: 256000 },
+            { name: 'north-small-translate-1.0', context_length: 32768 },
+            { name: 'command-a-vision-07-2025', context_length: 128000 }
+          ]
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    }
+    if (u.includes('api.cloudflare.com') && u.endsWith('/models')) {
+      return new Response(JSON.stringify({ errors: [{ message: 'not found' }] }), { status: 404 });
+    }
+    if (u.includes('/chat/completions')) {
+      const parsed = JSON.parse(String(init.body || '{}'));
+      probedModels.push(parsed.model);
+      return new Response(
+        JSON.stringify({ choices: [{ message: { content: '{"translation":"Hello"}' } }] }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    }
+    return new Response('not found', { status: 404 });
+  };
+
+  const bridge = createTranslatorBridge({
+    bridgeDir: tmpDir,
+    fetchImpl: mockFetch,
+    autoSyncPricing: false,
+    enableNativeAutoWatch: false
+  });
+  try {
+    // 1. Vaaya AI preset with key: skips paid & audio models, auto-picks fast free chat model
+    const vaaya = await bridge.dispatchDashboardAction('addPresetConnection', {
+      presetId: 'vaaya',
+      apiKey: 'vaaya_sk_test',
+      primary: true
+    });
+    assert.equal(vaaya.activated, true);
+    assert.equal(vaaya.selectedModel, 'deepseek/deepseek-v4.1-flash:free');
+    const vaayaCheck = await bridge.dispatchDashboardAction('checkModels', { connectionId: vaaya.id });
+    assert.equal(vaayaCheck.total, 2, 'Vaaya checkModels must probe only eligible free text models (excluding whisper/kokoro/paid)');
+    assert.equal(vaayaCheck.skippedPaid, 1, 'Vaaya checkModels must skip paid models by default');
+    await new Promise(r => setTimeout(r, 80));
+    assert.equal(probedModels.includes('vaaya/best'), false, 'Paid Vaaya model must never be probed');
+
+    // 2. Cloudflare Workers AI preset with accountId and EMPTY key: keeps Vaaya active, seeds curated models
+    const cf = await bridge.dispatchDashboardAction('addPresetConnection', {
+      presetId: 'cloudflare_ai',
+      accountId: 'abcdef1234567890abcdef1234567890',
+      apiKey: '',
+      primary: true
+    });
+    assert.equal(cf.activated, false, 'empty key must not hijack active primary route');
+    assert.equal(cf.activationStatus, 'pending_key');
+    assert.equal(cf.modelsCount, 3, 'Cloudflare preset must pre-seed 3 curated free-plan models');
+    const cfRefresh = await bridge.dispatchDashboardAction('refreshModels', { id: cf.id });
+    assert.equal(cfRefresh.count, 3, 'Cloudflare refreshModels must fall back cleanly to curated free models on 404');
+
+    // 3. Cohere preset refresh queries native /v1/models?endpoint=chat and picks command-a-03-2025
+    const cohere = await bridge.dispatchDashboardAction('addPresetConnection', {
+      presetId: 'cohere',
+      apiKey: 'cohere-trial-test',
+      primary: false
+    });
+    assert.equal(cohere.modelsCount, 2, 'Cohere refreshModels must filter vision and keep chat/translate models');
+    assert.equal(cohere.selectedModel, 'command-a-03-2025');
+  } finally {
+    bridge.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

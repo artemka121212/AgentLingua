@@ -7,18 +7,174 @@ import { rateFor } from './pricing.mjs';
 import { readAntigravityAuth } from './antigravity-direct.mjs';
 
 export const PROVIDER_PRESETS = [
-  // Cloud API Providers
+  // Free-Tier & Cloud API Providers
   {
     id: 'google_ai_studio',
     category: 'api',
+    freeTier: true,
     name: 'Google AI Studio (Gemini API)',
     kind: 'google_ai',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
     requiresKey: true,
     recommended: true,
-    descRu: 'Прямой быстрый API Gemini (/v1beta). Оптимально для gemini-3.1-flash-lite ($0.25/$1.50 за 1M).',
-    descEn: 'Direct fast Gemini API (/v1beta). Ideal for gemini-3.1-flash-lite ($0.25/$1.50 per 1M).',
+    freeBadgeRu: 'Free Tier · Топ',
+    freeBadgeEn: 'Free Tier · Top',
+    freeBadgeZh: '免费额度 · 推荐',
+    keyUrl: 'https://aistudio.google.com/apikey',
+    descRu: 'Прямой быстрый API Gemini (/v1beta) с бесплатным лимитом. Идеален как основной переводчик (gemini-3.1-flash-lite).',
+    descEn: 'Direct fast Gemini API (/v1beta) with daily free tier. Ideal primary translator (gemini-3.1-flash-lite).',
+    descZh: '直连高速 Gemini API（/v1beta），含每日免费额度，推荐作主力翻译（gemini-3.1-flash-lite）。',
     keyPlaceholder: 'AIza...'
+  },
+  {
+    id: 'groq',
+    category: 'api',
+    freeTier: true,
+    name: 'Groq Cloud API',
+    kind: 'chat_completions',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    requiresKey: true,
+    recommended: true,
+    freeBadgeRu: 'Free · <1s',
+    freeBadgeEn: 'Free · <1s',
+    freeBadgeZh: '免费 · 极速',
+    keyUrl: 'https://console.groq.com/keys',
+    descRu: 'Сверхбыстрый бесплатный инференс с авто-ротацией (Qwen 3.8 27B, GPT-OSS 20B/120B). Лучший резерв в паре с Google AI.',
+    descEn: 'Ultra-fast free-tier inference with auto-rotation (Qwen 3.8 27B, GPT-OSS 20B/120B). Best fast backup with Google AI.',
+    descZh: '超快免费推理并支持自动轮换（Qwen 3.8 27B、GPT-OSS 20B/120B），与 Google AI 搭配最佳。',
+    keyPlaceholder: 'gsk_...',
+    curatedModels: [
+      { id: 'qwen/qwen3.8-27b', name: 'Qwen 3.8 27B (Groq)', context: 131072, owned_by: 'groq' },
+      { id: 'openai/gpt-oss-20b', name: 'GPT-OSS 20B (Groq)', context: 131072, owned_by: 'groq' },
+      { id: 'openai/gpt-oss-120b', name: 'GPT-OSS 120B (Groq)', context: 131072, owned_by: 'groq' }
+    ]
+  },
+  {
+    id: 'orcarouter',
+    category: 'api',
+    freeTier: true,
+    name: 'OrcaRouter (Free Pool)',
+    kind: 'chat_completions',
+    baseUrl: 'https://api.orcarouter.ai/v1',
+    requiresKey: true,
+    recommended: true,
+    freeBadgeRu: 'Free · ~1.1s',
+    freeBadgeEn: 'Free · ~1.1s',
+    freeBadgeZh: '免费 · ~1.1s',
+    keyUrl: 'https://www.orcarouter.ai/console/profile',
+    descRu: 'Бесплатные модели (DeepSeek V4.1 Flash ~1.1s, GLM 5.3 Flash) после привязки GitHub в профиле. Платные модели скрыты по умолчанию.',
+    descEn: 'Fast free models (DeepSeek V4.1 Flash ~1.1s, GLM 5.3 Flash) after linking GitHub in profile. Paid models skipped by default.',
+    descZh: '绑定 GitHub 后解锁免费高速模型（DeepSeek V4.1 Flash ~1.1s、GLM 5.3 Flash），默认跳过付费模型。',
+    keyPlaceholder: 'sk-...',
+    curatedModels: [
+      { id: 'deepseek/deepseek-v4.1-flash-1214-free', name: 'DeepSeek V4.1 Flash (Free)', context: 128000, owned_by: 'orcarouter', pricing: { prompt: '0', completion: '0' } },
+      { id: 'z-ai/glm-5.3-flash-free', name: 'GLM 5.3 Flash (Free)', context: 128000, owned_by: 'orcarouter', pricing: { prompt: '0', completion: '0' } }
+    ]
+  },
+  {
+    id: 'vaaya',
+    category: 'api',
+    freeTier: true,
+    name: 'Vaaya AI (Free Pool)',
+    kind: 'chat_completions',
+    baseUrl: 'https://vaaya.ai/api/llm/v1',
+    requiresKey: true,
+    recommended: true,
+    freeBadgeRu: 'Free · ~1.3s',
+    freeBadgeEn: 'Free · ~1.3s',
+    freeBadgeZh: '免费 · ~1.3s',
+    keyUrl: 'https://vaaya.ai/',
+    descRu: 'Быстрые бесплатные модели (DeepSeek V4.1 Flash ~1.3s, Gemma 4 26B ~1.6s, vaaya/free). Платные модели автоматически пропускаются.',
+    descEn: 'Fast free models (DeepSeek V4.1 Flash ~1.3s, Gemma 4 26B ~1.6s, vaaya/free). Paid models skipped automatically.',
+    descZh: '高速免费模型（DeepSeek V4.1 Flash ~1.3s、Gemma 4 26B ~1.6s、vaaya/free），自动跳过付费模型。',
+    keyPlaceholder: 'vaaya_sk_...',
+    curatedModels: [
+      { id: 'deepseek/deepseek-v4.1-flash:free', name: 'DeepSeek V4.1 Flash (Free)', context: 128000, owned_by: 'vaaya', pricing: { prompt: '0', completion: '0' } },
+      { id: 'vaaya/free', name: 'Vaaya Free (Auto)', context: 128000, owned_by: 'vaaya', pricing: { prompt: '0', completion: '0' } },
+      { id: 'google/gemma-4-26b-a4b-it:free', name: 'Gemma 4 26B A4B (Free)', context: 128000, owned_by: 'vaaya', pricing: { prompt: '0', completion: '0' } },
+      { id: 'openai/gpt-oss-120b:free', name: 'GPT-OSS 120B (Free)', context: 128000, owned_by: 'vaaya', pricing: { prompt: '0', completion: '0' } }
+    ]
+  },
+  {
+    id: 'openrouter',
+    category: 'api',
+    freeTier: true,
+    name: 'OpenRouter (:free Pool)',
+    kind: 'chat_completions',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    requiresKey: true,
+    freeBadgeRu: 'Free :free',
+    freeBadgeEn: 'Free :free',
+    freeBadgeZh: '免费 :free',
+    keyUrl: 'https://openrouter.ai/settings/keys',
+    descRu: 'Единый шлюз с бесплатными `:free` моделями (до 1 000/день при балансе ≥$10). Платные модели защищены от случайной траты.',
+    descEn: 'Unified gateway with `:free` models (up to 1,000 req/day with ≥$10 balance). Paid models blocked by default.',
+    descZh: '聚合路由，支持 `:free` 免费模型（余额 ≥$10 可达 1,000 次/天），默认防误扣付费模型。',
+    keyPlaceholder: 'sk-or-...'
+  },
+  {
+    id: 'cloudflare_ai',
+    category: 'api',
+    freeTier: true,
+    name: 'Cloudflare Workers AI',
+    kind: 'chat_completions',
+    baseUrl: '',
+    urlTemplate: 'https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/v1',
+    requiresAccountId: true,
+    requiresKey: true,
+    freeBadgeRu: 'Free · 10k/день',
+    freeBadgeEn: 'Free · 10k/day',
+    freeBadgeZh: '免费 · 1万/天',
+    keyUrl: 'https://dash.cloudflare.com/?to=/:account/ai/workers-ai',
+    descRu: '10 000 бесплатных Neurons/день на Free-плане (GPT-OSS 20B ~2.4s, GPT-OSS 120B ~3.8s, Qwen 3.8 27B). Нужны Account ID и API Token.',
+    descEn: '10,000 free Neurons/day on Workers Free plan (GPT-OSS 20B ~2.4s, GPT-OSS 120B ~3.8s, Qwen 3.8 27B). Needs Account ID + API Token.',
+    descZh: 'Workers 免费版每天 10,000 Neurons（GPT-OSS 20B ~2.4s、120B ~3.8s、Qwen 3.8 27B），需填写 Account ID 与 API Token。',
+    keyPlaceholder: 'Cloudflare API Token',
+    curatedModels: [
+      { id: '@cf/openai/gpt-oss-20b', name: 'GPT-OSS 20B (Cloudflare Free)', context: 128000, owned_by: 'cloudflare', pricing: { prompt: '0', completion: '0' } },
+      { id: '@cf/openai/gpt-oss-120b', name: 'GPT-OSS 120B (Cloudflare Free)', context: 128000, owned_by: 'cloudflare', pricing: { prompt: '0', completion: '0' } },
+      { id: '@cf/qwen/qwen3.8-27b', name: 'Qwen 3.8 27B (Cloudflare Free)', context: 128000, owned_by: 'cloudflare', pricing: { prompt: '0', completion: '0' } }
+    ]
+  },
+  {
+    id: 'cohere',
+    category: 'api',
+    freeTier: true,
+    name: 'Cohere (Trial Free)',
+    kind: 'chat_completions',
+    baseUrl: 'https://api.cohere.ai/compatibility/v1',
+    requiresKey: true,
+    freeBadgeRu: 'Free · ~0.7s',
+    freeBadgeEn: 'Free · ~0.7s',
+    freeBadgeZh: '免费 · ~0.7s',
+    keyUrl: 'https://dashboard.cohere.com/api-keys',
+    descRu: 'Бесплатный Trial API (1 000 запр./мес, 20 RPM). Сверхбыстрый Command A (~0.7–1.2s), Aya Expanse и модели перевода North / Command A Translate.',
+    descEn: 'Free Trial API (1,000 req/month, 20 RPM). Ultra-fast Command A (~0.7–1.2s), Aya Expanse & dedicated North / Command A Translate models.',
+    descZh: '免费试用密钥（每月 1,000 次，20 RPM），支持超快 Command A（~0.7–1.2s）及专用翻译模型。',
+    keyPlaceholder: 'Cohere Trial / API key',
+    curatedModels: [
+      { id: 'command-a-03-2025', name: 'Command A (03-2025 · Fast)', context: 256000, owned_by: 'cohere' },
+      { id: 'c4ai-aya-expanse-32b', name: 'Aya Expanse 32B (Multilingual)', context: 128000, owned_by: 'cohere' },
+      { id: 'north-small-translate-1.0', name: 'North Small Translate 1.0', context: 32768, owned_by: 'cohere' },
+      { id: 'command-a-translate-08-2025', name: 'Command A Translate (111B)', context: 16384, owned_by: 'cohere' }
+    ]
+  },
+  {
+    id: 'numes',
+    category: 'api',
+    freeTier: true,
+    name: 'Numes AI (:free Pool)',
+    kind: 'chat_completions',
+    baseUrl: 'https://api.numes.ai/api/v1',
+    requiresKey: true,
+    freeBadgeRu: 'Free :free',
+    freeBadgeEn: 'Free :free',
+    freeBadgeZh: '免费 :free',
+    keyUrl: 'https://numes.ai/',
+    descRu: 'OpenAI-совместимый шлюз Numes AI с бесплатными `:free` моделями (включая DeepSeek). Платные модели скрыты по умолчанию.',
+    descEn: 'OpenAI-compatible Numes AI gateway with `:free` models (including DeepSeek). Paid models skipped by default.',
+    descZh: 'OpenAI 兼容网关 Numes AI，含 `:free` 免费模型（含 DeepSeek），默认跳过付费模型。',
+    keyPlaceholder: 'sk-...'
   },
   {
     id: 'openai',
@@ -27,6 +183,7 @@ export const PROVIDER_PRESETS = [
     kind: 'responses',
     baseUrl: 'https://api.openai.com/v1',
     requiresKey: true,
+    keyUrl: 'https://platform.openai.com/api-keys',
     descRu: 'Официальный OpenAI Responses API (GPT-6 Luna, GPT-5.4 Mini, GPT-4.1 Mini/Nano).',
     descEn: 'Official OpenAI Responses API (GPT-6 Luna, GPT-5.4 Mini, GPT-4.1 Mini/Nano).',
     keyPlaceholder: 'sk-...'
@@ -38,20 +195,10 @@ export const PROVIDER_PRESETS = [
     kind: 'anthropic',
     baseUrl: 'https://api.anthropic.com/v1',
     requiresKey: true,
+    keyUrl: 'https://console.anthropic.com/settings/keys',
     descRu: 'Прямой Messages API для Claude Haiku 5.5 / 4.5 и Sonnet.',
     descEn: 'Direct Anthropic Messages API for Claude Haiku 5.5 / 4.5 and Sonnet.',
     keyPlaceholder: 'sk-ant-...'
-  },
-  {
-    id: 'openrouter',
-    category: 'api',
-    name: 'OpenRouter (300+ моделей)',
-    kind: 'chat_completions',
-    baseUrl: 'https://openrouter.ai/api/v1',
-    requiresKey: true,
-    descRu: 'Единый шлюз к Gemini Flash-Lite, DeepSeek, Claude, Qwen и GPT.',
-    descEn: 'Unified gateway to Gemini Flash-Lite, DeepSeek, Claude, Qwen & GPT models.',
-    keyPlaceholder: 'sk-or-...'
   },
   {
     id: 'deepseek',
@@ -60,6 +207,7 @@ export const PROVIDER_PRESETS = [
     kind: 'chat_completions',
     baseUrl: 'https://api.deepseek.com/v1',
     requiresKey: true,
+    keyUrl: 'https://platform.deepseek.com/api_keys',
     descRu: 'Очень дешёвые быстрые модели DeepSeek Chat / V4 Flash.',
     descEn: 'Ultra-low-cost DeepSeek Chat / V4 Flash models.',
     keyPlaceholder: 'sk-...'
@@ -71,36 +219,10 @@ export const PROVIDER_PRESETS = [
     kind: 'chat_completions',
     baseUrl: 'https://api.x.ai/v1',
     requiresKey: true,
+    keyUrl: 'https://console.x.ai/',
     descRu: 'Официальный OpenAI-совместимый API xAI для моделей Grok.',
     descEn: 'Official OpenAI-compatible xAI API for Grok models.',
     keyPlaceholder: 'xai-...'
-  },
-  {
-    id: 'groq',
-    category: 'api',
-    name: 'Groq Cloud API',
-    kind: 'chat_completions',
-    baseUrl: 'https://api.groq.com/openai/v1',
-    requiresKey: true,
-    descRu: 'Сверхбыстрый инференс открытых моделей с авто-ротацией (Qwen 3.8 27B, GPT-OSS 120B/20B; на Free Tier 100 RPD / 8k TPM — отлично работает в связке с Google AI).',
-    descEn: 'Ultra-fast open-model inference with auto-rotation (Qwen 3.8 27B, GPT-OSS 120B/20B; Free Tier has 100 RPD / 8k TPM — pairs best with Google AI failover).',
-    keyPlaceholder: 'gsk_...',
-    curatedModels: [
-      { id: 'qwen/qwen3.8-27b', name: 'Qwen 3.8 27B (Groq)', context: 131072, owned_by: 'groq' },
-      { id: 'openai/gpt-oss-120b', name: 'GPT-OSS 120B (Groq)', context: 131072, owned_by: 'groq' },
-      { id: 'openai/gpt-oss-20b', name: 'GPT-OSS 20B (Groq)', context: 131072, owned_by: 'groq' }
-    ]
-  },
-  {
-    id: 'numes',
-    category: 'api',
-    name: 'Numes AI',
-    kind: 'chat_completions',
-    baseUrl: 'https://api.numes.ai/api/v1',
-    requiresKey: true,
-    descRu: 'OpenAI-совместимый шлюз Numes AI (включая бесплатный DeepSeek).',
-    descEn: 'OpenAI-compatible Numes AI gateway (including free DeepSeek).',
-    keyPlaceholder: 'sk-...'
   },
   {
     id: 'custom_openai',
@@ -300,10 +422,11 @@ export async function detectLocalProviders({
         return {
           ...preset,
           available: true,
-          statusText: preset.recommended ? 'Рекомендуется' : 'Облачный API',
-          statusEn: preset.recommended ? 'Recommended' : 'Cloud API',
+          statusText: preset.freeBadgeRu || (preset.recommended ? 'Рекомендуется' : 'Облачный API'),
+          statusEn: preset.freeBadgeEn || (preset.recommended ? 'Recommended' : 'Cloud API'),
+          statusZh: preset.freeBadgeZh || (preset.recommended ? '推荐' : '云端 API'),
           detectedPath: null,
-          detectedModelCount: null
+          detectedModelCount: preset.curatedModels?.length || null
         };
       }
 
@@ -431,8 +554,8 @@ function scoreTranslationFitness(modelId, kind = '') {
 
   // Sweet-spot fast, high-accuracy JSON translation models
   if (/3\.1-flash-lite/.test(id)) score = 45;
-  else if (/3\.5-flash-lite|gpt-6-luna|claude-haiku-5-5|deepseek-flash/.test(id)) score = 43;
-  else if (/2\.5-flash-lite|4\.1-mini|4o-mini|5\.4-mini|claude-haiku-4-5|haiku/.test(id)) score = 41;
+  else if (/3\.5-flash-lite|gpt-6-luna|claude-haiku-5-5|deepseek-(?:v4\.1-)?flash|command-a-translate|north-small-translate/.test(id)) score = 43;
+  else if (/2\.5-flash-lite|4\.1-mini|4o-mini|5\.4-mini|claude-haiku-4-5|haiku|command-a-03|aya-expanse|gpt-oss-20b/.test(id)) score = 41;
   else if (/gemini-3-flash|gemini-3\.8-flash|gemini-2\.5-flash(?!-lite)/.test(id)) score = 39;
   else if (/gpt-4\.1-nano|2\.0-flash-lite|glm-flash|minimax-m3\.1-flash|swe-1-7-lightning/.test(id)) score = 37;
   else if (/flash|mini|lite|nano|fast|haiku|chat/i.test(id)) score = 36;

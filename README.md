@@ -29,7 +29,7 @@ Measured on **32 live translations** (16 RU/ZH prompts + 16 EN agent replies, 50
 
 - **Prompt-cache preservation + 30-day local cache:** Restores previous replies verbatim in original English so 90% cached-input discounts survive across long threads, and caches repeated translations locally for 30 days (`$0`, `<10 ms`).
 - **Fail-closed & untouched code:** Code blocks, file paths, links, identifiers, and tool payloads are masked before translation and verified on restore; if translation fails, outbound requests are blocked so native text never leaks into the model context.
-- **Hands-free failover & billing guard:** Automatically rotates across free/backup routes (Google AI Studio, Groq, OrcaRouter, OpenRouter `:free`, Numes, local Ollama/LM Studio, or zero-key Codex) and skips paid models on multi-model routers by default unless you opt in.
+- **Built-in Free Tier Provider Pool & billing guard:** One-click presets with direct key links for 8 free-tier providers (**Google AI Studio**, **Groq**, **OrcaRouter**, **Vaaya AI**, **OpenRouter `:free`**, **Cloudflare Workers AI**, **Cohere Trial**, **Numes**) plus local Ollama/LM Studio and zero-key Codex — and multi-model routers skip paid models by default unless you opt in.
 - **Private, update-aware & reversible:** Runs locally (`127.0.0.1`), encrypts API keys on disk (DPAPI / AES-256-GCM), includes native PC GitHub update notifications (`node src/cli.mjs update`), and rolls back every config with one command.
 
 ## Works With & Tested Versions

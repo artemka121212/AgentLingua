@@ -13,7 +13,7 @@ const kinds = {
 };
 
 let detectedPresets = null;
-let selectedPresetCategory = 'api';
+let selectedPresetCategory = 'free';
 let recommendationResult = null;
 let scanningProviders = false;
 let recommendingModels = false;
@@ -103,7 +103,7 @@ const I18N = {
     'dash.btnResetHealth': 'Reset Cooldowns',
     'dash.enableCascadeLabel': '3-Tier Safety Cascade (Fallback Chain → Google AI Pool → Zero-Key Codex GPT-6 Luna)',
     'dash.autoFallbackLabel': 'Allow Auto-Fallback to Other Configured Providers (opt-in)',
-    'dash.allowPaidRoutersLabel': 'Allow Paid Models on OpenRouter / OrcaRouter / Numes (off = Free only)',
+    'dash.allowPaidRoutersLabel': 'Allow Paid Models on OpenRouter / OrcaRouter / Vaaya / Numes (off = Free only)',
     'dash.checkUpdatesLabel': 'Desktop GitHub Update Notifications (native PC popup)',
     'side.checkUpdateTitle': 'Check GitHub for updates',
     'dash.btnAddFallback': '＋ Add Fallback',
@@ -251,7 +251,7 @@ const I18N = {
     'conn.keyLabel': 'API Key (encrypted via Windows DPAPI)',
     'conn.refreshBtn': 'Load / Refresh Models',
     'conn.checkBtn': 'Check Model Status (Online/Offline)',
-    'conn.includePaidLabel': 'Include paid models when checking / recommending (OpenRouter, OrcaRouter, Numes)',
+    'conn.includePaidLabel': 'Include paid models when checking / recommending (OpenRouter, OrcaRouter, Vaaya, Numes)',
     'models.searchPlaceholder': 'Search translator models by ID or name…',
     'models.refreshAll': 'Refresh All Catalogs',
     'models.unchecked': 'Unchecked',
@@ -287,7 +287,8 @@ const I18N = {
     'conn.hubTitle': 'Provider Setup Wizard (Cloud API & Native PC CLI)',
     'conn.hubSubtitle': 'Pick a cloud API or a local CLI / runtime on this PC — models and best price/performance choice are detected automatically.',
     'conn.scanBtn': 'Scan Local CLI & Servers',
-    'conn.catApi': 'Cloud APIs',
+    'conn.catFree': 'Free Tier Pool ($0)',
+    'conn.catApi': 'All Cloud APIs',
     'conn.catLocal': 'Native PC CLI & Local Servers',
     'conn.recommendBtn': 'Test & Pick Best (Price/Quality)',
     'a11y.connectionFilter': 'Connection filter',
@@ -364,7 +365,7 @@ const I18N = {
     'dash.btnResetHealth': 'Сбросить паузы',
     'dash.enableCascadeLabel': '3-уровневый каскад (Цепочка резерва → Пул Google AI → Codex GPT-6 Luna без ключа)',
     'dash.autoFallbackLabel': 'Авто-переключение на другие добавленные провайдеры (по выбору)',
-    'dash.allowPaidRoutersLabel': 'Разрешить платные модели в OpenRouter / OrcaRouter / Numes (выкл = только бесплатные)',
+    'dash.allowPaidRoutersLabel': 'Разрешить платные модели в OpenRouter / OrcaRouter / Vaaya / Numes (выкл = только бесплатные)',
     'dash.checkUpdatesLabel': 'Уведомления об обновлениях с GitHub (всплывающее окно на ПК)',
     'side.checkUpdateTitle': 'Проверить обновления на GitHub',
     'dash.btnAddFallback': '＋ Добавить резерв',
@@ -512,7 +513,7 @@ const I18N = {
     'conn.keyLabel': 'API-ключ (шифрование Windows DPAPI)',
     'conn.refreshBtn': 'Загрузить / обновить модели',
     'conn.checkBtn': 'Проверить статус моделей (доступна/недоступна)',
-    'conn.includePaidLabel': 'Включать платные модели при проверке и подборе (OpenRouter, OrcaRouter, Numes)',
+    'conn.includePaidLabel': 'Включать платные модели при проверке и подборе (OpenRouter, OrcaRouter, Vaaya, Numes)',
     'models.searchPlaceholder': 'Найти модель переводчика по ID или названию…',
     'models.refreshAll': 'Обновить все каталоги',
     'models.unchecked': 'Не проверены',
@@ -548,7 +549,8 @@ const I18N = {
     'conn.hubTitle': 'Мастер подключения провайдеров (API и нативные CLI)',
     'conn.hubSubtitle': 'Выберите облачный API или локальный CLI / сервер на ПК — модели и лучший тариф подберутся автоматически.',
     'conn.scanBtn': 'Сканировать CLI и серверы',
-    'conn.catApi': 'Облачные API',
+    'conn.catFree': 'Бесплатный пул ($0)',
+    'conn.catApi': 'Все облачные API',
     'conn.catLocal': 'Нативные CLI и локальные серверы',
     'conn.recommendBtn': 'Тест и подобрать лучшую (цена/качество)',
     'a11y.connectionFilter': 'Фильтр подключений',
@@ -625,7 +627,7 @@ const I18N = {
     'dash.btnResetHealth': '重置冷却',
     'dash.enableCascadeLabel': '三级容灾级联（备用链 → Google AI 密钥池 → 零密钥 Codex GPT-6 Luna）',
     'dash.autoFallbackLabel': '允许自动回退到其他已配置的提供商（可选开启）',
-    'dash.allowPaidRoutersLabel': '允许在 OpenRouter / OrcaRouter / Numes 使用付费模型（关闭 = 仅免费模型）',
+    'dash.allowPaidRoutersLabel': '允许在 OpenRouter / OrcaRouter / Vaaya / Numes 使用付费模型（关闭 = 仅免费模型）',
     'dash.checkUpdatesLabel': 'GitHub 桌面更新提醒（原生系统弹窗）',
     'side.checkUpdateTitle': '检查 GitHub 更新',
     'dash.btnAddFallback': '＋ 添加备用模型',
@@ -773,7 +775,7 @@ const I18N = {
     'conn.keyLabel': 'API 密钥（使用 Windows DPAPI 加密）',
     'conn.refreshBtn': '加载 / 刷新模型列表',
     'conn.checkBtn': '检测模型在线状态 (在线/离线)',
-    'conn.includePaidLabel': '检测和推荐时包含付费模型（OpenRouter、OrcaRouter、Numes）',
+    'conn.includePaidLabel': '检测和推荐时包含付费模型（OpenRouter、OrcaRouter、Vaaya、Numes）',
     'models.searchPlaceholder': '按 ID 或名称搜索翻译模型…',
     'models.refreshAll': '刷新全部目录',
     'models.unchecked': '未检测',
@@ -809,7 +811,8 @@ const I18N = {
     'conn.hubTitle': '提供商配置向导（云端 API 与本机原生 CLI）',
     'conn.hubSubtitle': '选择云端 API 或本机 CLI / 本地服务 — 自动拉取模型并按性价比推荐最佳翻译模型。',
     'conn.scanBtn': '扫描本机 CLI 与服务',
-    'conn.catApi': '云端 API',
+    'conn.catFree': '免费额度池 ($0)',
+    'conn.catApi': '全部云端 API',
     'conn.catLocal': '本机原生 CLI 与本地服务',
     'conn.recommendBtn': '实测并推荐最佳性价比模型',
     'a11y.connectionFilter': '筛选连接',
@@ -2842,6 +2845,25 @@ async function scanLocalProviders() {
   }
 }
 
+function isPresetAlreadyAdded(p) {
+  const conns = Array.isArray(state?.connections) ? state.connections : [];
+  if (!conns.length) return false;
+  if (p.kind === 'native_cli' || p.kind === 'antigravity_direct' || p.kind === 'codex_backend') {
+    const target = String(p.baseUrl || '').toLowerCase();
+    return conns.some(c => c.kind === p.kind && (!target || String(c.baseURL || c.baseUrl || '').toLowerCase() === target));
+  }
+  const raw = String(p.baseUrl || p.urlTemplate || '').replace('{ACCOUNT_ID}', 'acct').toLowerCase();
+  if (!raw) return false;
+  let host = '';
+  try { host = new URL(raw).hostname.toLowerCase(); } catch {}
+  if (!host) return false;
+  return conns.some(c => {
+    const cu = String(c.baseURL || c.baseUrl || '').toLowerCase();
+    if (!cu) return false;
+    try { return new URL(cu).hostname.toLowerCase() === host; } catch { return cu.includes(host); }
+  });
+}
+
 function renderProviderHub() {
   const grid = $('provider-preset-grid');
   if (!grid) return;
@@ -2849,46 +2871,104 @@ function renderProviderHub() {
     tabBtn.classList.toggle('active', tabBtn.dataset.presetCat === selectedPresetCategory);
   }
   const presets = Array.isArray(detectedPresets) ? detectedPresets : [];
-  const visible = presets.filter(p => (selectedPresetCategory === 'local' ? p.category === 'local' : p.category === 'api'));
+  const visible = presets.filter(p => {
+    if (selectedPresetCategory === 'free') return p.freeTier === true;
+    if (selectedPresetCategory === 'local') return p.category === 'local';
+    return p.category === 'api';
+  });
   grid.replaceChildren();
   if (!visible.length) {
     grid.append(element('div', scanningProviders ? L('Scanning PC…', 'Сканируем ПК…', '正在扫描…') : L('Click "Scan Local CLI & Servers".', 'Нажмите «Сканировать CLI и серверы».', '请点击扫描本机服务。'), 'muted'));
     return;
   }
   for (const p of visible) {
-    const card = element('div', null, 'preset-card' + (p.available && p.category === 'local' ? ' available' : ''));
+    const alreadyAdded = isPresetAlreadyAdded(p);
+    const card = element(
+      'div',
+      null,
+      'preset-card' + ((p.available && p.category === 'local') || alreadyAdded ? ' available' : '')
+    );
     const top = element('div', null, 'preset-card-top');
     const title = element('span', p.name, 'preset-card-name');
-    const badgeCls = p.recommended ? 'preset-badge recommended' : p.available && p.category === 'local' ? 'preset-badge online' : 'preset-badge';
-    const badgeText = L(p.statusEn || p.statusText, p.statusText || p.statusEn, p.statusEn || p.statusText);
+    const badgeCls = p.freeTier
+      ? 'preset-badge online'
+      : p.recommended
+        ? 'preset-badge recommended'
+        : p.available && p.category === 'local'
+          ? 'preset-badge online'
+          : 'preset-badge';
+    const badgeText = L(p.statusEn || p.statusText, p.statusText || p.statusEn, p.statusZh || p.statusEn || p.statusText);
     top.append(title, element('span', badgeText, badgeCls));
 
-    const desc = element('div', L(p.descEn || p.descRu, p.descRu || p.descEn, p.descEn || p.descRu), 'preset-card-desc');
+    const desc = element('div', L(p.descEn || p.descRu, p.descRu || p.descEn, p.descZh || p.descEn || p.descRu), 'preset-card-desc');
     const foot = element('div', null, 'preset-card-foot');
-    foot.append(element('span', kindLabel(p.kind), 'preset-proto'));
+    const footLeft = element('div', null, 'preset-foot-left');
+    footLeft.append(element('span', kindLabel(p.kind), 'preset-proto'));
+    if (p.keyUrl) {
+      const link = document.createElement('a');
+      link.className = 'preset-key-link';
+      link.href = p.keyUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = L('Get Key ↗', 'Ключ ↗', '获取密钥 ↗');
+      footLeft.append(link);
+    }
+    foot.append(footLeft);
 
-    const btn = element('button', L('+ Connect', '+ Подключить', '+ 添加'), 'preset-connect-btn');
+    const btnLabel = alreadyAdded
+      ? L('✓ Added (+1)', '✓ Есть (+1)', '✓ 已添加 (+1)')
+      : L('+ Connect', '+ Подключить', '+ 添加');
+    const btn = element('button', btnLabel, 'preset-connect-btn' + (alreadyAdded ? ' added' : ''));
     btn.type = 'button';
     btn.onclick = async () => {
+      let accountId = '';
+      if (p.requiresAccountId) {
+        accountId = window.prompt(
+          L(
+            `Enter Account ID for ${p.name} (leave empty to fill Base URL manually below):`,
+            `Введите Account ID для ${p.name} (или оставьте пустым и укажите Base URL ниже):`,
+            `请输入 ${p.name} 的 Account ID（可留空并在下方手动填写 Base URL）：`
+          )
+        ) || '';
+      }
       let apiKey = '';
       if (p.requiresKey) {
-        apiKey = window.prompt(L(`Enter API key for ${p.name} (leave empty to enter below):`, `Введите API-ключ для ${p.name} (или оставьте пустым и введите ниже):`, `请输入 ${p.name} 的 API 密钥（可留空稍后填写）：`)) || '';
+        apiKey = window.prompt(
+          L(
+            `Enter API key for ${p.name} (leave empty to enter in the editor below):`,
+            `Введите API-ключ для ${p.name} (или оставьте пустым и введите в поле ниже):`,
+            `请输入 ${p.name} 的 API 密钥（可留空并在下方编辑器中填写）：`
+          )
+        ) || '';
       }
-      const created = await enqueue('addPresetConnection', { presetId: p.id, apiKey: apiKey.trim(), primary: true }, async res => {
-        connectionId = res.id;
-        await reload(true);
-        if (res.activated && res.modelsCount > 0) {
-          notify(L(`Connected & activated ${res.name} (${res.modelsCount} models).`, `Подключён и активирован ${res.name} (моделей: ${res.modelsCount}).`, `已连接并启用 ${res.name}（${res.modelsCount} 个模型）。`));
-        } else if (res.activationStatus === 'failed' || res.refreshError) {
-          notify(L(`Created ${res.name} (activation failed: ${res.refreshError || 'refresh error'}). Previous route kept active.`, `Создан ${res.name} (активация не выполнена: ${res.refreshError || 'ошибка загрузки'}). Предыдущий маршрут сохранён.`, `已创建 ${res.name}（启用失败，保留原路由）。`));
-        } else if (res.activationStatus === 'pending_model') {
-          notify(L(`Created ${res.name} (pending model selection). Enter key/URL and click Refresh Models.`, `Создан ${res.name} (ожидает выбора модели). Укажите ключ/URL и нажмите «Загрузить модели».`, `已创建 ${res.name}（等待选择模型），请填写密钥后刷新模型。`));
-        } else {
-          notify(L(`Created ${res.name}.`, `Создан провайдер: ${res.name}.`, `已创建 ${res.name}。`));
+      const hasActivePrimary = Boolean(state?.translator?.connectionId && state?.translator?.model);
+      const makePrimary = !hasActivePrimary;
+      const created = await enqueue(
+        'addPresetConnection',
+        { presetId: p.id, accountId: accountId.trim(), apiKey: apiKey.trim(), primary: makePrimary },
+        async res => {
+          connectionId = res.id;
+          await reload(true);
+          renderProviderHub();
+          if (res.activated && res.modelsCount > 0) {
+            notify(L(`Connected & activated ${res.name} (${res.modelsCount} models).`, `Подключён и активирован ${res.name} (моделей: ${res.modelsCount}).`, `已连接并启用 ${res.name}（${res.modelsCount} 个模型）。`));
+          } else if (res.activationStatus === 'pending_key') {
+            notify(L(`Added ${res.name}. Paste your API key in the editor below and save.`, `Добавлен ${res.name}. Вставьте API-ключ в поле ниже — провайдер уже выбран.`, `已添加 ${res.name}，请在下方粘贴 API 密钥。`));
+          } else if (res.activationStatus === 'failed' || res.refreshError) {
+            notify(L(`Created ${res.name} (activation failed: ${res.refreshError || 'refresh error'}). Previous route kept active.`, `Создан ${res.name} (активация не выполнена: ${res.refreshError || 'ошибка загрузки'}). Предыдущий маршрут сохранён.`, `已创建 ${res.name}（启用失败，保留原路由）。`));
+          } else if (res.activationStatus === 'pending_model') {
+            notify(L(`Created ${res.name} (pending model selection). Enter key/URL and click Refresh Models.`, `Создан ${res.name} (ожидает выбора модели). Укажите ключ/URL и нажмите «Загрузить модели».`, `已创建 ${res.name}（等待选择模型），请填写密钥后刷新模型。`));
+          } else {
+            notify(L(`Added ${res.name} (${res.modelsCount || 0} models). Your current primary route was preserved.`, `Добавлен ${res.name} (моделей: ${res.modelsCount || 0}). Текущий основной маршрут сохранён.`, `已添加 ${res.name}（${res.modelsCount || 0} 个模型），保留当前主力路由。`));
+          }
         }
-      });
-      if (created?.modelsCount > 0 && $('connection-editor')) {
+      );
+      if (created?.id && $('connection-editor')) {
         showConnection(created.id, false);
+        if (created.activationStatus === 'pending_key' && $('connection-key')) {
+          $('connection-key').focus();
+          $('connection-editor').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
       }
     };
     foot.append(btn);

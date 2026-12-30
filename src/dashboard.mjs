@@ -1021,25 +1021,75 @@ export function createDashboardController({
         if (!expectedBaseUrl) throw Error('Укажите Base URL сервера.');
         const tSettings = readTranslatorSettings(resolvedDataDir);
         const key = resolveConnectionSecret(snapConn, tSettings);
-        const headers =
-          snapConn.kind === 'anthropic'
-            ? { 'anthropic-version': '2023-06-01', ...(key ? { 'x-api-key': key } : {}) }
-            : key
-              ? { Authorization: 'Bearer ' + key }
-              : {};
-        let res;
-        try {
-          res = await fetchImpl(apiEndpoint(expectedBaseUrl, 'models'), {
-            headers,
-            redirect: 'error',
-            signal: AbortSignal.timeout(30000)
-          });
-        } catch {
-          throw Error('Не удалось подключиться к /v1/models. Проверьте Base URL и сеть.');
+        const isCohereCompat = /^https:\/\/api\.cohere\.(?:ai|com)\/compatibility\/v1\/?$/i.test(expectedBaseUrl);
+        const isCloudflareAi = /^https:\/\/api\.cloudflare\.com\/client\/v4\/accounts\/[^/]+\/ai\/v1\/?$/i.test(expectedBaseUrl);
+
+        if (isCohereCompat) {
+          let cohereParsed = null;
+          if (key) {
+            try {
+              const r = await fetchImpl('https://api.cohere.com/v1/models?endpoint=chat&page_size=50', {
+                headers: { Authorization: 'Bearer ' + key },
+                redirect: 'error',
+                signal: AbortSignal.timeout(20000)
+              });
+              if (r.ok) {
+                const body = await r.json();
+                const arr = Array.isArray(body?.models) ? body.models : [];
+                const mapped = arr
+                  .map(m => ({
+                    id: String(m.name || m.id || '').trim(),
+                    name: String(m.name || m.id || '').trim(),
+                    context: Number(m.context_length) || 128000,
+                    owned_by: 'cohere'
+                  }))
+                  .filter(m => m.id && !/(?:vision|reasoning|embed|rerank|tiny-aya)/i.test(m.id));
+                if (mapped.length > 0) cohereParsed = parseModels({ data: mapped });
+              }
+            } catch {}
+          }
+          parsed = cohereParsed || parseModels({ data: getProviderPreset('cohere')?.curatedModels || [] });
+        } else {
+          const headers =
+            snapConn.kind === 'anthropic'
+              ? { 'anthropic-version': '2023-06-01', ...(key ? { 'x-api-key': key } : {}) }
+              : key
+                ? { Authorization: 'Bearer ' + key }
+                : {};
+          let res;
+          try {
+            res = await fetchImpl(apiEndpoint(expectedBaseUrl, 'models'), {
+              headers,
+              redirect: 'error',
+              signal: AbortSignal.timeout(30000)
+            });
+          } catch {
+            if (isCloudflareAi) {
+              parsed = parseModels({ data: getProviderPreset('cloudflare_ai')?.curatedModels || [] });
+            } else {
+              throw Error('Не удалось подключиться к /v1/models. Проверьте Base URL и сеть.');
+            }
+          }
+          if (!parsed) {
+            if (!res.ok) {
+              if (isCloudflareAi) {
+                parsed = parseModels({ data: getProviderPreset('cloudflare_ai')?.curatedModels || [] });
+              } else {
+                throw Error(`Сервер моделей ответил HTTP ${res.status}.`);
+              }
+            } else {
+              const body = await res.json();
+              const arr = Array.isArray(body) ? body : Array.isArray(body?.data) ? body.data : Array.isArray(body?.models) ? body.models : null;
+              if (arr && arr.length > 0) {
+                parsed = parseModels({ data: arr });
+              } else if (isCloudflareAi) {
+                parsed = parseModels({ data: getProviderPreset('cloudflare_ai')?.curatedModels || [] });
+              } else {
+                parsed = parseModels(Array.isArray(body) ? { data: body } : body.data ? body : { data: body.models || [] });
+              }
+            }
+          }
         }
-        if (!res.ok) throw Error(`Сервер моделей ответил HTTP ${res.status}.`);
-        const body = await res.json();
-        parsed = parseModels(Array.isArray(body) ? { data: body } : body.data ? body : { data: body.models || [] });
       }
 
       // Re-read fresh state after async network call so concurrent additions/edits/deletions are never discarded
@@ -1068,6 +1118,7 @@ export function createDashboardController({
         const pickPool = freePool.length > 0 ? freePool : eligibleList;
         const preferred =
           pickPool.find(m => /flash-lite/i.test(m.id)) ||
+          pickPool.find(m => /deepseek-v4\.1-flash|command-a-03|command-a-translate|north-small-translate/i.test(m.id)) ||
           pickPool.find(m => /flash/i.test(m.id)) ||
           pickPool[0];
         freshConn.model = preferred?.id ?? '';
@@ -1465,7 +1516,21 @@ export function createDashboardController({
       const prevSelected = state.selected || null;
       const wantsPrimary = payload.primary === true || !prevSelected;
       const id = 'conn_' + crypto.randomUUID().replaceAll('-', '').slice(0, 10);
-      const baseURL = normalizeConnectionBaseUrl(preset.kind, payload.baseUrl || preset.baseUrl || '');
+      let rawBaseUrl = String(payload.baseUrl || preset.baseUrl || '').trim();
+      if (!rawBaseUrl && preset.urlTemplate) {
+        const acct = String(payload.accountId || '').trim();
+        if (acct) {
+          if (!/^[a-zA-Z0-9_-]{8,80}$/.test(acct)) {
+            throw Error('Некорректный Account ID (ожидаются буквы/цифры без пробелов).');
+          }
+          rawBaseUrl = preset.urlTemplate.replace('{ACCOUNT_ID}', acct);
+        }
+      }
+      const baseURL = normalizeConnectionBaseUrl(preset.kind, rawBaseUrl);
+      const seededModels =
+        Array.isArray(preset.curatedModels) && preset.curatedModels.length > 0
+          ? parseModels({ data: preset.curatedModels })
+          : [];
       const conn = {
         id,
         name: String(payload.name || preset.name).trim(),
@@ -1473,10 +1538,10 @@ export function createDashboardController({
         baseURL,
         baseUrl: baseURL,
         credentialFile: '',
-        model: '',
+        model: seededModels.find(m => m.eligible)?.id || '',
         effort: '',
-        models: [],
-        fetchedAt: null,
+        models: seededModels,
+        fetchedAt: seededModels.length > 0 ? new Date().toISOString() : null,
         revision: 1
       };
       if (typeof payload.apiKey === 'string' && payload.apiKey.trim()) {
@@ -1485,20 +1550,20 @@ export function createDashboardController({
       state.connections[id] = conn;
       saveState(state);
 
-      let modelsCount = 0;
-      let selectedModel = '';
+      let modelsCount = seededModels.filter(m => m.eligible).length;
+      let selectedModel = conn.model;
       let refreshError = null;
       const canAutoLoad =
         preset.kind === 'native_cli' ||
         preset.kind === 'antigravity_direct' ||
         preset.kind === 'codex_backend' ||
-        Boolean(conn.credentialFile) ||
+        (Boolean(conn.credentialFile) && Boolean(baseURL)) ||
         (!preset.requiresKey && Boolean(baseURL));
       if (canAutoLoad) {
         try {
           const r = await dispatch('refreshModels', { id });
-          modelsCount = r.count || 0;
-          selectedModel = r.selectedModel || '';
+          modelsCount = r.count || modelsCount;
+          selectedModel = r.selectedModel || selectedModel;
         } catch (err) {
           refreshError = err.message;
         }
@@ -1506,6 +1571,7 @@ export function createDashboardController({
 
       let activated = false;
       let activationStatus = 'added';
+      const hasAuthIfRequired = !preset.requiresKey || Boolean(conn.credentialFile);
       if (wantsPrimary) {
         const freshState = loadState();
         const freshConn = freshState.connections[id];
@@ -1514,7 +1580,7 @@ export function createDashboardController({
           freshConn?.model ||
           freshConn?.models?.find(m => m.eligible)?.id ||
           '';
-        if (freshConn && validModel) {
+        if (freshConn && validModel && hasAuthIfRequired) {
           freshConn.model = validModel;
           freshState.selected = id;
           freshState.connections[id] = freshConn;
@@ -1522,9 +1588,13 @@ export function createDashboardController({
           syncTranslatorSettingsFromConnection(freshConn, { model: validModel });
           activated = true;
           activationStatus = 'active';
+        } else if (!hasAuthIfRequired) {
+          activationStatus = 'pending_key';
         } else {
           activationStatus = refreshError ? 'failed' : 'pending_model';
         }
+      } else if (!hasAuthIfRequired) {
+        activationStatus = 'pending_key';
       }
 
       return {

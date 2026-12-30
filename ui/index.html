@@ -193,7 +193,7 @@
             </label>
             <label class="toggle" style="margin:0 0 6px 0;">
               <input id="translator-allow-paid-routers" type="checkbox" />
-              <span data-i18n="dash.allowPaidRoutersLabel">Allow Paid Models on OpenRouter / OrcaRouter / Numes (off = Free only)</span>
+              <span data-i18n="dash.allowPaidRoutersLabel">Allow Paid Models on OpenRouter / OrcaRouter / Vaaya / Numes (off = Free only)</span>
             </label>
             <label class="toggle" style="margin:0 0 10px 0;">
               <input id="translator-check-updates" type="checkbox" checked />
@@ -669,7 +669,8 @@
           <button id="btn-scan-providers" type="button" class="secondary" data-i18n="conn.scanBtn">Сканировать CLI и серверы</button>
         </div>
         <div class="preset-tabs">
-          <button type="button" data-preset-cat="api" class="preset-tab active" data-i18n="conn.catApi">Облачные API</button>
+          <button type="button" data-preset-cat="free" class="preset-tab active" data-i18n="conn.catFree">Бесплатный пул ($0)</button>
+          <button type="button" data-preset-cat="api" class="preset-tab" data-i18n="conn.catApi">Все облачные API</button>
           <button type="button" data-preset-cat="local" class="preset-tab" data-i18n="conn.catLocal">Нативные CLI и локальные серверы</button>
         </div>
         <div id="provider-preset-grid" class="preset-grid"></div>
@@ -718,7 +719,7 @@
           </div>
           <label class="toggle" style="margin:8px 0 4px 0;">
             <input id="connection-include-paid" type="checkbox" />
-            <span data-i18n="conn.includePaidLabel">Include paid models when checking / recommending (OpenRouter, OrcaRouter, Numes)</span>
+            <span data-i18n="conn.includePaidLabel">Include paid models when checking / recommending (OpenRouter, OrcaRouter, Vaaya, Numes)</span>
           </label>
           <p id="connection-hint" class="muted"></p>
           <div id="connection-recommend-box" class="recommend-box hidden"></div>

@@ -157,10 +157,12 @@ export function isMultiModelPaidRouterUrl(baseUrl) {
       host === 'orcarouter.ai' ||
       host.endsWith('.orcarouter.ai') ||
       host === 'numes.ai' ||
-      host.endsWith('.numes.ai')
+      host.endsWith('.numes.ai') ||
+      host === 'vaaya.ai' ||
+      host.endsWith('.vaaya.ai')
     );
   } catch {
-    return /openrouter\.ai|orcarouter\.ai|numes\.ai/.test(s);
+    return /openrouter\.ai|orcarouter\.ai|numes\.ai|vaaya\.ai/.test(s);
   }
 }
 
@@ -175,7 +177,7 @@ export function parseModels(body) {
     const context = resolveModelContext(m);
     const supportedEfforts = resolveModelEfforts(m);
     const modalities = m.input_modalities ?? c.input_modalities ?? ['text'];
-    const nonTextMediaModel = /(?:^|\/|-)(?:tts|image|imagen|veo|lyria|embedding|embed|aqa|robotics|computer-use|nano-banana)(?:$|-)/i.test(m.id);
+    const nonTextMediaModel = /(?:^|\/|-)(?:tts|whisper|kokoro|transcribe|rerank|image|imagen|veo|lyria|embedding|embed|aqa|robotics|computer-use|nano-banana)(?:$|-|:)/i.test(m.id);
     const excluded =
       c.tool_calling === false ||
       (Array.isArray(m.output_modalities) && !m.output_modalities.includes('text')) ||
